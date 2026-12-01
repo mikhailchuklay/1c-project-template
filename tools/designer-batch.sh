@@ -15,6 +15,8 @@
 # выгрузка по -listFile и т. п.).
 #
 # Параметры подключения — из .dev.env (как deploy-extension.sh), иначе из VRUNNER_*.
+# Хранилище — по порядку остальных tools/*.sh (release-gate.sh): ключ --repository-path/-user,
+# затем непустая переменная окружения REPOSITORY_*, затем .dev.env, затем VRUNNER_STORAGE_*.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -39,6 +41,10 @@ usage() {
                   подключённую к хранилищу — полная загрузка туда платформой запрещена.
                   Командам хранилища (/ConfigurationRepositoryBindCfg, Lock, UnLock, Commit,
                   UpdateCfg, DumpCfg, Report, …) параметры добавляются сами, ключ не нужен
+  --repository-path ADDR  адрес хранилища для этого запуска (поверх окружения и .dev.env)
+  --repository-user NAME  пользователь хранилища для этого запуска (поверх окружения и .dev.env);
+                  пароль ключом не передаётся — REPOSITORY_PASSWORD, REPOSITORY_PASSWORD_EMPTY=1
+                  или файл REPOSITORY_PASSWORD_FILE
   --self-test     прогнать разбор лога на контрольных строках и выйти
   -h, --help      эта справка
 
@@ -49,7 +55,7 @@ usage() {
 ключ -Extension <имя>, например:
   tools/designer-batch.sh -- /ConfigurationRepositoryLock -Extension Расш1 -Objects список.xml
 
-Переменные (.dev.env или окружение):
+Переменные (.dev.env или окружение; для REPOSITORY_* непустое окружение важнее .dev.env):
   PLATFORM_PATH, INFOBASE_KIND, INFOBASE_PATH, IB_USER, IB_PASSWORD
   (запасной вариант: VRUNNER_IBCONNECTION, VRUNNER_DBUSER, VRUNNER_DBPWD)
   REPOSITORY_PATH, REPOSITORY_USER, REPOSITORY_PASSWORD  для хранилища
@@ -78,6 +84,7 @@ EOF
 CLASSIFY_PY=$(cat <<'PY'
 import re, sys
 path, load_mode = sys.argv[1], sys.argv[2] == '1'
+cmd = sys.argv[3] if len(sys.argv) > 3 else ''
 data = sys.stdin.buffer.read() if path == '-' else open(path, 'rb').read()
 for enc in ('utf-8-sig', 'utf-16', 'cp1251'):
     try:
@@ -100,8 +107,23 @@ warnings = r'\bпредупрежд|\bwarning'
 # Полные имена объектов метаданных (Справочник.Ошибки, ОбщийМакет.Х.Макет) — данные,
 # а не текст платформы: из строки убираются до поиска слов диагностики.
 object_name = r'[^\W\d]\w*(?:\.[^\W\d]\w*)+'
+# Перепривязка (/ConfigurationRepositoryBindCfg -forceBindAlreadyBindedUser) базы, которую
+# привязали с другого компьютера или к другому адресу: платформа сначала пробует прежнюю
+# привязку и пишет «Ошибка связывания … по адресу: <адрес>» и «Соединение … не установлено»,
+# затем привязывает заново и завершает строкой успеха при коде 0 и /DumpResult 0
+# (mvkt-trade, dev-agent2, 01.12.2026). Эти две строки — след перепривязки, а не отказ,
+# только если строка успеха — последняя непустая строка лога; любая другая диагностика
+# по-прежнему валит вердикт.
+lines = text.splitlines()
+if cmd == '/configurationrepositorybindcfg':
+    nonempty = [l for l in lines if l.strip()]
+    if nonempty and re.search(r'подключение\s+информационной\s+базы\s+к\s+хранилищу\s+успешно\s+завершено',
+                              nonempty[-1].lower()):
+        rebind_trace = (r'^\W*ошибка\s+связывания\s+с\s+хранилищем\s+конфигурации\s+по\s+адресу\s*:?\s*(\S+)?\s*$',
+                        r'^\W*соединение\s+с\s+хранилищем\s+конфигурации\s+не\s+установлено\.?\s*$')
+        lines = [l for l in lines if not any(re.search(p, l.strip().lower()) for p in rebind_trace)]
 bad = []
-for line in text.splitlines():
+for line in lines:
     low = line.lower()
     for pat in success:
         low = re.sub(pat, ' ', low)
@@ -114,8 +136,9 @@ sys.exit(1 if bad else 0)
 PY
 )
 classify_log() {
-	# $1 — файл лога или "-" для stdin; $2 — 1, если предупреждения не считаются провалом.
-	python3 -c "$CLASSIFY_PY" "$1" "${2:-0}"
+	# $1 — файл лога или "-" для stdin; $2 — 1, если предупреждения не считаются провалом;
+	# $3 — пакетная команда в нижнем регистре (для следа перепривязки BindCfg).
+	python3 -c "$CLASSIFY_PY" "$1" "${2:-0}" "${3:-}"
 }
 
 refuse() { echo "designer-batch: $*" >&2; exit 2; }
@@ -155,7 +178,7 @@ check_batch() {
 			# или слитной формой: только из .dev.env, как /N и /P базы.
 			if [[ "$sub" =~ ^[fnp]([^a-z]|$) ]]; then
 				local key="${sub:0:1}"
-				refuse "ключ «/ConfigurationRepository${key^^}» задаёт обёртка из REPOSITORY_PATH, REPOSITORY_USER и REPOSITORY_PASSWORD (или ~/.secrets/storage-password) — уберите его из аргументов"
+				refuse "ключ «/ConfigurationRepository${key^^}» задаёт обёртка из --repository-path/--repository-user, REPOSITORY_PATH, REPOSITORY_USER и REPOSITORY_PASSWORD (или ~/.secrets/storage-password) — уберите его из аргументов"
 			fi
 			if [[ "$REPO_ADMIN_COMMANDS" == *" $sub "* ]]; then
 				refuse "«$a» — администрирование хранилища, не пакетная работа агента: Devbox MCP (storage_*) или владелец хранилища"
@@ -218,6 +241,26 @@ fail|Справочник.Ошибки: не удалось захватить �
 fail|Объект ОбщийМакет.Расш1К_ЗвукОшибки захвачен другим пользователем. Невозможно захватить объект
 EOF
 	if ((fails)); then return 1; fi
+
+	# Многострочные логи с командой: вердикт|команда|лог (\n — перевод строки).
+	local cmd text
+	while IFS='|' read -r expect cmd text; do
+		[[ -z "$expect" ]] && continue
+		if printf '%b\n' "$text" | classify_log - 0 "$cmd" >/dev/null; then got=pass; else got=fail; fi
+		if [[ "$got" != "$expect" ]]; then
+			echo "НЕВЕРНО: ожидалось $expect, получено $got ($cmd): $text" >&2
+			fails=$((fails + 1))
+		fi
+	done <<'LOGS'
+pass|/configurationrepositorybindcfg|\xef\xbb\xbfОшибка связывания с хранилищем конфигурации по адресу:\r\ntcp://srv:2542/repo-ext\r\nСоединение с хранилищем конфигурации не установлено\r\nПодключение информационной базы к хранилищу успешно завершено
+pass|/configurationrepositorybindcfg|Подключение информационной базы к хранилищу успешно завершено
+fail|/configurationrepositorybindcfg|Ошибка связывания с хранилищем конфигурации по адресу:\ntcp://srv:2542/repo-ext\nСоединение с хранилищем конфигурации не установлено
+fail|/configurationrepositorybindcfg|Ошибка связывания с хранилищем конфигурации по адресу:\ntcp://srv:2542/repo-ext\nНеверное имя пользователя или пароль\nОшибка связывания с хранилищем конфигурации
+fail|/configurationrepositorybindcfg|Ошибка связывания с хранилищем конфигурации по адресу:\nНе удалось подключиться к серверу хранилища\nПодключение информационной базы к хранилищу успешно завершено
+fail|/configurationrepositorybindcfg|Подключение информационной базы к хранилищу успешно завершено\nОшибка связывания с хранилищем конфигурации по адресу:
+fail|/configurationrepositorylock|Ошибка связывания с хранилищем конфигурации по адресу:\ntcp://srv:2542/repo-ext\nПодключение информационной базы к хранилищу успешно завершено
+LOGS
+	if ((fails)); then return 1; fi
 	echo "self-test: разбор лога исправен"
 
 	# Аргументы пакетной команды: ожидаемый вердикт check_batch (ok — принят, refuse — код 2).
@@ -272,6 +315,8 @@ LOAD_MODE=0
 DRY_RUN=0
 MAIN_CONFIG=0
 WITH_REPO=0
+ARG_REPO_PATH=""
+ARG_REPO_USER=""
 while [[ $# -gt 0 ]]; do
 	case "$1" in
 		--timeout) TIMEOUT="${2:?--timeout требует значение}"; shift 2 ;;
@@ -281,6 +326,8 @@ while [[ $# -gt 0 ]]; do
 		--dry-run) DRY_RUN=1; shift ;;
 		--main-config) MAIN_CONFIG=1; shift ;;
 		--repository) WITH_REPO=1; shift ;;
+		--repository-path) ARG_REPO_PATH="${2:?--repository-path требует значение}"; shift 2 ;;
+		--repository-user) ARG_REPO_USER="${2:?--repository-user требует значение}"; shift 2 ;;
 		--self-test) self_test; exit $? ;;
 		-h|--help) usage; exit 0 ;;
 		--) shift; break ;;
@@ -318,7 +365,21 @@ fi
 # Параметры из .dev.env
 # ---------------------------------------------------------------------------
 ROOT="$(dev_env_project_root "$0")"
+# dev_env_load перезаписывает одноимённые переменные значениями .dev.env. Параметры хранилища
+# из окружения (непустые) сохраняются поверх файла — как ${VAR:-$(dev_env_value VAR)}
+# в release-gate.sh, — а ключи --repository-path/-user важнее и окружения.
+REPO_ENV_VARS=(REPOSITORY_PATH REPOSITORY_USER REPOSITORY_PASSWORD REPOSITORY_PASSWORD_EMPTY REPOSITORY_PASSWORD_FILE)
+declare -A REPO_ENV_KEEP=()
+for v in "${REPO_ENV_VARS[@]}"; do
+	if [[ -n "${!v:-}" ]]; then REPO_ENV_KEEP[$v]="${!v}"; fi
+done
 dev_env_load "$ROOT" || true
+for v in "${!REPO_ENV_KEEP[@]}"; do
+	printf -v "$v" '%s' "${REPO_ENV_KEEP[$v]}"
+	export "${v?}"
+done
+[[ -z "$ARG_REPO_PATH" ]] || REPOSITORY_PATH="$ARG_REPO_PATH"
+[[ -z "$ARG_REPO_USER" ]] || REPOSITORY_USER="$ARG_REPO_USER"
 
 # Один запуск поверх .dev.env. Ставит обёртка thick-client-check: сборка EPF
 # идёт той же платформой и в ту же базу, что и предприятие.
@@ -409,7 +470,7 @@ if ((WITH_REPO)); then
 			REPO_PWD="$(tr -d '\r\n' <"$REPO_PWD_FILE")"
 		fi
 	fi
-	[[ -n "$REPO_PATH" ]] || refuse "${CMD} требует хранилище: не задан REPOSITORY_PATH (.dev.env) и нет VRUNNER_STORAGE_NAME"
+	[[ -n "$REPO_PATH" ]] || refuse "${CMD} требует хранилище: нет --repository-path, REPOSITORY_PATH (окружение или .dev.env) и VRUNNER_STORAGE_NAME"
 	ARGS+=(/ConfigurationRepositoryF "$REPO_PATH")
 	[[ -n "$REPO_USER" ]] && ARGS+=(/ConfigurationRepositoryN "$REPO_USER")
 	[[ -n "$REPO_PWD" ]] && ARGS+=(/ConfigurationRepositoryP "$REPO_PWD")
@@ -520,7 +581,7 @@ else
 fi
 
 if command -v python3 >/dev/null 2>&1; then
-	if diag="$(classify_log "$OUT_FILE" "$LOAD_MODE")"; then
+	if diag="$(classify_log "$OUT_FILE" "$LOAD_MODE" "$CMD")"; then
 		echo "сигнал 3, /Out: диагностики нет ($OUT_FILE)"
 	else
 		echo "сигнал 3, /Out: найдены строки диагностики ($OUT_FILE):"
