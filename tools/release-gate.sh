@@ -8,12 +8,25 @@
 #   clean-tree        в каталоге расширения нет незакоммиченных правок (отчёт привязан к SHA HEAD);
 #   contains-main     ветка содержит origin/<основная> (как tools/stand-load-guard.sh) либо основная ветка
 #                     ушла вперёд только нейтральными путями (документация — tools/merge-slot.sh);
+#                     без удалённого репозитория origin — локальная main/master;
 #   conflict-markers  в отслеживаемых текстовых файлах HEAD нет маркеров конфликта слияния;
 #   version           <Version> в Configuration.xml выше последнего релиза, тега с этим номером нет;
 #   check-bsl-calls   tools/check-bsl-calls.py по каталогу расширения;
 #   load              (только с --load) двухшаговая загрузка исходников HEAD в базу из .dev.env;
 #   check-modules     /CheckModules … -Extension <имя> через tools/designer-batch.sh;
 #   check-can-apply   /CheckCanApplyConfigurationExtensions -Extension <имя> через designer-batch.sh;
+#   Расширение в хранилище (REPOSITORY_PATH задан — это хранилище расширения) или явный --base:
+#   сравнение с базой. База — --base, по умолчанию merge-base с основной веткой;
+#   (--baseline, до правок) check-modules и check-can-apply на базовом состоянии → out/release-gate-baseline/;
+#   check-bsl-calls   по HEAD и по базе: валят только новые находки;
+#   load              /LoadConfigFromFiles <каталог расширения> -Extension <имя> -listFile <файлы base..HEAD>
+#                     с параметрами хранилища (designer-batch.sh --repository) + vrunner infobase update;
+#                     XML объектов-владельцев в список не добавляются: загрузка модуля формы не требует
+#                     захвата документа (MVKT-7298); без хранилища — прежняя загрузка vrunner;
+#   check-modules, check-can-apply
+#                     новых замечаний к базовой линии нет (без базовой линии — все замечания ⊆ --accepted);
+#                     параметры хранилища этим шагам не нужны: строка «Соединение с хранилищем
+#                     конфигурации не установлено» в /Out информационная.
 #   build-cfe         /DumpCfg <файл> -Extension <имя> через designer-batch.sh (или --cfe готовый файл);
 #   sha256            контрольная сумма собранного .cfe;
 #   demo:<база>       (только с --demo-bases) проверка на демо-базах актуальных версий БП;
@@ -43,12 +56,13 @@
 # В отчёте: SHA HEAD, sha256 сборки, по каждому шагу команда, код возврата, хвост лога, итог PASS/FAIL.
 # У шага thick-client:* ещё путь и sha256 сценария и отчёта, verdict, код обёртки и причина;
 # в корне — thick_client_scenarios. Формат записи шага расширен дополнительными полями: gate_version 3.
+# gate_version 4: в режиме extension со сравнением с базой — base_sha, repository, baseline_dir, baseline, baseline_run.
 # Код возврата: 0 — PASS; 1 — FAIL; 2 — ошибка запуска.
 #
 # Архитектор шаги не перезапускает, а сверяет отчёт (docs/headless-agent.md, «Приёмка по существу»).
 set -uo pipefail
 
-GATE_VERSION=3
+GATE_VERSION=4
 
 usage() {
 	cat <<'EOF'
@@ -59,8 +73,10 @@ usage() {
                        main-config при пустом EXTENSION_NAME и заданном REPOSITORY_PATH
   --main-config        то же, что --mode main-config
   --load               сначала загрузить исходники HEAD в тестовую базу из .dev.env
-                       (extension: vrunner cfe load + infobase update; main-config: загрузка по списку
-                       изменённых файлов base..HEAD с параметрами хранилища + infobase update);
+                       (extension: vrunner cfe load + infobase update, а у расширения в хранилище —
+                       загрузка по списку изменённых файлов base..HEAD с параметрами хранилища;
+                       main-config: загрузка по списку изменённых файлов base..HEAD с параметрами
+                       хранилища + infobase update);
                        без него проверяется то, что уже загружено в базу, и отчёт это отмечает
   --timeout SEC        тайм-аут каждого запуска Конфигуратора
                        (по умолчанию 1800; в main-config — 21600: проверка всей типовой)
@@ -78,6 +94,17 @@ usage() {
   --cfe PATH           не собирать .cfe, а взять готовый файл (sha256 считается по нему)
   --demo-bases LIST    через запятую: демо-базы актуальных версий БП для шага demo:<база>;
                        команда шага — RELEASE_GATE_DEMO_CMD (см. ниже)
+  Сравнение с базой (включается заданным REPOSITORY_PATH — расширение в своём хранилище —
+  или любым из ключей ниже; без него шаги проверяются «с нуля», как раньше):
+  --base REV           базовый коммит «было»; по умолчанию merge-base HEAD с основной веткой
+  --baseline           снять базовую линию check-modules и check-can-apply: дерево расширения и база
+                       в состоянии --base (до первой загрузки правок); отчёт — <каталог>/baseline.txt
+  --import-baseline CM CA
+                       принять как базовую линию готовые /Out прежних прогонов /CheckModules (CM)
+                       и /CheckCanApplyConfigurationExtensions (CA) на состоянии --base
+  --baseline-dir DIR   каталог базовой линии (по умолчанию out/release-gate-baseline)
+  --accepted FILE      новые замечания, принятые архитектором (см. main-config); без базовой линии —
+                       шаг проходит, если все строки /Out есть в файле
 
 Режим main-config:
   --base REV           базовый коммит «было» (стартовая выгрузка версии хранилища); обязателен,
@@ -105,7 +132,9 @@ usage() {
 
 Переменные (.dev.env или окружение):
   EXTENSION_NAME, EXTENSIONS_PATH   расширение и каталог исходников (src/cfe по умолчанию)
-  REPOSITORY_PATH                   хранилище 1С: при пустом EXTENSION_NAME включает main-config
+  REPOSITORY_PATH                   хранилище 1С: при пустом EXTENSION_NAME включает main-config;
+                                    в режиме extension — хранилище расширения: включает сравнение
+                                    с базой и загрузку по списку с параметрами хранилища
   EXPORT_PATH                       исходники основной конфигурации (src/cf по умолчанию)
   RELEASE_GATE_CHECK_MODES          main-config: режимы /CheckModules и /CheckConfig, например
                                     «-ThickClientOrdinaryApplication -Server -ExternalConnection»
@@ -225,15 +254,16 @@ case "$MODE" in
 	*) echo "--mode: extension или main-config, а не «$MODE»" >&2; exit 2 ;;
 esac
 if [[ "$MODE" == extension ]]; then
-	for opt in "$BASE_REV" "$FILES_ARG" "$FILES_FROM" "$PATCH_GIVEN" "$IMPORT_CM" "$BASELINE_DIR_ARG" "$CF_GIVEN"; do
-		[[ -z "$opt" ]] || { echo "--base/--files/--patch/--baseline*/--cf — ключи режима main-config" >&2; exit 2; }
+	for opt in "$FILES_ARG" "$FILES_FROM" "$PATCH_GIVEN" "$CF_GIVEN"; do
+		[[ -z "$opt" ]] || { echo "--files/--files-from/--patch/--cf — ключи режима main-config" >&2; exit 2; }
 	done
-	((BASELINE_RUN == 0 && BUILD_CF == 0)) || { echo "--baseline и --build-cf — ключи режима main-config" >&2; exit 2; }
+	((BUILD_CF == 0)) || { echo "--build-cf — ключ режима main-config" >&2; exit 2; }
+	[[ "$BASELINE_RUN" == 0 || ( -z "$CFE_GIVEN" && -z "$DEMO_BASES" ) ]] || { echo "--baseline не совмещается с --cfe и --demo-bases" >&2; exit 2; }
 else
 	[[ -z "$CFE_GIVEN" && -z "$DEMO_BASES" ]] || { echo "--cfe и --demo-bases — ключи режима extension" >&2; exit 2; }
-	[[ "$BASELINE_RUN" == 0 || -z "$IMPORT_CM" ]] || { echo "--baseline и --import-baseline не совмещаются" >&2; exit 2; }
-	[[ "$BASELINE_RUN" == 0 || "$LOAD" == 0 ]] || { echo "--baseline без --load: базу приводят к версии хранилища «было» обновлением из хранилища, гейт её не загружает" >&2; exit 2; }
 fi
+[[ "$BASELINE_RUN" == 0 || -z "$IMPORT_CM" ]] || { echo "--baseline и --import-baseline не совмещаются" >&2; exit 2; }
+[[ "$BASELINE_RUN" == 0 || "$LOAD" == 0 ]] || { echo "--baseline без --load: базу приводят к версии хранилища «было» обновлением из хранилища, гейт её не загружает" >&2; exit 2; }
 [[ -n "$TIMEOUT" ]] || { [[ "$MODE" == extension ]] && TIMEOUT=1800 || TIMEOUT=21600; }
 [[ "$TIMEOUT" =~ ^[1-9][0-9]*$ ]] || { echo "--timeout: нужно положительное число секунд" >&2; exit 2; }
 
@@ -583,6 +613,59 @@ sys.exit(1 if rest else 0)
 PY
 )
 
+# meta.json базовой линии (оба режима): база, команды двух проверок, источник.
+# write_baseline_meta <каталог> <gate|imported> <имя1> <команда1> <имя2> <команда2> [файл1 файл2]
+write_baseline_meta() {
+	local dir="$1"; shift
+	BASE_SHA="$BASE_SHA" HEAD_SHA="$HEAD_SHA" MODES_RAW="${MODES_RAW:-}" LOAD="$LOAD" GATE_MODE="$MODE" GATE_EXT="${EXT:-}" \
+	python3 -I - "$dir/meta.json" "$@" <<'PY'
+import datetime, hashlib, json, os, sys
+e = os.environ
+path, source, n1, c1, n2, c2 = sys.argv[1:7]
+meta = {"base_sha": e["BASE_SHA"], "sha_head": e["HEAD_SHA"], "source": source, "mode": e["GATE_MODE"],
+        "commands": {n1: c1, n2: c2},
+        "check_modes": e["MODES_RAW"], "loaded_by_gate": e["LOAD"] == "1",
+        "created_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}
+if e["GATE_MODE"] == "extension":
+    meta["extension"] = e["GATE_EXT"]
+if source == "imported":
+    meta["imported_from"] = {n1: sys.argv[7], n2: sys.argv[8]}
+    meta["imported_sha256"] = {k: hashlib.sha256(open(v, "rb").read()).hexdigest() for k, v in meta["imported_from"].items()}
+    meta["note"] = "командные строки импортированных прогонов гейт не проверял"
+json.dump(meta, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+PY
+}
+
+# check-bsl-calls по HEAD и по базовому коммиту: валят только новые находки (номер строки отброшен).
+# step_bsl_calls_delta <каталог исходников> <базовый коммит>
+step_bsl_calls_delta() {
+	local src="$1" base="$2" base_dir="$LOGS/base-src" rc_head rc_base
+	local -a specs=()
+	rm -rf "$base_dir"; mkdir -p "$base_dir/$src"
+	# git archive отказывает, если шаблон пути ничего не нашёл: у расширения может не быть
+	# общих модулей, у нового расширения в базе — вообще модулей.
+	"${GIT[@]}" ls-tree -r --name-only "$base" -- "$src" | grep -q '\.bsl$' && specs+=(":(glob)$src/**/*.bsl")
+	"${GIT[@]}" ls-tree --name-only "$base" -- "$src/CommonModules" | grep -q . && specs+=(":(glob)$src/CommonModules/*.xml")
+	if ((${#specs[@]})); then
+		git archive "$base" -- "${specs[@]}" | tar -x -C "$base_dir" || { echo "Не выгрузить модули базы $base"; rm -rf "$base_dir"; return 1; }
+	fi
+	python3 -I "$TOOLS/check-bsl-calls.py" "$src" >"$LOGS/check-bsl-calls.head.txt"; rc_head=$?
+	python3 -I "$TOOLS/check-bsl-calls.py" "$base_dir/$src" >"$LOGS/check-bsl-calls.base.txt"; rc_base=$?
+	rm -rf "$base_dir"
+	((rc_head < 2 && rc_base < 2)) || { echo "check-bsl-calls.py: ошибка запуска (HEAD $rc_head, база $rc_base)"; return 1; }
+	python3 -I - "$LOGS/check-bsl-calls.base.txt" "$LOGS/check-bsl-calls.head.txt" <<'PY'
+import collections, re, sys
+def load(p):
+    return collections.Counter(re.sub(r":\d+ ", " ", l.strip()) for l in open(p, encoding="utf-8") if l.strip())
+base, head = load(sys.argv[1]), load(sys.argv[2])
+new = head - base
+print(f"Находок: база {sum(base.values())}, HEAD {sum(head.values())}; новых {sum(new.values())}")
+for l in list(new.elements())[:100]:
+    print(f"  + {l}")
+sys.exit(1 if new else 0)
+PY
+}
+
 # ===========================================================================
 # Режим extension
 # ===========================================================================
@@ -596,16 +679,25 @@ run_extension() {
 	[[ -n "$EXT_DIR" ]] || { echo "Не найден Configuration.xml расширения $EXT" >&2; exit 2; }
 	CONFIG="$EXT_DIR/Configuration.xml"
 	DEMO_CMD="${RELEASE_GATE_DEMO_CMD:-$(dev_env_value RELEASE_GATE_DEMO_CMD)}"
-
-	rm -f "$LOGS"/*.log "$LOGS"/*.result "$LOGS"/*.extra.json "$STEPS" "$REPORT_JSON" "$REPORT_TXT"
-	: >"$STEPS"
 	VERSION="$(xml_version <"$CONFIG")"
 
-	git fetch -q --tags origin 2>"$LOGS/fetch.log" || true
-	MAIN_REF="$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null || true)"
-	if [[ -z "$MAIN_REF" ]]; then
-		for b in origin/main origin/master; do
-			git rev-parse -q --verify "$b" >/dev/null && { MAIN_REF="$b"; break; }
+	# Основная ветка. Есть удалённый origin — его HEAD, main или master (после fetch). Нет origin
+	# (проект «только хранилище» с локальным git) — локальная main или master; созданные вручную
+	# refs/remotes/origin/* в таком клоне не читаются: они не обновляются и устаревают.
+	MAIN_REF=""
+	if git remote get-url origin >/dev/null 2>&1; then
+		HAS_ORIGIN=1
+		git fetch -q --tags origin 2>"$LOGS/fetch.log" || true
+		MAIN_REF="$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null || true)"
+		if [[ -z "$MAIN_REF" ]]; then
+			for b in origin/main origin/master; do
+				git rev-parse -q --verify "$b" >/dev/null && { MAIN_REF="$b"; break; }
+			done
+		fi
+	else
+		HAS_ORIGIN=0
+		for b in main master; do
+			git rev-parse -q --verify "refs/heads/$b" >/dev/null && { MAIN_REF="$b"; break; }
 		done
 	fi
 	MAIN_SHA="$( [[ -n "$MAIN_REF" ]] && git rev-parse "$MAIN_REF" || true)"
@@ -615,8 +707,34 @@ run_extension() {
 		RELEASE_VERSION="$(git show "$RELEASE_TAG:$CONFIG" 2>/dev/null | xml_version || true)"
 		[[ -n "$RELEASE_VERSION" ]] || RELEASE_VERSION="$(grep -oE '[0-9]+(\.[0-9]+)+$' <<<"$RELEASE_TAG" || true)"
 	fi
+
+	# Сравнение с базой: расширение в своём хранилище (REPOSITORY_PATH) или явные ключи базовой линии.
+	# Перехватывающее расширение, проверенное /CheckModules -Extension отдельно от соседних расширений,
+	# даёт сотни давних «Переменная не определена»; check-can-apply — давние аннотации на исчезнувшие
+	# методы. Их сравнивают с состоянием до правки, а не с нулём (MVKT-7298).
+	EXT_REPO=0; [[ -n "${REPO// /}" ]] && EXT_REPO=1
+	EXT_BASELINE=0
+	if ((EXT_REPO || BASELINE_RUN)) || [[ -n "$BASE_REV$IMPORT_CM$BASELINE_DIR_ARG" ]]; then EXT_BASELINE=1; fi
+	BASE_SHA=""
+	BASELINE_DIR="${BASELINE_DIR_ARG:-$OUT/release-gate-baseline}"
+	if ((EXT_BASELINE)); then
+		if [[ -n "$BASE_REV" ]]; then
+			BASE_SHA="$(git rev-parse -q --verify "$BASE_REV^{commit}")" || { echo "--base $BASE_REV: нет такого коммита" >&2; exit 2; }
+		elif [[ -n "$MAIN_REF" ]]; then
+			BASE_SHA="$(git merge-base "$MAIN_REF" HEAD)" || { echo "Нет общего предка HEAD и $MAIN_REF: укажите --base" >&2; exit 2; }
+		else
+			echo "Основная ветка не найдена (ни origin, ни локальной main/master): укажите --base" >&2; exit 2
+		fi
+	fi
+	[[ -z "$ACCEPTED" || -s "$ACCEPTED" ]] || { echo "--accepted: нет файла или он пуст: $ACCEPTED" >&2; exit 2; }
+
 	CFE="${CFE_GIVEN:-$OUT/$EXT-$VERSION.cfe}"
 	CFE_SHA=""
+	DB=("$TOOLS/designer-batch.sh" --timeout "$TIMEOUT")
+	CM=(/CheckModules -ThinClient -WebClient -Server -ExternalConnection -ThickClientManagedApplication -Extension "$EXT")
+	CA=(/CheckCanApplyConfigurationExtensions -Extension "$EXT")
+	CM_SHOWN="$(q "${CM[@]}")"; CM_SHOWN="${CM_SHOWN% }"
+	CA_SHOWN="$(q "${CA[@]}")"; CA_SHOWN="${CA_SHOWN% }"
 
 	step_clean_tree() {
 		local dirty
@@ -628,8 +746,67 @@ run_extension() {
 		fi
 		echo "Каталог $EXT_DIR совпадает с коммитом $HEAD_SHA"
 	}
+
+	# --- Импорт готовой базовой линии: без Конфигуратора и без отчёта гейта.
+	if [[ -n "$IMPORT_CM" ]]; then
+		for f in "$IMPORT_CM" "$IMPORT_CC"; do [[ -s "$f" ]] || { echo "Нет файла или он пуст: $f" >&2; exit 2; }; done
+		mkdir -p "$BASELINE_DIR" || exit 2
+		rm -f "$BASELINE_DIR"/*
+		cp "$IMPORT_CM" "$BASELINE_DIR/check-modules.1cv8.log" && cp "$IMPORT_CC" "$BASELINE_DIR/check-can-apply.1cv8.log" || exit 2
+		write_baseline_meta "$BASELINE_DIR" imported check-modules "$CM_SHOWN" check-can-apply "$CA_SHOWN" "$IMPORT_CM" "$IMPORT_CC" || exit 2
+		echo "Базовая линия расширения $EXT импортирована в $BASELINE_DIR (база $BASE_SHA):"
+		cat "$BASELINE_DIR/meta.json"
+		exit 0
+	fi
+
+	# --- Снятие базовой линии: дерево расширения и база — в состоянии «было».
+	if ((BASELINE_RUN)); then
+		mkdir -p "$BASELINE_DIR" || exit 2
+		rm -f "$BASELINE_DIR"/*
+		REPORT_JSON="$BASELINE_DIR/baseline.json"
+		REPORT_TXT="$BASELINE_DIR/baseline.txt"
+		rm -f "$LOGS"/*.log "$LOGS"/*.result "$LOGS"/*.extra.json "$STEPS"
+		: >"$STEPS"
+		step_base_state() {
+			if git diff --quiet "$BASE_SHA" HEAD -- "$EXT_DIR"; then
+				echo "$EXT_DIR в HEAD совпадает с базой $BASE_SHA"
+			else
+				echo "$EXT_DIR в HEAD отличается от базы $BASE_SHA — базовая линия снимается до правок:"
+				"${GIT[@]}" diff --stat "$BASE_SHA" HEAD -- "$EXT_DIR" | tail -n 20
+				return 1
+			fi
+		}
+		step_baseline_check() {  # имя, затем команда
+			local name="$1" rc; shift
+			"${DB[@]}" --out "$BASELINE_DIR/$name.1cv8.log" --result "$BASELINE_DIR/$name.result" -- "$@"
+			rc=$?
+			((rc == 0 || rc == 1)) || { echo "designer-batch.sh: код $rc — проверка не выполнена"; return 1; }
+			[[ -s "$BASELINE_DIR/$name.1cv8.log" ]] || { echo "Лог /Out пуст"; return 1; }
+			echo "Базовая линия $name: $(grep -c . "$BASELINE_DIR/$name.1cv8.log") строк /Out (давние замечания — не провал)"
+		}
+		echo "release-gate --baseline: $BRANCH $HEAD_SHA, расширение $EXT $VERSION, база $BASE_SHA"
+		run_step clean-tree 0 "git status --porcelain -- $EXT_DIR" -- step_clean_tree
+		run_step base-state 0 "git diff --quiet $BASE_SHA HEAD -- $EXT_DIR" -- step_base_state
+		run_step check-modules 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $CM_SHOWN" -- step_baseline_check check-modules "${CM[@]}"
+		run_step check-can-apply 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $CA_SHOWN" -- step_baseline_check check-can-apply "${CA[@]}"
+		if ! grep -q '"status": "\(FAIL\|SKIPPED\)"' "$STEPS"; then
+			write_baseline_meta "$BASELINE_DIR" gate check-modules "$CM_SHOWN" check-can-apply "$CA_SHOWN" || exit 2
+		fi
+		export R_EXT="$EXT" R_VERSION="$VERSION" R_BASE_SHA="$BASE_SHA" R_BASELINE_DIR="$BASELINE_DIR" R_REPO="$REPO" \
+			R_BASELINE_RUN=1 R_EXT_BASELINE=1
+		return
+	fi
+
+	rm -f "$LOGS"/*.log "$LOGS"/*.result "$LOGS"/*.extra.json "$STEPS" "$REPORT_JSON" "$REPORT_TXT"
+	: >"$STEPS"
+
 	step_contains_main() {
-		[[ -n "$MAIN_REF" ]] || { echo "Не найдена основная ветка origin"; return 1; }
+		if [[ -z "$MAIN_REF" ]]; then
+			if ((HAS_ORIGIN)); then echo "Не найдена основная ветка origin (origin/HEAD, origin/main, origin/master)"
+			else echo "Удалённого origin нет, локальной main/master тоже"; fi
+			return 1
+		fi
+		((HAS_ORIGIN)) || echo "Удалённого origin нет: сравнение с локальной основной веткой $MAIN_REF"
 		if git merge-base --is-ancestor "$MAIN_REF" HEAD; then
 			echo "Ветка $BRANCH содержит $MAIN_REF ($MAIN_SHA)"
 		else
@@ -678,15 +855,45 @@ run_extension() {
 		bash -c "$cmd"
 	}
 
-	DB=("$TOOLS/designer-batch.sh" --timeout "$TIMEOUT")
-	echo "release-gate: $BRANCH $HEAD_SHA, расширение $EXT $VERSION"
+	echo "release-gate: $BRANCH $HEAD_SHA, расширение $EXT $VERSION${BASE_SHA:+, база $BASE_SHA}${REPO:+, хранилище $REPO}"
 	run_step clean-tree 0 "git status --porcelain -- $EXT_DIR" -- step_clean_tree
 	run_step contains-main 0 "git merge-base --is-ancestor ${MAIN_REF:-origin/main} HEAD || tools/merge-slot.sh significant-diff HEAD ${MAIN_REF:-origin/main}" -- step_contains_main
 	run_step conflict-markers 0 "git grep -I -n -E '^(<<<<<<<|>>>>>>>)( |$)|^=======$' HEAD" -- step_conflict_markers
 	run_step version 0 "<Version> $CONFIG > последний тег ${RELEASE_TAG:-—}; git tag -l '*$VERSION'" -- step_version
-	run_step check-bsl-calls 0 "python3 -I tools/check-bsl-calls.py $EXT_DIR" -- python3 -I "$TOOLS/check-bsl-calls.py" "$EXT_DIR"
+	if ((EXT_BASELINE)); then
+		run_step check-bsl-calls 0 "python3 -I tools/check-bsl-calls.py $EXT_DIR — новые находки к $BASE_SHA" -- step_bsl_calls_delta "$EXT_DIR" "$BASE_SHA"
+	else
+		run_step check-bsl-calls 0 "python3 -I tools/check-bsl-calls.py $EXT_DIR" -- python3 -I "$TOOLS/check-bsl-calls.py" "$EXT_DIR"
+	fi
 
-	if ((LOAD)); then
+	if ((LOAD)) && ((EXT_REPO)); then
+		# База привязана к хранилищу расширения: vrunner cfe load платформа отклоняет («Соединение с
+		# хранилищем конфигурации не установлено. Загрузка невозможна: текущая конфигурация помещена
+		# в хранилище»), а полная загрузка запрещена. Поэтому — по списку изменённых файлов base..HEAD
+		# с параметрами хранилища; объекты списка должны быть захвачены. XML объектов-владельцев
+		# в список не добавляются: модуль формы грузится без захвата документа (MVKT-7298).
+		LOAD_LIST="$LOGS/load-list.txt"
+		step_load_cfe_repo() {
+			local f deleted
+			deleted="$("${GIT[@]}" diff --name-only --diff-filter=D "$BASE_SHA" HEAD -- "$EXT_DIR")"
+			if [[ -n "$deleted" ]]; then
+				echo "Удалённые файлы загрузкой по списку не переносятся — удалите объекты в базе через хранилище:"
+				echo "$deleted"
+				return 1
+			fi
+			: >"$LOAD_LIST"
+			while IFS= read -r f; do
+				echo "${f#"$EXT_DIR"/}" >>"$LOAD_LIST"
+			done < <("${GIT[@]}" diff --name-only --no-renames "$BASE_SHA" HEAD -- "$EXT_DIR")
+			sort -u -o "$LOAD_LIST" "$LOAD_LIST"
+			[[ -s "$LOAD_LIST" ]] || { echo "Нечего загружать: разницы в $EXT_DIR к базе $BASE_SHA нет"; return 1; }
+			echo "Список загрузки ($LOAD_LIST):"; sed 's/^/  /' "$LOAD_LIST"
+			"${DB[@]}" --load --repository --out "$LOGS/load.1cv8.log" --result "$LOGS/load.result" -- \
+				/LoadConfigFromFiles "$ROOT/$EXT_DIR" -Extension "$EXT" -listFile "$LOAD_LIST" || return 1
+			xvfb-run -a vrunner infobase update --target "$EXT"
+		}
+		run_step load 1 "tools/designer-batch.sh --load --repository -- /LoadConfigFromFiles $EXT_DIR -Extension $EXT -listFile out/release-gate/load-list.txt && xvfb-run -a vrunner infobase update --target $EXT" -- step_load_cfe_repo
+	elif ((LOAD)); then
 		load_cmd() {
 			xvfb-run -a vrunner cfe load --no-update-db --extension-name "$EXT" "$EXT_DIR" &&
 				xvfb-run -a vrunner infobase update --target "$EXT"
@@ -694,28 +901,53 @@ run_extension() {
 		run_step load 1 "xvfb-run -a vrunner cfe load --no-update-db --extension-name $EXT $EXT_DIR && xvfb-run -a vrunner infobase update --target $EXT" -- load_cmd
 	fi
 
-	CM=(/CheckModules -ThinClient -WebClient -Server -ExternalConnection -ThickClientManagedApplication -Extension "$EXT")
-	if [[ -n "$ACCEPTED" ]]; then
-		[[ -s "$ACCEPTED" ]] || { echo "--accepted: нет файла или он пуст: $ACCEPTED" >&2; exit 2; }
-		# Клиентские режимы /CheckModules компилируют и модули основной конфигурации: известные ошибки
-		# типовой (например, тип, которого нет в сборке платформы) архитектор принимает файлом --accepted.
-		# Шаг проходит, только если каждая строка /Out есть в этом файле.
-		step_check_modules_accepted() {
-			local out="$LOGS/check-modules.1cv8.log" wrap="$LOGS/check-modules.wrapper.log" rc
-			"${DB[@]}" --out "$out" --result "$LOGS/check-modules.result" -- "${CM[@]}" >"$wrap" 2>&1
+	if ((EXT_BASELINE)); then
+		# С базовой линией — новые замечания к ней (минус --accepted); без неё — все замечания ⊆ --accepted;
+		# без того и другого — вердикт обёртки «с нуля», как до gate_version 4, с подсказкой снять базовую линию.
+		step_ext_check() {  # имя, показанная команда, затем команда
+			local name="$1" shown="$2" rc have_base=0; shift 2
+			local out="$LOGS/$name.1cv8.log" wrap="$LOGS/$name.wrapper.log"
+			[[ -f "$BASELINE_DIR/meta.json" && -f "$BASELINE_DIR/$name.1cv8.log" ]] && have_base=1
+			"${DB[@]}" --out "$out" --result "$LOGS/$name.result" -- "$@" >"$wrap" 2>&1
 			rc=$?
 			cat "$wrap"
-			echo "--- сверка с принятыми замечаниями ($ACCEPTED)"
-			python3 -I -c "$ACCEPTED_ONLY_PY" "$rc" "$wrap" "$out" "$ACCEPTED"
+			if ((have_base)); then
+				echo "--- сравнение с базовой линией"
+				python3 -I -c "$COMPARE_PY" "$name" "$rc" "$wrap" "$out" "$BASELINE_DIR" "$BASE_SHA" "$shown" "$ACCEPTED"
+			elif [[ -n "$ACCEPTED" ]]; then
+				echo "--- базовой линии нет: сверка с принятыми замечаниями ($ACCEPTED)"
+				python3 -I -c "$ACCEPTED_ONLY_PY" "$rc" "$wrap" "$out" "$ACCEPTED"
+			else
+				echo "--- базовой линии $BASELINE_DIR ($name) нет: вердикт обёртки без сравнения."
+				echo "Давние замечания здесь валят шаг. До правок: tools/release-gate.sh --baseline${BASE_REV:+ --base ${BASE_SHA:0:12}} (или --import-baseline)"
+				return "$rc"
+			fi
 		}
-		run_step check-modules 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $(q "${CM[@]}"); все замечания ⊆ --accepted" -- step_check_modules_accepted
+		run_step check-modules 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $CM_SHOWN; новые к базовой линии" -- \
+			step_ext_check check-modules "$CM_SHOWN" "${CM[@]}"
+		run_step check-can-apply 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $CA_SHOWN; новые к базовой линии" -- \
+			step_ext_check check-can-apply "$CA_SHOWN" "${CA[@]}"
 	else
-		run_step check-modules 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $(q "${CM[@]}")" -- \
-			"${DB[@]}" --out "$LOGS/check-modules.1cv8.log" --result "$LOGS/check-modules.result" -- "${CM[@]}"
+		if [[ -n "$ACCEPTED" ]]; then
+			# Клиентские режимы /CheckModules компилируют и модули основной конфигурации: известные ошибки
+			# типовой (например, тип, которого нет в сборке платформы) архитектор принимает файлом --accepted.
+			# Шаг проходит, только если каждая строка /Out есть в этом файле.
+			step_check_modules_accepted() {
+				local out="$LOGS/check-modules.1cv8.log" wrap="$LOGS/check-modules.wrapper.log" rc
+				"${DB[@]}" --out "$out" --result "$LOGS/check-modules.result" -- "${CM[@]}" >"$wrap" 2>&1
+				rc=$?
+				cat "$wrap"
+				echo "--- сверка с принятыми замечаниями ($ACCEPTED)"
+				python3 -I -c "$ACCEPTED_ONLY_PY" "$rc" "$wrap" "$out" "$ACCEPTED"
+			}
+			run_step check-modules 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $CM_SHOWN; все замечания ⊆ --accepted" -- step_check_modules_accepted
+		else
+			run_step check-modules 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $CM_SHOWN" -- \
+				"${DB[@]}" --out "$LOGS/check-modules.1cv8.log" --result "$LOGS/check-modules.result" -- "${CM[@]}"
+		fi
+		run_step check-can-apply 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $CA_SHOWN" -- \
+			"${DB[@]}" --out "$LOGS/check-can-apply.1cv8.log" --result "$LOGS/check-can-apply.result" -- "${CA[@]}"
 	fi
-	CA=(/CheckCanApplyConfigurationExtensions -Extension "$EXT")
-	run_step check-can-apply 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $(q "${CA[@]}")" -- \
-		"${DB[@]}" --out "$LOGS/check-can-apply.1cv8.log" --result "$LOGS/check-can-apply.result" -- "${CA[@]}"
 
 	if [[ -n "$CFE_GIVEN" ]]; then
 		run_step build-cfe 1 "готовый файл --cfe $CFE" -- test -s "$CFE"
@@ -740,7 +972,8 @@ run_extension() {
 
 	export R_EXT="$EXT" R_VERSION="$VERSION" R_MAIN_REF="$MAIN_REF" R_MAIN_SHA="$MAIN_SHA" \
 		R_RELEASE_TAG="$RELEASE_TAG" R_RELEASE_VERSION="$RELEASE_VERSION" R_CFE="$CFE" R_CFE_SHA="$CFE_SHA" \
-		R_DEMO_BASES="$DEMO_BASES" \
+		R_DEMO_BASES="$DEMO_BASES" R_EXT_BASELINE="$EXT_BASELINE" R_BASE_SHA="$BASE_SHA" \
+		R_BASELINE_DIR="$( ((EXT_BASELINE)) && echo "$BASELINE_DIR")" R_REPO="$REPO" R_BASELINE_RUN=0 \
 		R_ACCEPTED="$ACCEPTED" R_ACCEPTED_SHA="$( [[ -n "$ACCEPTED" ]] && sha256sum "$ACCEPTED" | cut -d' ' -f1)"
 }
 
@@ -780,21 +1013,7 @@ run_main_config() {
 	[[ -n "${EXT// /}" ]] && DB+=(--main-config)
 
 	write_meta() {  # source, [imported cm], [imported cc]
-		BASE_SHA="$BASE_SHA" CM_SHOWN="$CM_SHOWN" CC_SHOWN="$CC_SHOWN" MODES_RAW="$MODES_RAW" LOAD="$LOAD" HEAD_SHA="$HEAD_SHA" \
-		python3 -I - "$BASELINE_DIR/meta.json" "$@" <<'PY'
-import datetime, hashlib, json, os, sys
-e = os.environ
-path, source = sys.argv[1], sys.argv[2]
-meta = {"base_sha": e["BASE_SHA"], "sha_head": e["HEAD_SHA"], "source": source,
-        "commands": {"check-modules": e["CM_SHOWN"], "check-config": e["CC_SHOWN"]},
-        "check_modes": e["MODES_RAW"], "loaded_by_gate": e["LOAD"] == "1",
-        "created_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}
-if source == "imported":
-    meta["imported_from"] = {"check-modules": sys.argv[3], "check-config": sys.argv[4]}
-    meta["imported_sha256"] = {k: hashlib.sha256(open(v, "rb").read()).hexdigest() for k, v in meta["imported_from"].items()}
-    meta["note"] = "командные строки импортированных прогонов гейт не проверял"
-json.dump(meta, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-PY
+		write_baseline_meta "$BASELINE_DIR" "$1" check-modules "$CM_SHOWN" check-config "$CC_SHOWN" "${@:2}"
 	}
 
 	# --- Импорт готовой базовой линии: без Конфигуратора и без отчёта гейта.
@@ -923,26 +1142,7 @@ PY
 			rm -f "$idx"; return 1
 		fi
 	}
-	step_bsl_calls() {
-		local base_dir="$LOGS/base-src" rc_head rc_base
-		rm -rf "$base_dir"; mkdir -p "$base_dir"
-		git archive "$BASE_SHA" -- ":(glob)$SRC/**/*.bsl" ":(glob)$SRC/CommonModules/*.xml" | tar -x -C "$base_dir" || { echo "Не выгрузить модули базы"; return 1; }
-		python3 -I "$TOOLS/check-bsl-calls.py" "$SRC" >"$LOGS/check-bsl-calls.head.txt"; rc_head=$?
-		python3 -I "$TOOLS/check-bsl-calls.py" "$base_dir/$SRC" >"$LOGS/check-bsl-calls.base.txt"; rc_base=$?
-		rm -rf "$base_dir"
-		((rc_head < 2 && rc_base < 2)) || { echo "check-bsl-calls.py: ошибка запуска (HEAD $rc_head, база $rc_base)"; return 1; }
-		python3 -I - "$LOGS/check-bsl-calls.base.txt" "$LOGS/check-bsl-calls.head.txt" <<'PY'
-import collections, re, sys
-def load(p):
-    return collections.Counter(re.sub(r":\d+ ", " ", l.strip()) for l in open(p, encoding="utf-8") if l.strip())
-base, head = load(sys.argv[1]), load(sys.argv[2])
-new = head - base
-print(f"Находок: база {sum(base.values())}, HEAD {sum(head.values())}; новых {sum(new.values())}")
-for l in list(new.elements())[:100]:
-    print(f"  + {l}")
-sys.exit(1 if new else 0)
-PY
-	}
+	step_bsl_calls() { step_bsl_calls_delta "$SRC" "$BASE_SHA"; }
 	step_check_vs_baseline() {  # имя, показанная команда, затем команда
 		local name="$1" shown="$2" rc; shift 2
 		local out="$LOGS/$name.1cv8.log" wrap="$LOGS/$name.wrapper.log"
@@ -1074,6 +1274,16 @@ if e["MODE"] == "main-config":
         "accepted_findings": g("R_ACCEPTED"),
         "accepted_findings_sha256": g("R_ACCEPTED_SHA"),
     })
+elif g("R_EXT_BASELINE") == "1":
+    meta_path = os.path.join(g("R_BASELINE_DIR"), "meta.json")
+    meta = json.load(open(meta_path, encoding="utf-8")) if os.path.exists(meta_path) else None
+    report.update({
+        "baseline_run": g("R_BASELINE_RUN") == "1",
+        "repository": g("R_REPO"),
+        "base_sha": g("R_BASE_SHA"),
+        "baseline_dir": g("R_BASELINE_DIR"),
+        "baseline": meta,
+    })
 report.update({
     "started_at": e["STARTED"],
     "finished_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
@@ -1086,6 +1296,17 @@ with open(sys.argv[3], "w", encoding="utf-8") as f:
     f.write(f"{title}: {result}\nSHA HEAD: {report['sha_head']} ({report['branch']})\n")
     if e["MODE"] == "extension":
         f.write(f"Расширение: {report['extension']} {report['version']}; последний релиз: {report['last_release_tag'] or '—'}\n")
+        if "base_sha" in report:
+            f.write(f"База: {report['base_sha']}; хранилище: {report['repository'] or '—'}\n")
+            meta = report["baseline"]
+            if not meta:
+                f.write("Базовая линия: нет" + (" — замечания сверены с --accepted\n" if report["accepted_findings"] else "\n"))
+            elif meta.get("source") == "imported":
+                f.write(f"Базовая линия: импортирована {meta['created_at']} из {', '.join(meta['imported_from'].values())} — командные строки не проверены гейтом\n")
+            else:
+                f.write(f"Базовая линия: снята гейтом {meta['created_at']} на {meta['sha_head']}\n")
+            if report["accepted_findings"]:
+                f.write(f"Принятые замечания: {report['accepted_findings']} (sha256 {report['accepted_findings_sha256']})\n")
     else:
         f.write(f"Основная конфигурация: {report['config_dir']} {report['version']}; хранилище: {report['repository'] or '—'}\n")
         f.write(f"База: {report['base_sha']}; режимы проверки: {report['check_modes']}\n")
@@ -1097,8 +1318,10 @@ with open(sys.argv[3], "w", encoding="utf-8") as f:
         else:
             f.write(f"Базовая линия: снята гейтом {meta['created_at']} на {meta['sha_head']}\n")
     f.write(f"Загрузка гейтом: {'да' if report['loaded_by_gate'] else 'нет — проверена уже загруженная база'}\n")
-    if e["MODE"] == "extension":
+    if e["MODE"] == "extension" and not report.get("baseline_run"):
         f.write(f"Сборка: {report['cfe_path']}\nsha256: {report['cfe_sha256'] or '—'}\n\n")
+    elif e["MODE"] == "extension":
+        f.write("\n")
     elif not report.get("baseline_run"):
         f.write(f"Файлы задачи: {', '.join(report['files_scope']) or '—'}\n")
         if report["accepted_findings"]:
