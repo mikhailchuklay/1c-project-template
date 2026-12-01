@@ -644,8 +644,11 @@ step_bsl_calls_delta() {
 	rm -rf "$base_dir"; mkdir -p "$base_dir/$src"
 	# git archive отказывает, если шаблон пути ничего не нашёл: у расширения может не быть
 	# общих модулей, у нового расширения в базе — вообще модулей.
-	"${GIT[@]}" ls-tree -r --name-only "$base" -- "$src" | grep -q '\.bsl$' && specs+=(":(glob)$src/**/*.bsl")
-	"${GIT[@]}" ls-tree --name-only "$base" -- "$src/CommonModules" | grep -q . && specs+=(":(glob)$src/CommonModules/*.xml")
+	# Не «| grep -q»: при pipefail grep -q выходит на первом совпадении, ls-tree получает SIGPIPE,
+	# конвейер возвращает 141 и шаблон молча не добавляется — база выгружается пустой, и все находки
+	# HEAD считаются новыми (MVKT-7300, первый прогон на расширении с тысячами модулей).
+	"${GIT[@]}" ls-tree -r --name-only "$base" -- "$src" | grep '\.bsl$' >/dev/null && specs+=(":(glob)$src/**/*.bsl")
+	"${GIT[@]}" ls-tree --name-only "$base" -- "$src/CommonModules" | grep . >/dev/null && specs+=(":(glob)$src/CommonModules/*.xml")
 	if ((${#specs[@]})); then
 		git archive "$base" -- "${specs[@]}" | tar -x -C "$base_dir" || { echo "Не выгрузить модули базы $base"; rm -rf "$base_dir"; return 1; }
 	fi
