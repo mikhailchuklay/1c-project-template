@@ -48,6 +48,17 @@ Classify a log line in this order:
 
 Regression cases: `Ошибок: 0; предупреждений: 1` fails; `Ошибок не обнаружено. Не найден метод ...` fails; `Ошибок: 0; предупреждений: 0` passes the diagnostic-text signal; `Объект захвачен для редактирования: ОбщийМакет.Расш1К_ЗвукОшибки` passes (a false «не прошло» on a clean lock, BM-1707); `{ОбщийМодуль.Расш1К_ЗвукОшибки.Модуль(12,5)}: Ошибка компиляции` fails. The other two signals still must pass.
 
+**Rebind trace (`/ConfigurationRepositoryBindCfg` only).** Rebinding a base that was bound from another computer or to another address (`-forceBindAlreadyBindedUser`, e.g. a temp copy of someone's base) first logs the failed old binding, then binds anew — exit code 0, `/DumpResult` 0:
+
+```
+Ошибка связывания с хранилищем конфигурации по адресу:
+tcp://srv:2542/repo
+Соединение с хранилищем конфигурации не установлено
+Подключение информационной базы к хранилищу успешно завершено
+```
+
+The first and third lines are not a refusal **only when the success line is the last non-empty line** of the log; `tools/designer-batch.sh` drops exactly those two lines in that case. Any other diagnostic (wrong password, «не удалось подключиться»), a missing or non-final success line, or the same lines under another command still fail (mvkt-trade, 01.12.2026).
+
 `Не найден метод ...` is the signature failure of a broken extension interceptor, and it is routinely emitted **with process exit code 0**. That is why the exit code alone is never the verdict.
 
 **Warnings fail a check gate.** In a check run (unlike a load), a warning is a finding — `/UpdateDBCfg -WarningsAsErrors` will refuse the same content later, so accepting it here only moves the failure downstream.
@@ -84,7 +95,7 @@ tools/designer-batch.sh -- /ConfigurationRepositoryCommit -Extension "$EXTENSION
 tools/designer-batch.sh -- /ConfigurationRepositoryUnLock -Extension "$EXTENSION_NAME" -Objects objects.xml
 ```
 
-- The wrapper runs `BindCfg`, `UnbindCfg`, `Lock`, `UnLock`, `Commit`, `UpdateCfg`, `DumpCfg`, `Report`, `SetLabel` and the `Clear*Cache` commands of `/ConfigurationRepository…`, and adds the repository connection itself: `/ConfigurationRepositoryF` from `REPOSITORY_PATH`, `N` from `REPOSITORY_USER`, `P` from `REPOSITORY_PASSWORD`, then `REPOSITORY_PASSWORD_FILE` (default `~/.secrets/storage-password`, the agent container's secret); fallback `VRUNNER_STORAGE_*`. The password is masked in `--dry-run` and in the echoed line. `--repository` is needed only for non-repository commands that must see the repository (`/LoadConfigFromFiles -listFile` into a bound base).
+- The wrapper runs `BindCfg`, `UnbindCfg`, `Lock`, `UnLock`, `Commit`, `UpdateCfg`, `DumpCfg`, `Report`, `SetLabel` and the `Clear*Cache` commands of `/ConfigurationRepository…`, and adds the repository connection itself: `/ConfigurationRepositoryF` from `REPOSITORY_PATH`, `N` from `REPOSITORY_USER`, `P` from `REPOSITORY_PASSWORD`, then `REPOSITORY_PASSWORD_FILE` (default `~/.secrets/storage-password`, the agent container's secret); fallback `VRUNNER_STORAGE_*`. Precedence, as in `release-gate.sh`: `--repository-path` / `--repository-user` → a non-empty `REPOSITORY_*` in the launch environment → `.dev.env` → `VRUNNER_STORAGE_*` (a second repository — the main configuration next to the extension — is one launch with `--repository-path`, never a temporarily edited `.dev.env`). The password is never a key. The password is masked in `--dry-run` and in the echoed line. `--repository` is needed only for non-repository commands that must see the repository (`/LoadConfigFromFiles -listFile` into a bound base).
 - **Never pass `/ConfigurationRepositoryF|N|P` in the arguments** — separate or glued (`/ConfigurationRepositoryF"…"`). The wrapper refuses them (exit 2) exactly like `/N` / `/P` of the infobase; gluing a key to dodge the check is a bypass, not a workaround — report the tool gap instead.
 - Repository administration (`Create`, `AddUser`, `CopyUsers`, `OptimizeData`) and unknown `/ConfigurationRepository…` commands are refused: Devbox MCP `storage_*` or the repository owner.
 - **`BindCfg` / `UnbindCfg` need the architect's consent** (`1c-repository-manage` invariants 5–6: unbinding dodges locks, binding with `-forceReplaceCfg` replaces the base's configuration). Without `DESIGNER_BATCH_REPO_BIND_APPROVED=1` in the launch environment the wrapper refuses them (exit 2); a value in `.dev.env` does not count. A headless agent asks through `agent-state question` with the reason, unless the task prompt already orders the rebind (e.g. a temp copy rebound as the agent's repository user); then it sets the variable for that one launch and quotes the order in the report. A lock conflict is never a reason to unbind.
