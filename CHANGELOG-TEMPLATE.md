@@ -13,7 +13,7 @@
 
 ## 2026-12-02
 
-- `docs/headless-agent.md`: `.dev.env` временной копии — правка только `INFOBASE_PATH`/`INFOBASE_PUBLISH_URL`/`INFOBASE_DATA_MCP_URL` по ключу и сверка `GATE_FORBIDDEN_TARGETS` после правки. Повод: 1commerce-bank-statements-autoload #59. Проекту: синхронизироваться; в подготовке дерева агента — этот порядок. (#PR)
+- `docs/headless-agent.md`: `.dev.env` временной копии — правка только `INFOBASE_PATH`/`INFOBASE_PUBLISH_URL`/`INFOBASE_DATA_MCP_URL` по ключу и сверка `GATE_FORBIDDEN_TARGETS` после правки. Повод: 1commerce-bank-statements-autoload #59. Проекту: синхронизироваться; в подготовке дерева агента — этот порядок. (#134)
 
 ## 2026-12-01
 
