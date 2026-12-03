@@ -14,6 +14,7 @@
 ## 2026-12-02
 
 - `docs/headless-agent.md`: `.dev.env` временной копии — правка только `INFOBASE_PATH`/`INFOBASE_PUBLISH_URL`/`INFOBASE_DATA_MCP_URL` по ключу и сверка `GATE_FORBIDDEN_TARGETS` после правки. Повод: 1commerce-bank-statements-autoload #59. Проекту: синхронизироваться; в подготовке дерева агента — этот порядок. (#134)
+- `docs/headless-agent.md`: `.dsh/agent.env` дерева агента — `ONEC_MCP_DATA_URL` по ключу на OneMCP копии (как `INFOBASE_DATA_MCP_URL`), в базовом клоне — пусто. Повод: 1commerce-bank-statements-autoload #184 (агенты читали общий стенд через унаследованный адрес). Проекту: очистить ключ в базовых клонах, в подготовке дерева — правка и сверка. (#134)
 
 ## 2026-12-01
 
