@@ -37,7 +37,7 @@
 # main-config — правка основной конфигурации в проекте «только хранилище 1С» (EXTENSION_NAME пуст,
 # REPOSITORY_PATH задан; или явно --mode main-config). Типовая на поддержке несёт сотни своих
 # замечаний, поэтому проверки сравниваются с базовой линией, а не с нулём:
-#   (--baseline, до правок) check-modules и check-config на базовом состоянии → out/release-gate-baseline/;
+#   (--full-check --baseline, до правок) check-modules и check-config на базовом состоянии → out/release-gate-baseline/;
 #   clean-tree        в рабочем дереве нет незакоммиченных и неотслеживаемых файлов;
 #   base              базовый коммит (--base) — предок HEAD и не равен ему;
 #   conflict-markers  в отслеживаемых текстовых файлах HEAD нет маркеров конфликта слияния;
@@ -46,6 +46,7 @@
 #   check-bsl-calls   tools/check-bsl-calls.py по HEAD и по базе: новых находок нет;
 #   load              (только с --load) /LoadConfigFromFiles -listFile <изменённые файлы и их XML>
 #                     с параметрами хранилища (designer-batch.sh --repository) + vrunner infobase update;
+#   (только с --full-check) полная проверка всей конфигурации — часы на типовой, для локальной правки не запускается:
 #   check-modules     /CheckModules <режимы из RELEASE_GATE_CHECK_MODES>: новых ошибок к базовой линии нет;
 #   check-config      /CheckConfig … <те же режимы>: новых замечаний к базовой линии нет;
 #   build-cf, sha256  (только с --build-cf или --cf, после помещения в хранилище) .cf базы и его sha256;
@@ -57,12 +58,14 @@
 # У шага thick-client:* ещё путь и sha256 сценария и отчёта, verdict, код обёртки и причина;
 # в корне — thick_client_scenarios. Формат записи шага расширен дополнительными полями: gate_version 3.
 # gate_version 4: в режиме extension со сравнением с базой — base_sha, repository, baseline_dir, baseline, baseline_run.
+# gate_version 5: в режиме main-config полная проверка типовой (check-modules, check-config, базовая линия) — только
+# с --full-check или RELEASE_GATE_FULL_CHECK=1; по умолчанию шагов нет, в отчёте full_check.
 # Код возврата: 0 — PASS; 1 — FAIL; 2 — ошибка запуска.
 #
 # Архитектор шаги не перезапускает, а сверяет отчёт (docs/headless-agent.md, «Приёмка по существу»).
 set -uo pipefail
 
-GATE_VERSION=4
+GATE_VERSION=5
 
 usage() {
 	cat <<'EOF'
@@ -121,6 +124,9 @@ usage() {
                        и /CheckConfig (CC) на состоянии --base; в отчёте отмечается «импортирована»,
                        командные строки тех прогонов гейт не проверяет
   --baseline-dir DIR   каталог базовой линии (по умолчанию out/release-gate-baseline)
+  --full-check         включить полную проверку типовой: /CheckModules и /CheckConfig против базовой
+                       линии (и --baseline / --import-baseline). По умолчанию выключена: на типовой
+                       это часы на каждую локальную правку; включает архитектор для крупных правок
   --build-cf           после помещения в хранилище: /DumpCfg основной конфигурации базы
                        в out/<проект>-<sha>.cf и sha256
   --cf PATH            не собирать .cf, а взять готовый файл (sha256 считается по нему)
@@ -136,7 +142,8 @@ usage() {
                                     в режиме extension — хранилище расширения: включает сравнение
                                     с базой и загрузку по списку с параметрами хранилища
   EXPORT_PATH                       исходники основной конфигурации (src/cf по умолчанию)
-  RELEASE_GATE_CHECK_MODES          main-config: режимы /CheckModules и /CheckConfig, например
+  RELEASE_GATE_FULL_CHECK           main-config: 1 — то же, что --full-check
+  RELEASE_GATE_CHECK_MODES          main-config с --full-check: режимы /CheckModules и /CheckConfig, например
                                     «-ThickClientOrdinaryApplication -Server -ExternalConnection»
                                     (обычные формы) или «-ThinClient -Server -ExternalConnection»
   RELEASE_GATE_DEMO_CMD             шаблон команды проверки на демо-базе; подстановки
@@ -165,6 +172,7 @@ IMPORT_CM=""
 IMPORT_CC=""
 BASELINE_DIR_ARG=""
 BUILD_CF=0
+FULL_CHECK=0
 CF_GIVEN=""
 ACCEPTED=""
 THICK_FLAG_SET=0
@@ -218,6 +226,7 @@ while [[ $# -gt 0 ]]; do
 			IMPORT_CM="$(realpath -m "$2")"; IMPORT_CC="$(realpath -m "$3")"; shift 3 ;;
 		--baseline-dir) need "$@"; BASELINE_DIR_ARG="$(realpath -m "$2")"; shift 2 ;;
 		--build-cf) BUILD_CF=1; shift ;;
+		--full-check) FULL_CHECK=1; shift ;;
 		--cf) need "$@"; CF_GIVEN="$(realpath -m "$2")"; BUILD_CF=1; shift 2 ;;
 		--accepted) need "$@"; ACCEPTED="$(realpath -m "$2")"; shift 2 ;;
 		-h|--help) usage; exit 0 ;;
@@ -989,9 +998,13 @@ run_main_config() {
 		[[ -n "$dir" && -f "$dir/Configuration.xml" ]] && { SRC="$(realpath --relative-to="$ROOT" "$dir")"; break; }
 	done
 	[[ -n "$SRC" ]] || { echo "Не найден Configuration.xml основной конфигурации (EXPORT_PATH, src/cf)" >&2; exit 2; }
+	[[ "${RELEASE_GATE_FULL_CHECK:-$(dev_env_value RELEASE_GATE_FULL_CHECK)}" == 1 ]] && FULL_CHECK=1
+	if ((!FULL_CHECK)) && { ((BASELINE_RUN)) || [[ -n "$IMPORT_CM" ]]; }; then
+		echo "Базовая линия нужна только для полной проверки типовой: добавьте --full-check (по умолчанию она выключена)" >&2; exit 2
+	fi
 	MODES_RAW="${RELEASE_GATE_CHECK_MODES:-$(dev_env_value RELEASE_GATE_CHECK_MODES)}"
 	read -r -a MODES <<<"$MODES_RAW"
-	((${#MODES[@]})) || { echo "RELEASE_GATE_CHECK_MODES не задан (.dev.env): режимы проверки задаёт проект, например «-ThickClientOrdinaryApplication -Server -ExternalConnection»" >&2; exit 2; }
+	((!FULL_CHECK || ${#MODES[@]})) || { echo "RELEASE_GATE_CHECK_MODES не задан (.dev.env): режимы проверки задаёт проект, например «-ThickClientOrdinaryApplication -Server -ExternalConnection»" >&2; exit 2; }
 	for m in "${MODES[@]}"; do
 		case "$m" in
 			-ThinClient|-WebClient|-Server|-ExternalConnection|-ExternalConnectionServer|-ThickClientManagedApplication|-ThickClientServerManagedApplication|-ThickClientOrdinaryApplication|-ThickClientServerOrdinaryApplication|-MobileAppClient|-MobileAppServer) ;;
@@ -1096,7 +1109,14 @@ run_main_config() {
 	CF_SHA=""
 
 	step_base() {
-		if [[ "$BASE_SHA" == "$HEAD_SHA" ]]; then echo "HEAD совпадает с базой $BASE_SHA: изменений нет"; return 1; fi
+		if [[ "$BASE_SHA" == "$HEAD_SHA" ]]; then
+			echo "HEAD совпадает с базой $BASE_SHA: изменений нет"
+			if [[ -n "$(git status --porcelain -- "$SRC")" ]]; then
+				echo "В рабочем дереве есть правки $SRC: гейт сравнивает коммиты base..HEAD — закоммить правку локально в ветке agent/<id>."
+				echo "В проекте с репозиторием-зеркалом (MIRROR_SRC_PATHS) коммит остаётся локальным, push не нужен (headless-agent.mdc п. 3.4)."
+			fi
+			return 1
+		fi
 		if ! git merge-base --is-ancestor "$BASE_SHA" HEAD; then echo "База $BASE_SHA — не предок HEAD $HEAD_SHA"; return 1; fi
 		echo "База: $(git log -1 --format='%H %s' "$BASE_SHA")"
 		echo "HEAD: $(git log -1 --format='%H %s' HEAD)"
@@ -1151,7 +1171,7 @@ run_main_config() {
 		local out="$LOGS/$name.1cv8.log" wrap="$LOGS/$name.wrapper.log"
 		if [[ ! -f "$BASELINE_DIR/meta.json" || ! -f "$BASELINE_DIR/$name.1cv8.log" ]]; then
 			echo "Нет базовой линии $BASELINE_DIR ($name): проверку не запускаю — сравнивать не с чем."
-			echo "До правок: tools/release-gate.sh --baseline --base ${BASE_SHA:0:12} (или --import-baseline)"
+			echo "До правок: tools/release-gate.sh --full-check --baseline --base ${BASE_SHA:0:12} (или --import-baseline)"
 			return 1
 		fi
 		"${DB[@]}" --out "$out" --result "$LOGS/$name.result" -- "$@" >"$wrap" 2>&1
@@ -1203,10 +1223,14 @@ run_main_config() {
 		}
 		run_step load 1 "tools/designer-batch.sh --load --repository -- /LoadConfigFromFiles $SRC -listFile out/release-gate/load-list.txt && xvfb-run -a vrunner infobase update" -- step_load_cf
 	fi
-	run_step check-modules 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $CM_SHOWN; новые к базовой линии" -- \
-		step_check_vs_baseline check-modules "$CM_SHOWN" "${CM[@]}"
-	run_step check-config 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $CC_SHOWN; новые к базовой линии" -- \
-		step_check_vs_baseline check-config "$CC_SHOWN" "${CC[@]}"
+	if ((FULL_CHECK)); then
+		run_step check-modules 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $CM_SHOWN; новые к базовой линии" -- \
+			step_check_vs_baseline check-modules "$CM_SHOWN" "${CM[@]}"
+		run_step check-config 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $CC_SHOWN; новые к базовой линии" -- \
+			step_check_vs_baseline check-config "$CC_SHOWN" "${CC[@]}"
+	else
+		echo "Полная проверка типовой (check-modules, check-config) выключена; включается --full-check"
+	fi
 
 	if ((BUILD_CF)); then
 		if [[ -n "$CF_GIVEN" ]]; then
@@ -1225,7 +1249,7 @@ run_main_config() {
 
 	export R_SRC="$SRC" R_VERSION="$VERSION" R_BASE_SHA="$BASE_SHA" R_MODES="$MODES_RAW" R_BASELINE_DIR="$BASELINE_DIR" \
 		R_REPO="$REPO" R_FILES="$(printf '%s\n' "${FILES[@]}")" R_PATCH="$PATCH" R_PATCH_SHA="$PATCH_SHA" \
-		R_CF="$( ((BUILD_CF)) && echo "$CF")" R_CF_SHA="$CF_SHA" R_BASELINE_RUN=0 \
+		R_CF="$( ((BUILD_CF)) && echo "$CF")" R_CF_SHA="$CF_SHA" R_BASELINE_RUN=0 R_FULL_CHECK="$FULL_CHECK" \
 		R_ACCEPTED="$ACCEPTED" R_ACCEPTED_SHA="$( [[ -n "$ACCEPTED" ]] && sha256sum "$ACCEPTED" | cut -d' ' -f1)"
 }
 
@@ -1274,6 +1298,7 @@ if e["MODE"] == "main-config":
         "patch_sha256": g("R_PATCH_SHA"),
         "cf_path": g("R_CF"),
         "cf_sha256": g("R_CF_SHA"),
+        "full_check": g("R_FULL_CHECK") == "1",
         "accepted_findings": g("R_ACCEPTED"),
         "accepted_findings_sha256": g("R_ACCEPTED_SHA"),
     })
@@ -1327,6 +1352,7 @@ with open(sys.argv[3], "w", encoding="utf-8") as f:
         f.write("\n")
     elif not report.get("baseline_run"):
         f.write(f"Файлы задачи: {', '.join(report['files_scope']) or '—'}\n")
+        f.write(f"Полная проверка типовой: {'да' if report.get('full_check') else 'нет (включается --full-check)'}\n")
         if report["accepted_findings"]:
             f.write(f"Принятые замечания: {report['accepted_findings']} (sha256 {report['accepted_findings_sha256']})\n")
         f.write(f"Патч: {report['patch_path']}\nsha256 патча: {report['patch_sha256'] or '—'}\n")
