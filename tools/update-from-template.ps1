@@ -351,6 +351,7 @@ Copy-FileSync -SourceFile (Join-Path $cache 'tools\stand-load-guard.sh') -DestFi
 Copy-FileSync -SourceFile (Join-Path $cache 'tools\agent-monitor.sh') -DestFile (Join-Path $ProjectRoot 'tools\agent-monitor.sh') -Label 'tools/agent-monitor.sh'
 Copy-FileSync -SourceFile (Join-Path $cache 'tools\agent-workspace-cleanup.sh') -DestFile (Join-Path $ProjectRoot 'tools\agent-workspace-cleanup.sh') -Label 'tools/agent-workspace-cleanup.sh'
 Copy-FileSync -SourceFile (Join-Path $cache 'tools\agent-tasks-audit.sh') -DestFile (Join-Path $ProjectRoot 'tools\agent-tasks-audit.sh') -Label 'tools/agent-tasks-audit.sh'
+Copy-FileSync -SourceFile (Join-Path $cache 'tools\task-worktree.sh') -DestFile (Join-Path $ProjectRoot 'tools\task-worktree.sh') -Label 'tools/task-worktree.sh'
 Copy-FileSync -SourceFile (Join-Path $cache 'tools\release-gate.sh') -DestFile (Join-Path $ProjectRoot 'tools\release-gate.sh') -Label 'tools/release-gate.sh'
 Copy-FileSync -SourceFile (Join-Path $cache 'tools\task-board.sh') -DestFile (Join-Path $ProjectRoot 'tools\task-board.sh') -Label 'tools/task-board.sh'
 Copy-FileSync -SourceFile (Join-Path $cache 'tools\pr-merge.sh') -DestFile (Join-Path $ProjectRoot 'tools\pr-merge.sh') -Label 'tools/pr-merge.sh'
