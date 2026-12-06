@@ -1096,7 +1096,14 @@ run_main_config() {
 	CF_SHA=""
 
 	step_base() {
-		if [[ "$BASE_SHA" == "$HEAD_SHA" ]]; then echo "HEAD совпадает с базой $BASE_SHA: изменений нет"; return 1; fi
+		if [[ "$BASE_SHA" == "$HEAD_SHA" ]]; then
+			echo "HEAD совпадает с базой $BASE_SHA: изменений нет"
+			if [[ -n "$(git status --porcelain -- "$SRC")" ]]; then
+				echo "В рабочем дереве есть правки $SRC: гейт сравнивает коммиты base..HEAD — закоммить правку локально в ветке agent/<id>."
+				echo "В проекте с репозиторием-зеркалом (MIRROR_SRC_PATHS) коммит остаётся локальным, push не нужен (headless-agent.mdc п. 3.4)."
+			fi
+			return 1
+		fi
 		if ! git merge-base --is-ancestor "$BASE_SHA" HEAD; then echo "База $BASE_SHA — не предок HEAD $HEAD_SHA"; return 1; fi
 		echo "База: $(git log -1 --format='%H %s' "$BASE_SHA")"
 		echo "HEAD: $(git log -1 --format='%H %s' HEAD)"
