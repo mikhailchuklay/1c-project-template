@@ -109,6 +109,14 @@ if (-not (Test-Path $EnvFile)) {
 }
 $dotenv = Read-DotEnv -Path $EnvFile
 
+# --- защита окружения (docs/dev-env-guard.md) --------------------------------
+# Адрес data-MCP (и явный -Url) не смотрит в рабочую базу; при dev/test — публикация этой базы;
+# выключенный data-MCP (TOOL_DATA=off, нет публикации) — отказ; при prod — только чтение.
+. (Join-Path (Split-Path $PSScriptRoot -Parent) 'lib/DevEnvGuard.ps1')
+$guardArgs = @{ EnvFile = $EnvFile; DataMcp = $true; DataMcpAction = $Action }
+if ($Url) { $guardArgs['DataMcpUrl'] = $Url }
+if ((Invoke-DevEnvGuard @guardArgs) -ne 0) { exit 2 }
+
 # --- endpoint & auth -------------------------------------------------------
 if (-not $Url) {
     # Отдельная публикация 1c-data-mcp (серверная база) важнее публикации базы: на сервере это разные адреса.

@@ -1,0 +1,74 @@
+# Общая таблица случаев защиты окружения (docs/dev-env-guard.md).
+# Её проходят обе реализации: tools/tests/test-dev-env-guard.sh (bash, dev_env_guard) и
+# tools/tests/DevEnvGuard.Tests.ps1 (pwsh, Invoke-DevEnvGuard).
+#
+# Формат строки: имя | ключи проверки | код | ожидаемый текст | содержимое .dev.env
+#   ключи    — через пробел: --write, --target <подключение>, --data-mcp, --data-mcp-url <адрес>,
+#              --data-mcp-action <действие>, --repository (значения без пробелов);
+#   код      — 0 или 2;
+#   текст    — подстрока stderr; «-» — stderr пуст; «*» — не проверяется;
+#   .dev.env — строки KEY=VALUE через «;»; @nofile — файла нет.
+# Общий корректный фон dev-проекта (PUBLISH, ROLE, PATH) задаётся в каждой строке явно.
+
+# --- 1. Роль обязательна
+role-empty            |                                | 2 | INFOBASE_ROLE не задана               | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=
+role-invalid          |                                | 2 | укажите dev                           | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=stage
+role-upper-ok         |                                | 0 | -                                     | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=DEV
+role-empty-no-path    |                                | 0 | -                                     | INFOBASE_PATH=;INFOBASE_ROLE=
+role-empty-write      | --write                        | 2 | INFOBASE_ROLE не задана               | INFOBASE_PATH=/home/u/ib;INFOBASE_ROLE=
+role-quoted-comment   |                                | 0 | -                                     | INFOBASE_PATH="srv-1c/app";INFOBASE_KIND=server;INFOBASE_ROLE=test # тестовая копия
+
+# --- 2. prod — только чтение
+prod-write            | --write                        | 2 | INFOBASE_ROLE=prod                    | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=prod
+prod-write-same-target| --write --target /Ssrv-1c\app  | 2 | только чтение                         | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=prod
+prod-write-other-target| --write --target /Ssrv-1c\copy| 0 | -                                     | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=prod
+prod-read             |                                | 0 | -                                     | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=prod
+test-own-write        | --write                        | 0 | -                                     | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=test;INFOBASE_PUBLISH_URL=http://srv-1c/app/;INFOBASE_DATA_MCP_URL=http://srv-1c/app/hs/mcp
+forbidden-target      | --write --target /Ssrv-1c\customer | 2 | GATE_FORBIDDEN_TARGETS           | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;GATE_FORBIDDEN_TARGETS=srv-1c/customer
+forbidden-base        | --write                        | 2 | GATE_FORBIDDEN_TARGETS                | INFOBASE_PATH=srv-1c/customer;INFOBASE_KIND=server;INFOBASE_ROLE=dev;GATE_FORBIDDEN_TARGETS=other/x, SRV-1C/Customer
+forbidden-read-ok     |                                | 0 | -                                     | INFOBASE_PATH=srv-1c/customer;INFOBASE_KIND=server;INFOBASE_ROLE=dev;GATE_FORBIDDEN_TARGETS=srv-1c/customer
+
+# --- 3. data-MCP не указывает на рабочую базу
+data-eq-prod          |                                | 2 | адрес рабочей базы                    | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;INFOBASE_PUBLISH_URL=http://localhost:8314/app-dev/;INFOBASE_DATA_MCP_URL=https://prod.example.com/app-mcp/hs/mcp;INFOBASE_DATA_MCP_URL_PROD=https://PROD.example.com/app-mcp/
+data-eq-prod-tool-off |                                | 2 | адрес рабочей базы                    | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;TOOL_DATA=off;INFOBASE_DATA_MCP_URL=https://prod.example.com/app-mcp;INFOBASE_DATA_MCP_URL_PROD=https://prod.example.com/app-mcp/hs/mcp
+data-eq-prod-same-base|                                | 2 | адрес рабочей базы                    | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;INFOBASE_DATA_MCP_SAME_BASE=1;INFOBASE_PUBLISH_URL=http://srv-1c/app-dev/;INFOBASE_DATA_MCP_URL=https://prod.example.com/app-mcp;INFOBASE_DATA_MCP_URL_PROD=https://prod.example.com/app-mcp
+data-eq-prod-role-prod|                                | 2 | адрес рабочей базы                    | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=prod;INFOBASE_DATA_MCP_URL=https://prod.example.com/app-mcp;INFOBASE_DATA_MCP_URL_PROD=https://prod.example.com/app-mcp
+data-under-prod-publish|                               | 2 | адрес рабочей базы                    | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;INFOBASE_PUBLISH_URL=http://localhost:8314/app-dev/;INFOBASE_DATA_MCP_URL=https://prod.example.com/app/hs/mcp;INFOBASE_PUBLISH_URL_PROD=https://prod.example.com/app/ru/
+publish-eq-prod       |                                | 2 | адрес рабочей базы                    | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;INFOBASE_PUBLISH_URL=https://prod.example.com/app/;INFOBASE_PUBLISH_URL_PROD=https://prod.example.com/app
+url-override-prod     | --data-mcp --data-mcp-url https://prod.example.com/app-mcp/hs/mcp | 2 | адрес рабочей базы | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;INFOBASE_PUBLISH_URL=http://localhost:8314/app-dev/;INFOBASE_DATA_MCP_URL_PROD=https://prod.example.com/app-mcp
+prod-similar-prefix-ok|                                | 0 | -                                     | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;INFOBASE_PUBLISH_URL=https://prod.example.com/app-dev/;INFOBASE_PUBLISH_URL_PROD=https://prod.example.com/app
+
+# --- 4. При dev/test data-MCP — на публикации этой же базы
+dev-data-own          |                                | 0 | -                                     | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;INFOBASE_PUBLISH_URL=http://localhost:8314/app-dev/;INFOBASE_DATA_MCP_URL=http://LOCALHOST:8314/app-dev/hs/mcp;INFOBASE_DATA_MCP_URL_PROD=https://prod.example.com/app-mcp
+dev-data-own-lang     |                                | 0 | -                                     | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;INFOBASE_PUBLISH_URL=http://localhost/TestForms/ru/;INFOBASE_DATA_MCP_URL=http://localhost/TestForms/hs/mcp
+dev-publish-only      |                                | 0 | -                                     | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;INFOBASE_PUBLISH_URL=http://localhost:8314/app-dev/
+dev-data-foreign      |                                | 2 | не на публикации этой базы            | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;INFOBASE_PUBLISH_URL=http://localhost:8314/app-dev/;INFOBASE_DATA_MCP_URL=http://srv-1c/other/hs/mcp
+dev-data-prefix-trap  |                                | 2 | не на публикации этой базы            | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;INFOBASE_PUBLISH_URL=http://srv-1c/app/;INFOBASE_DATA_MCP_URL=http://srv-1c/app-mcp/hs/mcp
+dev-data-no-publish   |                                | 2 | публикации базы (INFOBASE_PUBLISH_URL) нет | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;INFOBASE_DATA_MCP_URL=https://client.example.com/app-mcp/hs/mcp
+role-empty-no-path-foreign |                           | 2 | публикации базы (INFOBASE_PUBLISH_URL) нет | INFOBASE_ROLE=;INFOBASE_DATA_MCP_URL=https://client.example.com/app-mcp/hs/mcp
+dev-data-same-base    |                                | 0 | -                                     | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=test;INFOBASE_PUBLISH_URL=http://srv-1c/app/;INFOBASE_DATA_MCP_URL=http://srv-1c/app-mcp/hs/mcp;INFOBASE_DATA_MCP_SAME_BASE=1
+dev-same-base-not-1   |                                | 2 | INFOBASE_DATA_MCP_SAME_BASE=1         | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=test;INFOBASE_PUBLISH_URL=http://srv-1c/app/;INFOBASE_DATA_MCP_URL=http://srv-1c/app-mcp/hs/mcp;INFOBASE_DATA_MCP_SAME_BASE=yes
+dev-tool-off          |                                | 0 | -                                     | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;TOOL_DATA=off
+dev-tool-off-foreign  |                                | 0 | -                                     | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;TOOL_DATA=off;INFOBASE_DATA_MCP_URL=http://srv-1c/other/hs/mcp
+prod-data-foreign-ok  |                                | 0 | -                                     | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=prod;INFOBASE_PUBLISH_URL=http://srv-1c/app/;INFOBASE_DATA_MCP_URL=http://srv-1c/app-mcp/hs/mcp
+
+# --- 5. Без публикации data-MCP выключен; клиент data-MCP
+dev-no-publish-data   | --data-mcp --data-mcp-action tools | 2 | data-MCP выключен: у базы нет публикации | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev
+dev-no-publish-check  |                                | 0 | -                                     | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev
+dev-no-publish-write  | --write                        | 0 | -                                     | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev
+tool-off-data         | --data-mcp --data-mcp-action query | 2 | data-MCP выключен (TOOL_DATA=off) | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;TOOL_DATA=off;INFOBASE_PUBLISH_URL=http://localhost:8314/app-dev/
+tool-off-check        |                                | 0 | -                                     | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;TOOL_DATA=off;INFOBASE_PUBLISH_URL=http://localhost:8314/app-dev/
+dev-data-ok           | --data-mcp --data-mcp-action code | 0 | -                                  | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;INFOBASE_PUBLISH_URL=http://localhost:8314/app-dev/
+dev-data-override-own | --data-mcp --data-mcp-url http://localhost:8314/app-dev/hs/mcp | 0 | - | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;INFOBASE_PUBLISH_URL=http://localhost:8314/app-dev/
+dev-data-override-foreign | --data-mcp --data-mcp-url http://srv-1c/other/hs/mcp | 2 | не на публикации этой базы | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;INFOBASE_PUBLISH_URL=http://localhost:8314/app-dev/
+prod-data-code        | --data-mcp --data-mcp-action code | 2 | через data-MCP только чтение       | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=prod;INFOBASE_PUBLISH_URL=http://srv-1c/app/
+prod-data-raw         | --data-mcp --data-mcp-action raw | 2 | через data-MCP только чтение        | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=prod;INFOBASE_PUBLISH_URL=http://srv-1c/app/
+prod-data-query       | --data-mcp --data-mcp-action query | 0 | -                                 | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=prod;INFOBASE_PUBLISH_URL=http://srv-1c/app/
+
+# --- 6. Хранилище
+repo-http             | --repository                   | 0 | http(s)-прокси                        | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;REPOSITORY_PATH=https://repo.example.com/repo/app
+repo-http-no-flag     |                                | 0 | -                                     | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;REPOSITORY_PATH=http://repo.example.com/repo/app
+repo-tcp              | --repository                   | 0 | -                                     | INFOBASE_PATH=srv-1c/app;INFOBASE_KIND=server;INFOBASE_ROLE=dev;REPOSITORY_PATH=tcp://srv-1c/app
+
+# --- 7. Нет .dev.env
+no-env-file           | --write --data-mcp             | 0 | -                                     | @nofile

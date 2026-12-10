@@ -321,10 +321,14 @@ for f in "${gate_forbidden_list[@]}"; do
 		exit 2
 	fi
 done
-if ((LOAD)) && [[ "$(dev_env_value INFOBASE_ROLE)" == prod ]]; then
-	echo "Отказ: INFOBASE_ROLE=prod в .dev.env — гейт с --load в эту базу не пишет" >&2
-	exit 2
-fi
+# Защита окружения (docs/dev-env-guard.md): роль базы обязательна, адрес data-MCP не смотрит в рабочую
+# базу; с --load — prod не пишется (как и раньше, при любой базе гейта). Хранилище http(s) — предупреждение.
+# shellcheck source=lib/dev-env-guard.sh
+source "$TOOLS/lib/dev-env-guard.sh"
+GUARD_ARGS=(--env-file "$ROOT/.dev.env")
+((LOAD == 0)) || GUARD_ARGS+=(--write)
+[[ -z "${REPO// /}" ]] || GUARD_ARGS+=(--repository)
+dev_env_guard "${GUARD_ARGS[@]}" || exit 2
 # Два гейта на одну базу (повторный запуск поверх незавершённого) дают ложный FAIL: занятый
 # Конфигуратор, загрузка поверх проверки. Блокировка по базе, а не по рабочему дереву.
 if command -v flock >/dev/null 2>&1; then

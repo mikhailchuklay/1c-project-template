@@ -395,6 +395,23 @@ if [[ "${DESIGNER_IB_USER_SET:-}" == "1" ]]; then
 	IB_PASSWORD="${DESIGNER_IB_PASSWORD:-}"
 fi
 
+# Защита окружения (docs/dev-env-guard.md): роль базы, prod — только чтение, адрес data-MCP,
+# хранилище через http(s). Изменяющей считается любая команда вне списка читающих и любой --load.
+# Копия, переданная DESIGNER_INFOBASE_PATH, сверяется с базой .dev.env, а не считается ею.
+# shellcheck source=lib/dev-env-guard.sh
+source "${SCRIPT_DIR}/lib/dev-env-guard.sh"
+DESIGNER_READ_COMMANDS=" /checkmodules /checkconfig /checkcanapplyconfigurationextensions /dumpcfg /dumpdbcfg /dumpconfigtofiles /configurationrepositoryreport /configurationrepositorydumpcfg "
+GUARD_ARGS=(--env-file "${DEV_ENV_FILE:-$ROOT/.dev.env}")
+if ((LOAD_MODE)) || [[ "$DESIGNER_READ_COMMANDS" != *" $CMD "* ]]; then GUARD_ARGS+=(--write); fi
+if [[ -n "${DESIGNER_INFOBASE_PATH:-}" ]]; then
+	case "$DESIGNER_INFOBASE_PATH" in
+		/F*|/S*) GUARD_ARGS+=(--target "$DESIGNER_INFOBASE_PATH") ;;
+		*) if [[ "${DESIGNER_INFOBASE_KIND:-server}" == server ]]; then GUARD_ARGS+=(--target "/S$DESIGNER_INFOBASE_PATH"); else GUARD_ARGS+=(--target "/F$DESIGNER_INFOBASE_PATH"); fi ;;
+	esac
+fi
+((WITH_REPO)) && GUARD_ARGS+=(--repository)
+dev_env_guard "${GUARD_ARGS[@]}" || exit 2
+
 # Без -Extension проверки идут только по основной конфигурации: модули расширения
 # не компилируются, а лог всё равно пишет «ошибок не обнаружено».
 case "$CMD" in

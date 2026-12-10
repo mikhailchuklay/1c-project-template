@@ -1,0 +1,19 @@
+# Тесты инструментов шаблона в общей очереди Woodpecker (рабочие станции, role=workstation).
+# Репозиторий публичный: запуск только на push в ветки самого репозитория и вручную,
+# без pull_request — чужой код из форков на рабочих станциях не исполняется.
+# Платформа 1С не нужна: тесты проверяют отказы инструментов до её запуска.
+when:
+  - event: push
+  - event: manual
+labels:
+  role: workstation
+  platform: linux/amd64
+steps:
+  - name: dev-env-guard-bash
+    image: python:3.12-bookworm
+    commands:
+      - bash tools/tests/test-dev-env-guard.sh
+  - name: dev-env-guard-pwsh
+    image: mcr.microsoft.com/powershell:7.4-ubuntu-22.04
+    commands:
+      - pwsh -NoProfile -File tools/tests/DevEnvGuard.Tests.ps1

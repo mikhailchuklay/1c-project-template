@@ -11,7 +11,7 @@ ENV_FILE="${ENV_FILE:-$PROJECT_ROOT/.dev.env}"
 
 read_env() {
 	local key="$1"
-	grep -E "^${key}=" "$ENV_FILE" | head -1 | cut -d= -f2- | sed "s/^['\"]//;s/['\"]$//"
+	{ grep -E "^${key}=" "$ENV_FILE" || true; } | head -1 | cut -d= -f2- | sed "s/^['\"]//;s/['\"]$//"
 }
 
 if [[ ! -f "$ENV_FILE" ]]; then
@@ -19,7 +19,17 @@ if [[ ! -f "$ENV_FILE" ]]; then
 	exit 1
 fi
 
-BASE="$(read_env INFOBASE_PUBLISH_URL)"
+# Защита окружения (docs/dev-env-guard.md): адрес data-MCP не смотрит в рабочую базу, при dev/test —
+# публикация этой базы; выключенный data-MCP (TOOL_DATA=off, нет публикации) — отказ; prod — только чтение.
+# shellcheck source=../lib/dev-env-guard.sh
+source "${SCRIPT_DIR}/../lib/dev-env-guard.sh"
+dev_env_guard --env-file "$ENV_FILE" --data-mcp --data-mcp-action "${1:-tools}" || exit 2
+
+# Как Invoke-DataMcp.ps1: отдельная публикация data-MCP важнее публикации базы.
+BASE="$(read_env INFOBASE_DATA_MCP_URL)"
+[[ -n "$BASE" ]] || BASE="$(read_env INFOBASE_PUBLISH_URL)"
+BASE="${BASE%/}"
+BASE="${BASE%/hs/mcp}"
 USER="$(read_env IB_USER)"
 PASS="$(read_env IB_PASSWORD)"
 URL="${BASE%/}/hs/mcp"

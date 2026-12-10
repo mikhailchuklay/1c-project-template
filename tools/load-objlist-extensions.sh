@@ -8,6 +8,10 @@ source "${SCRIPT_DIR}/dev-standalone/_DevEnv.sh"
 
 ROOT="$(dev_env_project_root "$0")"
 dev_env_load "$ROOT" || true
+# Защита окружения (docs/dev-env-guard.md): роль базы обязательна, prod — только чтение.
+# shellcheck source=lib/dev-env-guard.sh
+source "${SCRIPT_DIR}/lib/dev-env-guard.sh"
+dev_env_guard --env-file "${ROOT}/.dev.env" --write || exit 2
 dev_env_standalone_defaults "$ROOT"
 
 OUT="${ROOT}/build/out"
