@@ -247,6 +247,13 @@ copy_file .github/workflows/merge-slot.yml && echo "  OK .github/workflows/merge
 copy_file .github/scripts/merge-slot-status.sh && echo "  OK .github/scripts/merge-slot-status.sh"
 copy_file tools/lists/bsl-global-names.txt && echo "  OK tools/lists/bsl-global-names.txt"
 sync_tree tools/dev-standalone
+# Защита окружения (docs/dev-env-guard.md): общая библиотека, которую подключают скрипты выше, и показ состояния.
+sync_tree tools/lib
+copy_file tools/dev-env-check.sh && echo "  OK tools/dev-env-check.sh"
+copy_file tools/dev-env-check.ps1 && echo "  OK tools/dev-env-check.ps1"
+copy_file tools/load-objlist-config.sh && echo "  OK tools/load-objlist-config.sh"
+copy_file tools/load-objlist-extensions.sh && echo "  OK tools/load-objlist-extensions.sh"
+copy_file docs/dev-env-guard.md && echo "  OK docs/dev-env-guard.md"
 
 # Доска задач (tools/task-board.sh) лежит в основной копии вне git: путь должен быть в .gitignore.
 step "Ensure .gitignore ignores .task-board/"

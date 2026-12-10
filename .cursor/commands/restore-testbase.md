@@ -15,7 +15,7 @@ Apply that rule's **Preserve extension identity** contract against the selected 
 
 Parameters, classes and defaults — `.cursor/rules/dev-standards-env.mdc §1`; Defaulted keys are never asked for. Blocking keys: `PLATFORM_PATH`, `INFOBASE_PATH`. Also read: `INFOBASE_KIND`, `IB_USER` / `IB_PASSWORD`, `DT_SNAPSHOT_PATH`, `EXTENSION_NAMES`, `EXTENSIONS_PATH`, `EXPORT_PATH`, `LOG_PATH`, `IBCMD_CONFIG`.
 
-**Dev/test only — hard requirement.** This command overwrites data and forcibly terminates sessions. The target must be an explicitly identified dev/test infobase: `.dev.env` `INFOBASE_ROLE=dev|test` identifies it (canon `.cursor/rules/dev-standards-env.mdc → INFOBASE_ROLE`); if the role is empty and the current context does not establish it, stop and ask the user to confirm the target. Never run it against production — `INFOBASE_ROLE=prod` is a refusal.
+**Dev/test only — hard requirement.** This command overwrites data and forcibly terminates sessions. The target must be an explicitly identified dev/test infobase: `.dev.env` `INFOBASE_ROLE=dev|test` identifies it (canon `.cursor/rules/dev-standards-env.mdc → INFOBASE_ROLE`); an empty role with `INFOBASE_PATH` set is refused by the template tools (`dev-env-guard: отказ`, [`docs/dev-env-guard.md`](../../docs/dev-env-guard.md)) — stop and tell the user to record the role. Never run it against production — `INFOBASE_ROLE=prod` is a refusal.
 
 ## Step 1. Data baseline (optional)
 

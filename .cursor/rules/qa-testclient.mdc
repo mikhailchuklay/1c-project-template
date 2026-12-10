@@ -87,7 +87,7 @@ qa-testclient.sh stop [--timeout 30]
 
 ## Starting and connecting
 
-- Start a test client only for an infobase whose `INFOBASE_ROLE` is `dev` or `test`, or that the person confirmed as a test copy; otherwise ask once and wait. Never switch infobases silently.
+- Start a test client only for an infobase whose `INFOBASE_ROLE` is `dev` or `test`, or that the person confirmed as a test copy; otherwise ask once and wait. Never switch infobases silently. Run `tools/dev-env-check.sh` first: its refusal (`dev-env-guard: отказ`, [`docs/dev-env-guard.md`](../../docs/dev-env-guard.md)) stops the QA scenarios — report it, do not route around it.
 - If the port already listens, run `status` first. A client of the same infobase on that port is connected to with `qa_start`; a client of another base, or one owned by another agent, is a conflict to resolve — never close it.
 - Start with the project launcher if there is one, else `qa-testclient.ps1 start` (A, B) or `qa-testclient.sh start` (L1, L2), or this command line (C through Windows-MCP, D and L3 for the person):
 

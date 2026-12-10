@@ -26,7 +26,7 @@ Before running, inherit `/update1cbase`'s source-identity, completeness and sele
 
 **EDT gate:** when `.dev.env` `USE_EDT=true`, the same source-format check as `/update1cbase` applies — Steps 2–3 load a Designer XML dump, not an EDT `src/**/*.mdo` tree, and only one deployment owner (this command **or** EDT's `update_database`) may act on the infobase in a run. Canon — `.cursor/rules/edt-workflow.mdc`.
 
-This command uses forced session termination while applying the DB configuration. The target must be an explicitly identified dev/test infobase: `.dev.env` `INFOBASE_ROLE=dev|test` identifies it, `prod` refuses the deploy steps (canon `.cursor/rules/dev-standards-env.mdc → INFOBASE_ROLE`). If the role is empty and the current context does not establish it, stop before Step 3 and ask the user to confirm the target; never infer that an arbitrary `.dev.env` points to a test base.
+This command uses forced session termination while applying the DB configuration. The target must be an explicitly identified dev/test infobase: `.dev.env` `INFOBASE_ROLE=dev|test` identifies it, `prod` refuses the deploy steps (canon `.cursor/rules/dev-standards-env.mdc → INFOBASE_ROLE`). An empty role with `INFOBASE_PATH` set is refused by the template tools (`dev-env-guard: отказ`, [`docs/dev-env-guard.md`](../../docs/dev-env-guard.md)): stop before Step 3 and tell the user to record the role; never infer that an arbitrary `.dev.env` points to a test base. Run `tools/dev-env-check.sh` before Step 3: the UI and data-MCP checks reach the base only through its own publication, never the production one.
 
 ## Step 1. Choose tool: `ibcmd` or Designer
 

@@ -362,6 +362,12 @@ Copy-FileSync -SourceFile (Join-Path $cache '.github\scripts\merge-slot-status.s
 Copy-FileSync -SourceFile (Join-Path $cache 'tools\lists\bsl-global-names.txt') -DestFile (Join-Path $ProjectRoot 'tools\lists\bsl-global-names.txt') -Label 'tools/lists/bsl-global-names.txt'
 $ds = Copy-TreeSync -SourceDir (Join-Path $cache 'tools\dev-standalone') -DestDir (Join-Path $ProjectRoot 'tools\dev-standalone')
 Write-Host ("  dev-standalone: +{0} ~{1} skip {2}" -f $ds.Added, $ds.Updated, $ds.Skipped)
+# Environment guard (docs/dev-env-guard.md): the shared library the scripts above source, and the status command.
+$lib = Copy-TreeSync -SourceDir (Join-Path $cache 'tools\lib') -DestDir (Join-Path $ProjectRoot 'tools\lib')
+Write-Host ("  lib: +{0} ~{1} skip {2}" -f $lib.Added, $lib.Updated, $lib.Skipped)
+foreach ($f in @('tools\dev-env-check.sh', 'tools\dev-env-check.ps1', 'tools\load-objlist-config.sh', 'tools\load-objlist-extensions.sh', 'docs\dev-env-guard.md')) {
+    Copy-FileSync -SourceFile (Join-Path $cache $f) -DestFile (Join-Path $ProjectRoot $f) -Label ($f -replace '\\', '/')
+}
 
 # Task board (tools/task-board.sh) lives in the main checkout outside git: its path must be ignored.
 Write-Step "Ensure .gitignore ignores .task-board/"

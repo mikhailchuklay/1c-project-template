@@ -26,6 +26,8 @@ On IIS / Apache `/hs/mcp` should be published **without** authentication (`defau
 
 **No COM.** Live infobase access for this stack is the standalone web publication. Do not open the file infobase through the COM connector when `/hs/mcp` is the intended channel.
 
+**Which base the channel reaches.** The data-MCP address is `INFOBASE_DATA_MCP_URL`, else `INFOBASE_PUBLISH_URL` + `hs/mcp`, and it must be the publication of the dev/test base itself — never the production base (`dev-standards-env.md → data-MCP address`, [`docs/dev-env-guard.md`](../../docs/dev-env-guard.md)). The helper scripts refuse a production address, an address outside the base's publication, `TOOL_DATA=off` and a base without a publication; `tools/dev-env-check.sh` shows where the address points. Such a refusal **is** a genuine blocker — Principle 0 below does not apply to it: report it and do not look for another way in (COM, another publication, the production address, hand-made HTTP).
+
 ## Principle 0 — No premature blocker
 
 Do **not** declare "functional testing impossible / `1c-data-mcp` unavailable" before working through the readiness gate (below). A tool returning an error, a `503`, or empty content is a **symptom to diagnose**, not a blocker. Only after the readiness gate fails *and* the cause is outside your control (no platform, no infobase, credentials the user must supply) may you hand the blocker back — and then state exactly which readiness step failed and why.
@@ -117,7 +119,7 @@ tools\dev-standalone\Invoke-DataMcp.ps1 query -Text 'ВЫБРАТЬ КОЛИЧЕ
 tools\dev-standalone\Invoke-DataMcp.ps1 tools   # smoke: tools/list
 ```
 
-It is project-agnostic (no hard-coded address / credentials); copy it to any project on the same ruleset + tooling and it picks up that project's `.dev.env`.
+It is project-agnostic (no hard-coded address / credentials); copy it to any project on the same ruleset + tooling and it picks up that project's `.dev.env`. Before any network call it runs the environment guard (`tools/lib/DevEnvGuard.ps1`; the POSIX `invoke-datamcp.sh` — `tools/lib/dev-env-guard.sh`): exit code `2` with `dev-env-guard: отказ: …` means stop and tell the user, not retry with `-Url`. On `INFOBASE_ROLE=prod` only `query`, `validate-query`, `last-error` and `tools` run.
 
 ## Test-data discovery before assertion
 

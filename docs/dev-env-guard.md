@@ -118,9 +118,9 @@
 - WHEN вызывается проверка
 - THEN код 2
 
-### Requirement: При dev и test data-MCP — на публикации этой же базы
+### Requirement: data-MCP — на публикации этой же базы
 
-При роли `dev` или `test` и `TOOL_DATA` не `off` заданный `INFOBASE_DATA_MCP_URL` MUST лежать под
+При роли `dev`, `test` или пустой (кроме `prod`) и `TOOL_DATA` не `off` заданный `INFOBASE_DATA_MCP_URL` MUST лежать под
 `INFOBASE_PUBLISH_URL`. Отдельная публикация той же базы допускается, только если человек записал
 `INFOBASE_DATA_MCP_SAME_BASE=1`; агент этот ключ не ставит. Иначе — отказ в каждом инструменте.
 
