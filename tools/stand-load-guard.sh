@@ -46,6 +46,12 @@ done
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "Не git-репозиторий" >&2; exit 2; }
 cd "$ROOT"
 
+# Защита окружения (docs/dev-env-guard.md): роль базы обязательна, prod и GATE_FORBIDDEN_TARGETS —
+# не загружаются. --allow этот отказ не снимает.
+# shellcheck source=lib/dev-env-guard.sh
+source "$ROOT/tools/lib/dev-env-guard.sh"
+dev_env_guard --env-file "$ROOT/.dev.env" --write || { echo "Загрузка остановлена защитой окружения; --allow её не снимает." >&2; exit 1; }
+
 dev_env_value() {
 	[[ -f .dev.env ]] || return 0
 	sed -n "s/^$1=//p" .dev.env | tail -n1 | tr -d '\r'

@@ -14,6 +14,9 @@
 | `deploy-extension.sh` | stop → import → apply → restart для CFE |
 | `ordinary-form.py` | Обычная форма `Ext/Form.bin` без MCP индекса: `unpack` в рабочий каталог (`payload/`, `decoded/`, манифест) и `build --verify` с проверкой записей (`match`); контракт `ordinary-form/1` навыка `v8unpack-cf`, нужен пакет `v8unpack`; тесты — `tools/tests/test_ordinary_form.py` |
 | `designer-batch.sh` | Пакетный Конфигуратор на Linux: свой виртуальный экран, флаги, тайм-аут, вердикт по трём сигналам (`designer-batch-checks.mdc`) |
+| `dev-env-check.sh` / `.ps1` | Состояние окружения: роль базы, публикация, на какую базу смотрит data-MCP, хранилище; вердикт защиты окружения (`docs/dev-env-guard.md`) |
+| `lib/dev-env-guard.sh` / `lib/DevEnvGuard.ps1` | Общая проверка `dev_env_guard`: роль обязательна, prod — только чтение, data-MCP не на prod; её вызывают изменяющие и проверочные инструменты |
+| `tests/test-dev-env-guard.sh`, `tests/DevEnvGuard.Tests.ps1` | Тесты защиты окружения по общей таблице `tests/dev-env-guard-cases.txt`; запуск — `.woodpecker/ci.yml` |
 | `thick-client-check.sh` | Толстый клиент, обычные формы: сценарий печати, отчётов и снимков на своём Xvfb (`docs/headless-agent.md`) |
 | `mcp-platform-tools-launcher.sh` | MCP Platform Tools на Linux (локальный Cursor и Cursor Remote) |
 | `fix-1c-platform-tools-vrunner-cmd.ps1` | Workaround quoting vrunner на Windows |

@@ -9,21 +9,23 @@ alwaysApply: false
 >
 > | Line | Section | Read when |
 > |---|---|---|
-> | 32 | 1. Project Parameters (.dev.env) | any `.dev.env` question |
-> | 42 | Global principle — no field is globally mandatory | a field is empty — ask or default? |
-> | 51 | Code-generation parameters | writing code or metadata (naming, extension, placement) |
-> | 62 | Advisory parameters — `PREFIX`, `COMPANY`, `DEVELOPER` | object prefix, modification markers |
-> | 71 | Infobase / deployment parameters | connecting to, loading or updating an infobase |
-> | 104 | `INFOBASE_ROLE` — what the agent may do to the project infobase | before any write to the infobase |
-> | 117 | `REPOSITORY_PATH` — configuration repository binding | configuration repository lock / commit |
-> | 121 | `SUPPORT_GUARD` — editing a typical configuration on vendor support | changing a typical (vendor) object |
-> | 133 | `NEW_OBJECT_POSITION` — placement of a new object in `Configuration.xml` | adding a new metadata object |
-> | 151 | `UI_TESTING` — UI-testing mode | UI checks: allowed, mandatory, off |
-> | 168 | `USE_EDT` — project uses 1C:EDT | EDT projects |
-> | 179 | Tool policy | choosing tools by `TOOL_*` |
-> | 205 | Subagent model parameters | delegating to subagents, model routing |
-> | 242 | Process-tuning parameters | verification depth, orchestration mode, triage |
-> | 295 | Support-channel parameters | reporting a defect of the rules (`SUPPORT_*`) |
+> | 34 | 1. Project Parameters (.dev.env) | any `.dev.env` question |
+> | 44 | Global principle — no field is globally mandatory | a field is empty — ask or default? |
+> | 53 | Code-generation parameters | writing code or metadata (naming, extension, placement) |
+> | 64 | Advisory parameters — `PREFIX`, `COMPANY`, `DEVELOPER` | object prefix, modification markers |
+> | 73 | Infobase / deployment parameters | connecting to, loading or updating an infobase |
+> | 108 | `INFOBASE_ROLE` — what the agent may do to the project infobase | before any write to the infobase |
+> | 122 | data-MCP address — never the production base | `INFOBASE_DATA_MCP_URL`, `1c-data-mcp` address, no publication |
+> | 131 | A refusal of the environment guard | a tool printed `dev-env-guard: отказ` |
+> | 135 | `REPOSITORY_PATH` — configuration repository binding | configuration repository lock / commit |
+> | 139 | `SUPPORT_GUARD` — editing a typical configuration on vendor support | changing a typical (vendor) object |
+> | 151 | `NEW_OBJECT_POSITION` — placement of a new object in `Configuration.xml` | adding a new metadata object |
+> | 169 | `UI_TESTING` — UI-testing mode | UI checks: allowed, mandatory, off |
+> | 186 | `USE_EDT` — project uses 1C:EDT | EDT projects |
+> | 197 | Tool policy | choosing tools by `TOOL_*` |
+> | 223 | Subagent model parameters | delegating to subagents, model routing |
+> | 260 | Process-tuning parameters | verification depth, orchestration mode, triage |
+> | 313 | Support-channel parameters | reporting a defect of the rules (`SUPPORT_*`) |
 
 **When to load this file:** when selecting tool policy (`TOOL_*`) or when the task depends on project parameters, infobase/deployment, EDT (`USE_EDT`), UI testing, subagent/model routing, triage/debugging, verification depth, metadata preview, communication style or support settings. Read only the relevant section; no code-style-only lookup.
 
@@ -77,7 +79,7 @@ Used by `/loadfrom1cbase`, `/update1cbase`, `/getconfigfiles`, `/deploy-and-test
 | `{PLATFORM_PATH}` | 1C platform install dir (Windows: contains `bin\1cv8.exe`; Linux: `/opt/1cv8/x86_64/<ver>` with `1cv8`, `1cv8c`, `ibcmd`, no `bin/`, no `.exe`); used as the executable for all Designer-mode commands | Highly desirable for any IB-bound command | Ask when an IB-bound command is scheduled; the command cannot run without it |
 | `{INFOBASE_KIND}` | `file` → `/F`, `server` → `/S` flag for Designer | Defaulted | Defaults to `file` (per `.dev.env.example`) |
 | `{INFOBASE_PATH}` | Path to file infobase or connection string of server infobase | **Highly desirable** for configuration load / dump operations | Ask only when `/loadfrom1cbase`, `/update1cbase`, `/getconfigfiles`, `/deploy-and-test` is invoked; otherwise stay silent |
-| `{INFOBASE_ROLE}` | Role of the project infobase: `dev` \| `test` \| `prod`. The role covers the base at `INFOBASE_PATH` and its web publication `INFOBASE_PUBLISH_URL`, which `1c-data-mcp` and UI tests use. It is the explicit answer every "identified dev/test infobase" gate asks for | Defaulted | Empty = role unknown: each dev/test gate asks the user once before its first mutating step, as it always has. **Never set, lower or clear it yourself**; see the note below |
+| `{INFOBASE_ROLE}` | Role of the project infobase: `dev` \| `test` \| `prod`. The role covers the base at `INFOBASE_PATH` and its web publication `INFOBASE_PUBLISH_URL`, which `1c-data-mcp` and UI tests use. It is the explicit answer every "identified dev/test infobase" gate asks for | **Mandatory when `INFOBASE_PATH` is set** | Empty or invalid with `INFOBASE_PATH` set = the template tools refuse (`dev_env_guard`, [`docs/dev-env-guard.md`](../../docs/dev-env-guard.md)); stop and tell the user to record `dev` \| `test` \| `prod`. **Never set, lower or clear it yourself**; see the note below |
 | `{IB_USER}` / `{IB_PASSWORD}` | Optional credentials (`/N`, `/P`); empty values omit the flags | Defaulted | Empty = no credentials, the `/N` / `/P` (or `--user` / `--password`) flags are omitted. **Never ask up front.** Re-ask only if the command itself fails with an authentication error from the platform. An empty password is a fully valid configuration for dev / test infobases. |
 | `{EXTENSION_NAME}` | Default/primary extension for a single-target operation; the resolved pass supplies `-Extension` | Defaulted | Empty = main configuration unless the task explicitly selects another target; never overwrite this setting just to switch a pass |
 | `{EXTENSION_NAMES}` | Comma-separated extension list defining the **full snapshot** (cf + cfe), order = load order, not runtime application order; consumed by full-snapshot commands | Defaulted | Ordinary single-target calls use `EXTENSION_NAME`. Explicit `all` / full-snapshot work resolves inventory via `extension-workspace.md`; confirmed no extensions means main only, never a silent single-extension fallback. **Never ask up front**; resolve missing inventory only when the full snapshot is requested |
@@ -88,6 +90,8 @@ Used by `/loadfrom1cbase`, `/update1cbase`, `/getconfigfiles`, `/deploy-and-test
 | `{LOG_PATH}` | Designer log file (must be writable) | Defaulted | Empty = `$env:TEMP\1cv8.log` (Windows) / `$TMPDIR/1cv8.log` (POSIX). The directory always exists; any writable path works equally well — **never ask up front**. Re-ask only if the resolved path turns out to be non-writable at runtime. |
 | `{RESULT_PATH}` | `/DumpResult` file of every Designer batch launch — the numeric verdict (`0` = success) read next to the exit code and the `/Out` log (`designer-batch-checks.md → The verdict is three signals`) | Defaulted | Empty = `$env:TEMP\1cv8.result` (Windows) / `$TMPDIR/1cv8.result` (POSIX). Deleted before each launch; a missing file after a launch is a failed launch — **never ask** |
 | `{INFOBASE_PUBLISH_URL}` | Web-publish URL of the test infobase for web-client UI tests | **Highly desirable** for web UI testing | Empty = the web route is skipped; ask only for a requested UI test that has no other route |
+| `{INFOBASE_DATA_MCP_URL}` | Separate `1c-data-mcp` address of **this** infobase | Defaulted | Empty = `INFOBASE_PUBLISH_URL` + `hs/mcp`. Never a production address; see "data-MCP address" below |
+| `{INFOBASE_DATA_MCP_SAME_BASE}` | `1` = the user confirmed `INFOBASE_DATA_MCP_URL` is a separate publication of the same base | Defaulted | Empty = the data-MCP address must lie under `INFOBASE_PUBLISH_URL`. **Never set it yourself** |
 | `{UI_TESTING}` | UI-testing mode: `essential` \| `auto` \| `manual` \| `off` | Defaulted | Empty = `essential`; invalid = `manual` (see below) |
 | `{QA_TEST_USER}` | Infobase user for UI acceptance scenarios in the test client: named, not an administrator, with the rights the change under test needs | Highly desirable | Empty = do not hunt for a suitable user with infobase queries (roles, templates, access groups): ask once in the apply preflight round, or run under `IB_USER` and record the limitation in the acceptance report |
 | `{MCP_QA_CLIENT_VISIBLE}` | Window of a 1C test client the agent starts for QA MCP checks | Defaulted | Empty / missing / invalid = visible; `false`, `0`, `no`, `off` = hidden desktop |
@@ -109,10 +113,24 @@ The role is the project's statement about its infobase, not the agent's guess fr
 |---|---|
 | `dev`, `test` | The base is identified as dev/test. The gates pass without the confirmation question, forced session termination included. |
 | `prod` | The agent does **not** change this base. Refused: configuration and extension loads, DB configuration apply (`/UpdateDBCfg`, extension apply), `.dt` restore, `/RollbackCfg`, repository `lock -Revised` / `update` / `commit` through it, and writes through `1c-data-mcp`. Allowed: read-only work — dumps (`/loadfrom1cbase`, `/getconfigfiles`), repository `status` / `history` / `diff`, and live-IB queries on the user's explicit request (Gate 3a does not run). A change that must reach this base is handed to the user as exact commands with the production overrides of `/update1cbase` and the `/build-release` Step 7 checklist. |
-| empty | Unknown. Each dev/test gate asks the user once before its first mutating step; the answer holds for the current task only. |
+| empty | With `INFOBASE_PATH` set — a configuration error: every template tool refuses (`dev_env_guard`). Stop the dependent work and tell the user to record the role; do not ask "is it a test base?" and proceed on the answer. Without `INFOBASE_PATH` there is no project base and nothing to guard. |
 
 - Only the user sets the value. Record `dev` / `test` / `prod` in `.dev.env` only when the user states the role explicitly. Never lower `prod`, never clear it, and never repoint `INFOBASE_PATH` / `INFOBASE_PUBLISH_URL` to get past a refusal. A refusal on `prod` is the correct outcome, not an obstacle.
 - The role applies to the base these keys name. Work on a copy only when the user supplies the copy's connection; that copy is identified on its own terms.
+- `prod` is enforced by the tools too: `designer-batch.sh` (every command outside the read-only list), `release-gate.sh --load`, `deploy-extension.sh`, `load-objlist-*.sh`, `stand-load-guard.sh` and the data-MCP clients refuse before the platform starts. Check the state with `tools/dev-env-check.sh` (`.ps1`).
+
+#### data-MCP address — never the production base
+
+The `1c-data-mcp` address in use is `INFOBASE_DATA_MCP_URL`, else `INFOBASE_PUBLISH_URL` + `hs/mcp`. Canon — [`docs/dev-env-guard.md`](../../docs/dev-env-guard.md).
+
+- **A production address is never written into `INFOBASE_DATA_MCP_URL`** — not "temporarily", not with `TOOL_DATA=off`. An address equal to `INFOBASE_DATA_MCP_URL_PROD` or lying under `INFOBASE_PUBLISH_URL_PROD` makes every tool refuse.
+- With `INFOBASE_ROLE` other than `prod`, `INFOBASE_DATA_MCP_URL` must lie under `INFOBASE_PUBLISH_URL`. A separate publication of the same base is allowed only when the user recorded `INFOBASE_DATA_MCP_SAME_BASE=1`.
+- No publication of the dev base = no data-MCP: `TOOL_DATA=off`, the clients refuse. Report it; do not look for a way around (COM, another base's publication, the production address, hand-made HTTP).
+- On `prod` the clients only read (`query`, `validate-query`, `last-error`, `tools`).
+
+#### A refusal of the environment guard
+
+`dev-env-guard: отказ: …` from any tool is the correct outcome, not an obstacle. Stop the work that depends on it and quote the refusal to the user. Do not edit `.dev.env`, do not change the role, the addresses or `TOOL_DATA`, do not call the platform or the data-MCP another way. `dev-env-guard: предупреждение: …` (repository over an http(s) proxy) does not stop the work; mention it in the report.
 
 #### `REPOSITORY_PATH` — configuration repository binding
 

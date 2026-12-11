@@ -19,6 +19,8 @@ Read `.cursor/rules/extension-workspace.mdc`: one project and settings file, sep
 
 Parameters, classes and defaults — `.cursor/rules/dev-standards-env.mdc §1`; Defaulted keys are never asked for. Keys used: `PLATFORM_PATH` (**blocking**), `INFOBASE_PATH` / `INFOBASE_KIND` (blocking for scenario A; written by scenario B), `IB_USER` / `IB_PASSWORD`, `EXTENSION_NAMES` (asked once in Step 2), `EXPORT_PATH`, `EXTENSIONS_PATH`, `LOG_PATH`, `IBCMD_CONFIG`. Answers to blocking keys are persisted back into `.dev.env`.
 
+**Environment check (mandatory, issue #140).** When `INFOBASE_PATH` is filled, ask the user once for `INFOBASE_ROLE` (`dev` | `test` | `prod`) and write exactly the stated value — never guess it from a path or a name. Ask whether the base has a web publication: if it has, `INFOBASE_PUBLISH_URL` is that publication and `INFOBASE_DATA_MCP_URL` stays empty or lies under it; if it has not, set `TOOL_DATA=off` and leave both empty. The production addresses go only into `INFOBASE_PUBLISH_URL_PROD` / `INFOBASE_DATA_MCP_URL_PROD`. Then run `tools/dev-env-check.sh` (Windows: `tools\dev-env-check.ps1`) and show its output. Exit code `2` stops the initialization until the user fixes `.dev.env` ([`docs/dev-env-guard.md`](../../docs/dev-env-guard.md)); a repository over an http(s) proxy is a warning — recommend a direct `tcp://` address.
+
 ## Step 1. Choose the source scenario
 
 Resolve from the argument, or ask once when ambiguous:
@@ -50,4 +52,4 @@ On a dump error, follow that command's result-check step — show the log fragme
 
 ## Step 5. Final report
 
-Report: the scenario used (A/B), the infobase (created or existing), the snapshot layout (`{EXPORT_PATH}`, `{EXTENSIONS_PATH}\<Name>` per extension), which `.dev.env` keys were written, the commit created. Suggest the next steps: `/update1cbase all` / `/deploy-and-test` for the develop-deploy cycle, `/restore-testbase` for rebuilding the test base from the snapshot.
+Report: the scenario used (A/B), the infobase (created or existing), the `tools/dev-env-check.sh` verdict (role, data-MCP target, repository transport), the snapshot layout (`{EXPORT_PATH}`, `{EXTENSIONS_PATH}\<Name>` per extension), which `.dev.env` keys were written, the commit created. Suggest the next steps: `/update1cbase all` / `/deploy-and-test` for the develop-deploy cycle, `/restore-testbase` for rebuilding the test base from the snapshot.

@@ -12,6 +12,47 @@
 **Правило:** в `.dev.env` параметр `INFOBASE_PUBLISH_URL` всегда указывает на **DEV**.  
 PROD-адреса хранятся в `INFOBASE_PUBLISH_URL_PROD` и `INFOBASE_DATA_MCP_URL_PROD` только для справки. Агент и UI-тесты не переключаются на PROD без явного запроса.
 
+## Защита окружения
+
+Инструменты шаблона перед работой вызывают общую проверку `dev_env_guard` ([`tools/lib/dev-env-guard.sh`](../tools/lib/dev-env-guard.sh), PowerShell — [`tools/lib/DevEnvGuard.ps1`](../tools/lib/DevEnvGuard.ps1)). Спецификация со сценариями — [dev-env-guard.md](dev-env-guard.md). Проверка отказывает (код 2, `dev-env-guard: отказ: …`):
+
+| Ситуация | Кто отказывает |
+|---|---|
+| `INFOBASE_PATH` задан, `INFOBASE_ROLE` пуста или не `dev` / `test` / `prod` | все инструменты |
+| `INFOBASE_ROLE=prod` и загрузка или изменение базы | `designer-batch.sh` (всё, кроме проверок и выгрузок), `release-gate.sh --load`, `deploy-extension.sh`, `load-objlist-*.sh`, `stand-load-guard.sh` |
+| база записи в `GATE_FORBIDDEN_TARGETS` | те же изменяющие инструменты |
+| адрес data-MCP совпадает с `INFOBASE_DATA_MCP_URL_PROD` или лежит под `INFOBASE_PUBLISH_URL_PROD` | все инструменты, при любой роли и при `TOOL_DATA=off` |
+| роль не `prod`, а `INFOBASE_DATA_MCP_URL` не под `INFOBASE_PUBLISH_URL` (без `INFOBASE_DATA_MCP_SAME_BASE=1`) | все инструменты, кроме случая `TOOL_DATA=off` |
+| `TOOL_DATA=off` или у базы нет публикации | клиенты data-MCP (`Invoke-DataMcp.ps1`, `invoke-datamcp.sh`) |
+| `INFOBASE_ROLE=prod` и `code` / `raw` через data-MCP | клиенты data-MCP |
+
+Хранилище через http(s)-прокси (`REPOSITORY_PATH=https://…`) — предупреждение: помещение через прокси даёт 502, при доступном сервере подключайтесь напрямую по `tcp://`.
+
+Значения проверка берёт только из файла `.dev.env`: переменные окружения роль и адреса не подменяют.
+
+Состояние окружения:
+
+```bash
+bash tools/dev-env-check.sh
+```
+
+```powershell
+.\tools\dev-env-check.ps1
+```
+
+Команда печатает роль, базу, публикацию, адрес data-MCP и на какую базу он указывает, хранилище и итог. Её вызывает `/initproject`. Отказ исправляет человек в `.dev.env`; агент останавливается и сообщает текст отказа, а не обходит его.
+
+Правильная настройка dev-базы без публикации:
+
+```dotenv
+INFOBASE_ROLE=dev
+INFOBASE_PUBLISH_URL=
+INFOBASE_DATA_MCP_URL=
+TOOL_DATA=off
+```
+
+Отдельная MCP-публикация той же серверной базы (`http://srv-1c/app/` и `http://srv-1c/app-mcp/`) допускается, только если человек проверил её и записал `INFOBASE_DATA_MCP_SAME_BASE=1`.
+
 ## Linux-профиль IDE (Cursor Remote)
 
 На Linux-хосте после clone:
@@ -95,5 +136,5 @@ Invoke-WebRequest "http://localhost:8314/{PROJECT_SLUG}-dev/" -UseBasicParsing
 
 ## Связь с 1c-rules
 
-- `INFOBASE_PUBLISH_URL` — источник правды для `/deploy-and-test`, `1c-tester`, `1c-data-mcp`.
+- `INFOBASE_PUBLISH_URL` — источник правды для `/deploy-and-test`, `1c-tester`, `1c-data-mcp`; `INFOBASE_DATA_MCP_URL` — только адрес этой же базы.
 - `STANDALONE_*`, `INFOBASE_PUBLISH_URL_PROD` — описаны здесь и в `USER-RULES.md`.

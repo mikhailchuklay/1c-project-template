@@ -10,15 +10,15 @@ alwaysApply: false
 > | Line | Section | Read when |
 > |---|---|---|
 > | 29 | Gate execution and evidence reuse | any gate: when evidence can be reused |
-> | 47 | Hard gates — run on every full-cycle change | list of mandatory gates |
-> | 53 | Gate 1 — Syntax (`syntaxcheck`) | after writing BSL |
-> | 63 | Gate 2 — Logic & performance (`check_1c_code`) | after writing BSL |
-> | 70 | Gate 3 — Style & ITS compliance (`review_1c_code`) | after writing BSL |
-> | 77 | Graceful degradation for Gates 1–3 — when a validator is not exposed | a validator MCP is missing |
-> | 94 | Gate 3a — Live-IB smoke check (conditional, `1c-data-mcp`) | checking results in a dev/test infobase |
-> | 116 | Gate 4 — Impact analysis (only when public surface changed) | changed an export method or metadata used elsewhere |
-> | 144 | Gate 5 — Metadata XML validation (only when XML was edited) | after editing metadata XML |
-> | 156 | Gate 6 — Platform batch check (only when the change reaches an infobase) | before loading into an infobase |
+> | 49 | Hard gates — run on every full-cycle change | list of mandatory gates |
+> | 55 | Gate 1 — Syntax (`syntaxcheck`) | after writing BSL |
+> | 65 | Gate 2 — Logic & performance (`check_1c_code`) | after writing BSL |
+> | 72 | Gate 3 — Style & ITS compliance (`review_1c_code`) | after writing BSL |
+> | 79 | Graceful degradation for Gates 1–3 — when a validator is not exposed | a validator MCP is missing |
+> | 96 | Gate 3a — Live-IB smoke check (conditional, `1c-data-mcp`) | checking results in a dev/test infobase |
+> | 119 | Gate 4 — Impact analysis (only when public surface changed) | changed an export method or metadata used elsewhere |
+> | 147 | Gate 5 — Metadata XML validation (only when XML was edited) | after editing metadata XML |
+> | 159 | Gate 6 — Platform batch check (only when the change reaches an infobase) | before loading into an infobase |
 
 **When to load this file:** before validating or declaring a BSL / metadata change done. Determine depth and promotion triggers first via `verification-policy.md`.
 
@@ -27,6 +27,8 @@ Delivery-only soft gates and the final report contract live in `verification-del
 All gates resolve `TOOL_*` through `.cursor/rules/mcp-policy.mdc → Tool availability`. Evaluate task/depth triggers before tool presence: a needed `required` capability remains a blocker when absent. `off`/failed tools use only the gate's documented fallback; missing XML, impact, live-IB or EDT evidence is never a pass.
 
 ## Gate execution and evidence reuse
+
+**Environment guard first.** Every gate that touches an infobase or `1c-data-mcp` (3a, 6, the load of `release-gate.sh`) runs through the template tools, which call `dev_env_guard` ([`docs/dev-env-guard.md`](../../docs/dev-env-guard.md)); `tools/dev-env-check.sh` shows the state. A `dev-env-guard: отказ: …` stops the gate: record it under **Risks** with the refusal text, tell the user, and do not route around it (another base, another address, COM, editing `.dev.env`).
 
 A gate is a requirement for the current artifact state, not a request to call the same tool
 again. The agent that makes the final edit to an artifact owns its applicable validator run and
@@ -100,6 +102,7 @@ Gate 3a supplies narrowly scoped evidence from a dev/test infobase. When eligibl
 1. The change authored or modified 1C **query text** (module code, DCS scheme, dynamic list), a self-contained side-effect-free BSL function whose result the static validators cannot confirm, **or** the agent identifies a concrete behavioural result / boundary case requiring a read-only check. State the expected outcome before execution; do not add unrelated test runs.
 2. The required `1c-data-mcp` capability is exposed in this session and allowed by tool policy (`vcvalidatequery`, `vcexecutequery` or `vcexecutecode`, as applicable).
 3. The connected infobase is a development / test base (`INFOBASE_ROLE`). **On a production infobase this gate is not run** — record the skip and move on.
+4. The data-MCP address belongs to that base: `INFOBASE_DATA_MCP_URL` (else `INFOBASE_PUBLISH_URL`) lies under its own `INFOBASE_PUBLISH_URL`, never a production address. The address of the production base is never written into `INFOBASE_DATA_MCP_URL`. No publication of the dev base = `TOOL_DATA=off`: the gate is skipped with that reason, never routed to another base (`dev-standards-env.md → data-MCP address`).
 
 **Execution:**
 
