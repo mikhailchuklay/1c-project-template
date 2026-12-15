@@ -46,6 +46,20 @@ FORM_MODULE = """\
 КонецПроцедуры
 """
 
+# HIMTRUST-1084: гейт пометил UNDEFINED вызов ПолучитьТекущийСеансИнформационнойБазы(); рядом — другие методы
+# сеансов и соединений глобального контекста (Сервер, ТолстыйКлиент, ВнешнееСоединение).
+SESSIONS_MODULE = """\
+Функция ОписаниеСеанса() Экспорт
+\tСеанс = ПолучитьТекущийСеансИнформационнойБазы();
+\tНомер = НомерСеансаИнформационнойБазы();
+\tСоединение = НомерСоединенияИнформационнойБазы();
+\tВсего = ПолучитьСеансыИнформационнойБазы().Количество() + ПолучитьСоединенияИнформационнойБазы().Количество();
+\tБлокировка = ПолучитьБлокировкуСеансов();
+\tУстановитьБлокировкуСеансов(Блокировка);
+\tВозврат Новый Структура("Сеанс, Номер, Соединение, Всего", Сеанс, Номер, Соединение, Всего);
+КонецФункции
+"""
+
 
 class CheckBslCalls(unittest.TestCase):
     def setUp(self):
@@ -71,6 +85,12 @@ class CheckBslCalls(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(r.stdout, "")
         self.assertIn("находок: 0", r.stderr)
+
+    def test_session_methods_are_platform_globals(self):
+        self.write("CommonModules/к_АвторазмещениеЗаказовСервер/Ext/Module.bsl", SESSIONS_MODULE)
+        r = self.run_check()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(r.stdout, "")
 
     def test_unknown_procedure_is_still_undefined(self):
         # список встроенных методов не глушит настоящие опечатки рядом с ними
