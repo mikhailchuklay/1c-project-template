@@ -63,6 +63,32 @@ bash tools/dev-env/linux/apply.sh
 
 Скрипт подставляет `@PROJECT_ROOT@` в MCP/launch/settings и ставит `skip-worktree` на IDE-файлы. Подробнее: [tools/dev-env/README.md](../tools/dev-env/README.md).
 
+## DSH рядом с Cursor
+
+Проект шаблона открывается и в Cursor, и в DSH (DeepSeek Harness со слоем 1С: `dsh 1c`, `dsh 1c-web`). Источник правды один — `.cursor/` (правила, команды, скиллы, `mcp.json`) и `AGENTS.md`; для DSH из него собираются локальные файлы, в git они не попадают (`.gitignore`).
+
+Первый раз — от пользователя, который работает в DSH, из корня проекта; сначала без `--apply` (показ, секреты замаскированы):
+
+```bash
+python3 tools/dsh-setup.py
+python3 tools/dsh-setup.py --apply
+```
+
+| Что | Куда | Зачем |
+|---|---|---|
+| `1c-code-metadata-mcp`, `1c-graph-metadata-mcp`, `1c-data-mcp` | блок `# >>> dsh-setup` в `.dev.env` (`ONEC_MCP_*`) | встроенные серверы слоя 1С DSH берут адреса проекта отсюда |
+| `1C-docs-mcp`, `1c-templates-mcp`, `1c-ssl-mcp`, `1c-syntax-checker-mcp`, `1c-code-check-mcp`, `1c-qa` | `$DSH_HOME/onec-mcp-settings.json` | общие серверы — одни на все проекты пользователя |
+| прочие серверы (`.cursor/mcp.json` и `~/.cursor/mcp.json`) | `.mcp.json` (права 600) | DSH читает его как проектные MCP; свои серверы только для DSH — в `.dsh/mcp.override.json` |
+| `.cursor/skills` | ссылка `.dsh/skills` | корень скиллов проекта у DSH |
+| папка проекта | `$DSH_HOME/storages/workspace.json` | проект в списке рабочих областей; пока DSH запущен, шаг пропускается — закройте DSH и повторите |
+| `.cursor/rules/*.mdc`, команды, скиллы | хранилище DSH (штатный импорт `context-import --source=cursor`) | DSH не подключает `.mdc` по `alwaysApply`/`globs` сам |
+
+`AGENTS.md`, `USER-RULES.md` и `LLM-RULES.md` DSH читает сам. Слэш-команды Cursor, которых у DSH нет, агент выполняет по файлу `.cursor/commands/<имя>.md` (`AGENTS.md` → «Path convention»). `/updaterules` (`tools/update-from-template.sh`) после синхронизации обновляет импорт правил (`--import-only`, отключить — `--no-dsh-import`); на машине без DSH шаг пропускается. Профиль модели DeepSeek V4 — `/rulesmodel deepseek4`.
+
+Не запускайте в проекте шаблона `/rules1c deploy` DSH: он раскладывает канон ai_rules_1c заново (`.dsh/rules-1c`, `.dsh/commands-1c`) и заменяет `AGENTS.md` указателем, без оверлеев шаблона. По `.ai-rules.json` (канон разложен для Cursor) DSH сам откажется обновлять.
+
+Повторный `dsh-setup.py` переписывает только свои блоки и файлы, прежние версии — `*.bak-dsh-<время>`. Откат импорта правил — `rollback project --tx=<id>` скрипта `dsh-1c-bundle/lib/context-import.js` (номер — в выводе `--apply`). Агентам без интерфейса (`dev-agent*`) нужен `.dsh/agent.env` — `docs/headless-agent.md`.
+
 ## Автономный сервер (DEV)
 
 Конфиг: `build/standalone/config.yml`  

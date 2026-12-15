@@ -24,8 +24,8 @@ alwaysApply: false
 > | 186 | `USE_EDT` — project uses 1C:EDT | EDT projects |
 > | 197 | Tool policy | choosing tools by `TOOL_*` |
 > | 223 | Subagent model parameters | delegating to subagents, model routing |
-> | 260 | Process-tuning parameters | verification depth, orchestration mode, triage |
-> | 313 | Support-channel parameters | reporting a defect of the rules (`SUPPORT_*`) |
+> | 261 | Process-tuning parameters | verification depth, orchestration mode, triage |
+> | 314 | Support-channel parameters | reporting a defect of the rules (`SUPPORT_*`) |
 
 **When to load this file:** when selecting tool policy (`TOOL_*`) or when the task depends on project parameters, infobase/deployment, EDT (`USE_EDT`), UI testing, subagent/model routing, triage/debugging, verification depth, metadata preview, communication style or support settings. Read only the relevant section; no code-style-only lookup.
 
@@ -244,6 +244,7 @@ Selects the behaviour profile applied to the model that actually executes this r
 | `gpt56` | GPT-5.6 → `model-gpt56.md` (lean context — each instruction once, reasoning-effort and verbosity calibration, autonomy boundaries, intent-level briefs) |
 | `gpt6` | GPT-6 Astra → `model-gpt6.md` (explicit completion criteria, follow-through within authorization, precise skill selection and progressive disclosure, concise prose, bounded delegation and verification) |
 | `grok47` | Grok 4.7 → `model-grok47.md` (project overlay, empirical: finish the plan before ending a turn, a status line is never a reply, one retry then Risks, decided questions are not asked, one question at a time) |
+| `deepseek4` | DeepSeek V4 in DSH → `model-deepseek4.md` (project overlay, harness deltas: rules are read by trigger, Cursor commands are read as files, MCP under DSH names, tight reports) |
 | *empty / other* | No profile. The base ruleset is complete on its own; a model without a profile never borrows a neighbouring one. |
 
 **Boundary:** a profile tunes initiative and communication only (report length, narration cadence, planning depth, delegation eagerness, self-invented extra passes) and can never weaken a hard gate — metadata / infobase tooling gates, MCP-first search, the platform-capability check, `templatesearch` / `recall` and the memory gates, the validator chain and its budget, triage, `CONFUSION`, or the delivery report. Precedence and the model-agnostic prompting baseline — `model-adaptation.md → §4`, `§5`.

@@ -16,6 +16,7 @@ usage() {
   --dry-run                 только показать действия
   --check                   только сравнить commit из .rules-template-sync.json с головой ветки
                             шаблона, ничего не менять. Код: 0 — актуально, 1 — отстаёт, 2 — ошибка
+  --no-dsh-import          не обновлять импорт правил Cursor в DSH после синхронизации
   --report FILE             записать отчёт синхронизации для автоматики: строки
                             «owned <путь>» (файл шаблона) и «skip <путь> <причина>» (пропуск из-за местной правки)
 
@@ -29,7 +30,7 @@ EOF
 PROTOCOL="template-sync/1.1"
 
 
-PROJECT_ROOT=""; TEMPLATE_URL=""; REF=""; SKIP_AGENTS=0; SKIP_ENV_EXAMPLE=0; DRY_RUN=0; CHECK=0; REPORT=""
+PROJECT_ROOT=""; TEMPLATE_URL=""; REF=""; SKIP_AGENTS=0; SKIP_ENV_EXAMPLE=0; DRY_RUN=0; CHECK=0; REPORT=""; DSH_IMPORT=1
 while [[ $# -gt 0 ]]; do
 	case "$1" in
 		--project-root) PROJECT_ROOT="$2"; shift 2 ;;
@@ -39,6 +40,7 @@ while [[ $# -gt 0 ]]; do
 		--skip-dev-env-example) SKIP_ENV_EXAMPLE=1; shift ;;
 		--dry-run) DRY_RUN=1; shift ;;
 		--check) CHECK=1; shift ;;
+		--no-dsh-import) DSH_IMPORT=0; shift ;;
 		--report) REPORT="$2"; shift 2 ;;
 		-h|--help) usage; exit 0 ;;
 		*) echo "Неизвестный аргумент: $1" >&2; usage >&2; exit 2 ;;
@@ -238,6 +240,7 @@ copy_file tools/agent-monitor.sh && echo "  OK tools/agent-monitor.sh"
 copy_file tools/agent-workspace-cleanup.sh && echo "  OK tools/agent-workspace-cleanup.sh"
 copy_file tools/agent-tasks-audit.sh && echo "  OK tools/agent-tasks-audit.sh"
 copy_file tools/task-worktree.sh && echo "  OK tools/task-worktree.sh"
+copy_file tools/dsh-setup.py && echo "  OK tools/dsh-setup.py"
 copy_file tools/release-gate.sh && echo "  OK tools/release-gate.sh"
 copy_file tools/task-board.sh && echo "  OK tools/task-board.sh"
 copy_file tools/pr-merge.sh && echo "  OK tools/pr-merge.sh"
@@ -265,6 +268,21 @@ else
 	printf '\n# Доска задач проекта (tools/task-board.sh), общая для рабочих деревьев\n.task-board/\n' >>"$PROJECT_ROOT/.gitignore"
 	echo "  OK .gitignore += .task-board/"
 fi
+
+# Локальные файлы DSH (tools/dsh-setup.py): .mcp.json с ключами, .dsh/ (ссылка на скиллы, agent.env) и копии .bak-dsh-*.
+step "Ensure .gitignore ignores DSH local files"
+for pat in .mcp.json '.mcp.json.bak-dsh-*' .dsh/ '.dev.env.bak-dsh-*'; do
+	if [[ -f "$PROJECT_ROOT/.gitignore" ]] && grep -qxF -- "$pat" "$PROJECT_ROOT/.gitignore"; then
+		continue
+	elif ((DRY_RUN)); then
+		echo "  [dry-run] append $pat to .gitignore"
+	else
+		grep -qF '# DSH (tools/dsh-setup.py)' "$PROJECT_ROOT/.gitignore" 2>/dev/null ||
+			printf '\n# DSH (tools/dsh-setup.py): локальные настройки и ключи, не коммитятся\n' >>"$PROJECT_ROOT/.gitignore"
+		printf '%s\n' "$pat" >>"$PROJECT_ROOT/.gitignore"
+		echo "  OK .gitignore += $pat"
+	fi
+done
 
 # docs/project-patterns.md принадлежит проекту: создать из шаблона, если его нет, и не перезаписывать.
 step "Seed docs/project-patterns.md (only if missing)"
@@ -345,6 +363,14 @@ report "owned .rules-template-sync.json"
 if [[ -n "$REPORT" ]]; then printf '%s\n' "${REPORT_LINES[@]}" >"$REPORT"; fi
 
 step "Done (template @$COMMIT)"
+
+# DSH сам не подключает .cursor/rules/*.mdc: его снимок правил (импорт из Cursor) обновляется после каждой синхронизации.
+# Нет DSH на машине (CI, Windows без DSH) — dsh-setup.py пропускает шаг сам.
+if ((DSH_IMPORT && !DRY_RUN)) && [[ -f "$PROJECT_ROOT/tools/dsh-setup.py" ]] && command -v python3 >/dev/null; then
+	step "Refresh DSH import of Cursor rules (tools/dsh-setup.py --import-only)"
+	python3 "$PROJECT_ROOT/tools/dsh-setup.py" --apply --import-only --project-root "$PROJECT_ROOT" ||
+		warn "DSH import failed — run: python3 tools/dsh-setup.py --apply --import-only"
+fi
 cat <<'EOF'
 
 Preserved (not overwritten):
@@ -354,4 +380,5 @@ Next:
   1. Diff AGENTS.md / .dev.env.example / .gitattributes if you had local edits.
   2. Copy the keys listed above as missing from .dev.env.example into .dev.env.
   3. Reload Cursor window if commands/skills list looks stale.
+  4. DSH: new chats pick up the refreshed rules import; first-time setup — python3 tools/dsh-setup.py --apply.
 EOF

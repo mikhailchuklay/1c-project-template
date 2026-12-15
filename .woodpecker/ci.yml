@@ -17,3 +17,7 @@ steps:
     image: mcr.microsoft.com/powershell:7.4-ubuntu-22.04
     commands:
       - pwsh -NoProfile -File tools/tests/DevEnvGuard.Tests.ps1
+  - name: dsh-setup
+    image: python:3.12-bookworm
+    commands:
+      - python3 tools/tests/test_dsh_setup.py

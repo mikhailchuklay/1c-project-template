@@ -352,6 +352,7 @@ Copy-FileSync -SourceFile (Join-Path $cache 'tools\agent-monitor.sh') -DestFile 
 Copy-FileSync -SourceFile (Join-Path $cache 'tools\agent-workspace-cleanup.sh') -DestFile (Join-Path $ProjectRoot 'tools\agent-workspace-cleanup.sh') -Label 'tools/agent-workspace-cleanup.sh'
 Copy-FileSync -SourceFile (Join-Path $cache 'tools\agent-tasks-audit.sh') -DestFile (Join-Path $ProjectRoot 'tools\agent-tasks-audit.sh') -Label 'tools/agent-tasks-audit.sh'
 Copy-FileSync -SourceFile (Join-Path $cache 'tools\task-worktree.sh') -DestFile (Join-Path $ProjectRoot 'tools\task-worktree.sh') -Label 'tools/task-worktree.sh'
+Copy-FileSync -SourceFile (Join-Path $cache 'tools\dsh-setup.py') -DestFile (Join-Path $ProjectRoot 'tools\dsh-setup.py') -Label 'tools/dsh-setup.py'
 Copy-FileSync -SourceFile (Join-Path $cache 'tools\release-gate.sh') -DestFile (Join-Path $ProjectRoot 'tools\release-gate.sh') -Label 'tools/release-gate.sh'
 Copy-FileSync -SourceFile (Join-Path $cache 'tools\task-board.sh') -DestFile (Join-Path $ProjectRoot 'tools\task-board.sh') -Label 'tools/task-board.sh'
 Copy-FileSync -SourceFile (Join-Path $cache 'tools\pr-merge.sh') -DestFile (Join-Path $ProjectRoot 'tools\pr-merge.sh') -Label 'tools/pr-merge.sh'
@@ -380,6 +381,20 @@ if ((Test-Path $giPath) -and (Select-String -Path $giPath -Pattern '^/?\.task-bo
     $utf8 = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::AppendAllText($giPath, "`n# Project task board (tools/task-board.sh), shared by worktrees`n.task-board/`n", $utf8)
     Write-Host "  OK .gitignore += .task-board/"
+}
+
+# DSH local files (tools/dsh-setup.py): .mcp.json with keys, .dsh/ (skills link, agent.env), .bak-dsh-* copies.
+Write-Step "Ensure .gitignore ignores DSH local files"
+foreach ($pat in @('.mcp.json', '.mcp.json.bak-dsh-*', '.dsh/', '.dev.env.bak-dsh-*')) {
+    $have = (Test-Path $giPath) -and ((Get-Content -LiteralPath $giPath) -contains $pat)
+    if ($have) { continue }
+    if ($DryRun) { Write-Host "  [dry-run] append $pat to .gitignore"; continue }
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    if (-not ((Test-Path $giPath) -and (Select-String -Path $giPath -SimpleMatch '# DSH (tools/dsh-setup.py)' -Quiet))) {
+        [System.IO.File]::AppendAllText($giPath, "`n# DSH (tools/dsh-setup.py): local settings and keys, never committed`n", $utf8)
+    }
+    [System.IO.File]::AppendAllText($giPath, "$pat`n", $utf8)
+    Write-Host "  OK .gitignore += $pat"
 }
 
 # docs/project-patterns.md belongs to the project: seed when missing, never overwrite.
@@ -501,6 +516,8 @@ Next:
   2. Copy the keys listed above as missing from .dev.env.example into .dev.env (TOOL_*, USE_EDT, REPOSITORY_* ...).
      Legacy CONFIG_STORAGE_* -> REPOSITORY_PATH / REPOSITORY_USER / REPOSITORY_PASSWORD, then delete the old keys.
   3. Reload Cursor window if commands/skills list looks stale.
+  4. DSH: refresh its import of Cursor rules — python tools/dsh-setup.py --apply --import-only
+     (tools/update-from-template.sh does this itself where DSH is installed).
 
 Upstream comol/ai_rules_1c is NOT applied here. Template maintainers refresh the template separately, then projects pull via this command.
 "@

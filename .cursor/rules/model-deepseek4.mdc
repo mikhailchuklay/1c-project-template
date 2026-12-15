@@ -1,0 +1,26 @@
+---
+description: "DeepSeek V4 profile (AGENT_MODEL=deepseek4, project overlay) — for DSH (DeepSeek Harness, 1C layer): rules are not auto-attached, so read them by trigger; Cursor commands are read as files; MCP names differ; tight reports"
+alwaysApply: false
+---
+
+# Model profile — DeepSeek V4 in DSH (project overlay)
+
+**Load:** `AGENT_MODEL=deepseek4`, or you know you run as DeepSeek V4 (`deepseek-v4-flash`, `deepseek-v4-pro`); once per session, before the first non-trivial task. Contract — `.cursor/rules/model-adaptation.mdc`: a profile tunes initiative and communication only; every `AGENTS.md` gate, the validator chain, `CONFUSION` and the evidence one-liners stay as written.
+
+**Source of the deltas.** DeepSeek publishes no per-model prompting guide comparable to the Anthropic or OpenAI pages, and the template has no session corpus on this model yet. This overlay therefore holds only what follows from how DeepSeek V4 runs in this contour — inside DSH with its 1C layer (`dsh 1c`, `dsh 1c-web`), next to Cursor on the same project — and not claims about the model's character. Behavioural deltas are added from retros through `/evolve`, as with `grok47`.
+
+## 1. Rules are read, not attached
+
+Cursor attaches `.cursor/rules/*.mdc` by `alwaysApply` and `globs`; DSH does not. What DSH gives you is `AGENTS.md`, `USER-RULES.md`, `LLM-RULES.md`, the snapshot of Cursor rules imported by `tools/dsh-setup.py` (refreshed by `/updaterules`) and the 1C rules its bundle selects per turn. So the triggers in `AGENTS.md` are yours to fire: before work in a domain, open the rule `AGENTS.md` names for it (`verification-policy`, `anti-patterns`, the form, query or posting standard) and read it in full. A rule you did not read is a rule you did not apply — never cite one from memory of its name.
+
+## 2. Commands are files
+
+`/sdlc`, `/evolve`, `/rulesmodel`, `/updaterules`, `/opsx:*` and the other Cursor commands live in `.cursor/commands/<name>.md` (`opsx:apply` → `opsx-apply.md`). When the user types one and DSH has no slash command of that name, read the file and execute it as written — the arguments are what follows the command name. Do not answer «такой команды нет».
+
+## 3. Skills and MCP under DSH names
+
+Project skills are `.cursor/skills/<name>/SKILL.md`; DSH sees them through `.dsh/skills`. The 1C MCP servers that Cursor names `1c-code-metadata-mcp`, `1C-docs-mcp`, `1c-templates-mcp`, `1c-syntax-checker-mcp` and so on are built into the DSH 1C layer under its own tool names (`onec_*`); the rules' tool names map to them by purpose (code search, metadata, docs, templates, syntax check, data, QA). When a rule demands a tool and DSH shows none for that purpose, say so in one line and treat the check as **not done**, not as passed.
+
+## 4. Reports
+
+DSH shows every tool call in the transcript. Do not restate tool output; one line before a batch, then the result. The final report follows `verification-delivery.md` and is written once, in complete Russian sentences.
