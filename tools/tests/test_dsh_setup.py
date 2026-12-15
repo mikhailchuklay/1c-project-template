@@ -51,6 +51,10 @@ class DshSetup(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return r.stdout
 
+    def load_home(self, rel):
+        with open(os.path.join(self.home, rel), encoding="utf-8") as f:
+            return json.load(f)
+
     def read(self, rel):
         with open(os.path.join(self.root, rel)) as f:
             return f.read()
@@ -75,15 +79,17 @@ class DshSetup(unittest.TestCase):
         self.assertEqual(oct(os.stat(os.path.join(self.root, ".mcp.json")).st_mode & 0o777), "0o600")
         self.assertEqual(os.readlink(os.path.join(self.root, ".dsh/skills")), "../.cursor/skills")
         self.assertIn(".dsh/", self.read(".git/info/exclude"))
-        general = json.load(open(os.path.join(self.home, ".dsh/onec-mcp-settings.json")))
+        general = self.load_home(".dsh/onec-mcp-settings.json")
         self.assertEqual(general["values"]["ONEC_MCP_DOCS_URL"], "http://docs:8003/mcp")
-        ws = json.load(open(os.path.join(self.home, ".dsh/storages/workspace.json")))
+        ws = self.load_home(".dsh/storages/workspace.json")
         self.assertEqual([w["path"] for w in ws["tables"]["workspaces"].values()], [os.path.realpath(self.root)])
-        # повтор: блок один, файлы без изменений, без новых копий
+        # первый запуск изменил существующий .dev.env — его копия ожидаема; повтор новых копий не делает
+        baks = sorted(f for f in os.listdir(self.root) if ".bak-dsh-" in f)
+        self.assertEqual([b.split(".bak-dsh-")[0] for b in baks], [".dev.env"])
         out = self.run_setup("--apply")
         self.assertEqual(self.read(".dev.env").count("# >>> dsh-setup"), 1)
         self.assertNotIn("  * ", out)
-        self.assertFalse([f for f in os.listdir(self.root) if ".bak-dsh-" in f])
+        self.assertEqual(sorted(f for f in os.listdir(self.root) if ".bak-dsh-" in f), baks)
 
     def test_override_and_old_block(self):
         with open(os.path.join(self.root, ".dev.env"), "a") as f:
