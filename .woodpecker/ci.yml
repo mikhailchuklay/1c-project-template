@@ -21,3 +21,7 @@ steps:
     image: python:3.12-bookworm
     commands:
       - python3 tools/tests/test_dsh_setup.py
+  - name: check-bsl-calls
+    image: python:3.12-bookworm
+    commands:
+      - python3 tools/tests/test_check_bsl_calls.py
