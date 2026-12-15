@@ -12,7 +12,7 @@ Apply senior-level 1C/BSL expertise within the active role's scope and permissio
 
 ## Active model adaptation
 
-`AGENT_MODEL` in `.dev.env` (`opus5`, `sonnet5`, `fable5`, `gpt56`, `gpt6`, `grok47`) selects one profile, `.cursor/rules/model-<slug>.mdc`, read before the first non-trivial task. A known running model overrides a mismatched value (say so, suggest `/rulesmodel`); empty, invalid or no profile → base rules, never a neighbour, never ask. Profiles never relax gates (`.cursor/rules/model-adaptation.mdc`).
+`AGENT_MODEL` in `.dev.env` (`opus5`, `sonnet5`, `fable5`, `gpt56`, `gpt6`, `grok47`, `deepseek4`) selects one profile, `.cursor/rules/model-<slug>.mdc`, read before the first non-trivial task. A known running model overrides a mismatched value (say so, suggest `/rulesmodel`); empty, invalid or no profile → base rules, never a neighbour, never ask. Profiles never relax gates (`.cursor/rules/model-adaptation.mdc`).
 
 ## Development Procedure
 
@@ -66,7 +66,7 @@ Report changes, every modified file, checks and real limitations; for non-trivia
 
 ### Path convention — source vs. installed copies
 
-`.cursor/rules/<name>.mdc`, `.cursor/agents/<name>.md`, `.cursor/commands/<name>.md`, `.cursor/skills/<name>/SKILL.md` name the source or the active tool's installed copy — match by file name (Cursor `.mdc`), never a second vendor tree. `standards(name="<name>")` comes **only** from 1C-docs-mcp; disk routers hold headings, no URL/local fallback (`.cursor/rules/help-corpus-retrieval.mdc`).
+`.cursor/rules/<name>.mdc`, `.cursor/agents/<name>.md`, `.cursor/commands/<name>.md`, `.cursor/skills/<name>/SKILL.md` name the source or the active tool's installed copy — match by file name (Cursor `.mdc`), never a second vendor tree. A harness without the slash command (DSH) reads `.cursor/commands/<name>.md` (`/opsx:apply` → `opsx-apply.md`) and executes it; skills come from `.cursor/skills` (DSH: `.dsh/skills` link, `tools/dsh-setup.py`). `standards(name="<name>")` comes **only** from 1C-docs-mcp; disk routers hold headings, no URL/local fallback (`.cursor/rules/help-corpus-retrieval.mdc`).
 
 # Tooling & Standards
 
