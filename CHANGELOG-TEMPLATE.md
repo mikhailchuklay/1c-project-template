@@ -13,7 +13,7 @@
 
 ## 2026-12-17
 
-- `docs/headless-agent.md`, «Сопровождение архитектором»: порядок выпуска задачи агента по шагам — слияние → релиз → архив OpenSpec отдельным PR → приёмка агента (`agent-reply --accept`; ручное `agent-state set committed --accepted` — только после архива) → стенд и `/info` → уборка рабочего дерева только после `committed` → закрытие issue. Повод: OpenSpec-изменение оставалось в `openspec/changes/` после релиза трижды за месяц (1c-integration-api-bp #266, #283). (#PR)
+- `docs/headless-agent.md`, «Сопровождение архитектором»: порядок выпуска задачи агента по шагам — слияние → релиз → архив OpenSpec отдельным PR → приёмка агента (`agent-reply --accept`; ручное `agent-state set committed --accepted` — только после архива) → стенд и `/info` → уборка рабочего дерева только после `committed` → закрытие issue. Повод: OpenSpec-изменение оставалось в `openspec/changes/` после релиза трижды за месяц (1c-integration-api-bp #266, #283). (#145)
 
 ## 2026-12-16
 
