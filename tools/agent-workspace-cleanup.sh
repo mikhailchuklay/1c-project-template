@@ -107,7 +107,7 @@ for d in */; do
 	d=${d%/}; full=$(realpath "$d")
 	[ -d "$d/.git" ] && continue   # клон (базовый) — не трогаем никогда
 	reason=""
-	case " ${KEEP_LIST:-} " in *" $d "*) reason="--keep" ;; esac
+	case ",${KEEP_LIST:-}," in *",$d,"*) reason="--keep" ;; esac
 	# Остаток харнеса DSH: после worktree remove он дописывает .dsh/feature-state/*.json,
 	# и каталог появляется снова. Удаляем, только если кроме этих файлов там ничего нет.
 	leftover=0
@@ -169,5 +169,5 @@ EOS
 )
 
 ssh -o BatchMode=yes -o ConnectTimeout=15 "$HOST" \
-	docker exec -u "$EXEC_USER" -e APPLY="$APPLY" -e KEEP_LIST="${KEEP[*]:-}" \
+	docker exec -u "$EXEC_USER" -e APPLY="$APPLY" -e KEEP_LIST="$(IFS=,; echo "${KEEP[*]:-}")" \
 	-i "$CONTAINER" bash -s <<<"$REMOTE" || { echo "ssh/docker exec не прошёл" >&2; exit 1; }
