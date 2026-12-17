@@ -13,7 +13,8 @@
 #      в коммитах, но не выгружаются на диск; настройка пишется в config.worktree этого дерева, базовый клон и
 #      другие деревья не меняются;
 #   3. выгружает файлы и копирует из базового клона неотслеживаемое, без чего агент работает без MCP и секретов:
-#      .dev.env, .dsh/agent.env, .mcp.json, AGENTS.local.md (docs/headless-agent.md, «Готовь рабочее дерево полностью»).
+#      .dev.env, .dsh/agent.env, .mcp.json, .codex/config.toml, AGENTS.local.md (docs/headless-agent.md, «Готовь рабочее
+#      дерево полностью»), и печатает адреса data-MCP из скопированных файлов — их переводят на стенд задачи.
 #
 # Режим по умолчанию: без src/cf, если в .dev.env задан EXTENSION_NAME (проект с расширением); иначе — полное
 # дерево (правится основная конфигурация). Явно: --no-cf / --with-cf.
@@ -121,13 +122,23 @@ fi
 git -C "$DIR" read-tree -mu HEAD || exit 1
 
 copied=()
-for f in .dev.env .dsh/agent.env .mcp.json AGENTS.local.md; do
+# .codex/config.toml: без него agent-codex-mcp берёт серверы из базового клона, и 1c-data-mcp смотрит на базу клона,
+# а не на стенд задачи (1c-integration-api-bp #298: data-MCP codex на общем acc-demo при временной копии задачи).
+for f in .dev.env .dsh/agent.env .mcp.json .codex/config.toml AGENTS.local.md; do
 	[[ -f "$ROOT/$f" && ! -e "$DIR/$f" ]] || continue
 	mkdir -p "$(dirname "$DIR/$f")"
 	cp -p "$ROOT/$f" "$DIR/$f" && copied+=("$f")
 done
 
 echo "Рабочее дерево: $DIR (ветка $BRANCH, $(git -C "$DIR" rev-parse --short HEAD))"
+# Адреса data-MCP скопированных настроек MCP — те же, что у базового клона. Стенд задачи другой (временная копия) —
+# замени их на публикацию -mcp стенда до запуска агента: dev-env-guard проверяет только .dev.env.
+data_urls="$(cd "$DIR" && grep -HnoE 'https?://[^"[:space:]]*/hs/mcp' .codex/config.toml .dsh/agent.env .mcp.json 2>/dev/null |
+	grep -viE 'mcp\.1commerce\.ru|v8std|cycle' || true)"
+if [[ -n "$data_urls" ]]; then
+	echo "data-MCP в скопированных настройках (стенд задачи другой — замени на его -mcp публикацию):"
+	printf '  %s\n' $data_urls
+fi
 if [[ "$MODE" == no-cf ]]; then
 	echo "Без $CF (sparse-checkout); нужна основная конфигурация — git -C $DIR sparse-checkout disable"
 else
