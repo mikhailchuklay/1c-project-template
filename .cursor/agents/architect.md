@@ -55,6 +55,7 @@ Provide a decisive and complete architectural design containing everything neede
 
 - **Discovered Patterns and Conventions** — existing patterns with file:line references, similar modifications, key abstractions
 - **Architectural Decision** — chosen approach with justification and trade-offs; alternatives that were considered
+- **State Sources** — when the change reads the state of documents: the table «величина → регистр/ресурс → срез на дату» (`sdd-propose.mdc`); state never comes from a document or its tabular section (`dev-standards-architecture` → Queries, project rule). For a standard mechanism used as an analog, its sources are checked by the same rule and any deviation is an explicit decision here, never copied silently
 - **Component Design** — each component with file path, responsibilities, dependencies and interfaces
 - **Implementation Map** — specific metadata objects to create / modify with a detailed description of changes
 - **Data Flows** — complete flow from entry points through transformations to outputs
