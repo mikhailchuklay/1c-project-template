@@ -4,6 +4,15 @@
 # Набор файлов и правила те же; при изменении одного скрипта меняйте и второй.
 set -euo pipefail
 
+# Синхронизация перезаписывает и этот файл, а bash читает скрипт по мере выполнения: без копии
+# прогон, в котором скрипт обновился, падал с syntax error в середине (EPRIBOR-3821, 18.12.2026).
+if [[ -z "${UFT_SELF_COPY:-}" ]]; then
+	_uft_copy="$(mktemp "${TMPDIR:-/tmp}/update-from-template.XXXXXX")"
+	cp "$0" "$_uft_copy"
+	UFT_SELF_COPY="$_uft_copy" exec bash "$_uft_copy" "$@"
+fi
+trap 'rm -f "$UFT_SELF_COPY"' EXIT
+
 usage() {
 	cat <<'EOF'
 Использование: tools/update-from-template.sh [параметры]
