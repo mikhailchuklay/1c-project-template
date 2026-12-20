@@ -1289,6 +1289,10 @@ report = {
 if e["MODE"] == "main-config":
     meta_path = os.path.join(g("R_BASELINE_DIR"), "meta.json")
     meta = json.load(open(meta_path, encoding="utf-8")) if os.path.exists(meta_path) else None
+    # Без --full-check базовая линия не участвует ни в одном шаге: не показываем чужую (например,
+    # оставшуюся в out/ базового клона от прошлой задачи), иначе отчёт ссылается на неё как на свою.
+    if g("R_FULL_CHECK") != "1" and g("R_BASELINE_RUN") != "1":
+        meta = None
     report.update({
         "baseline_run": g("R_BASELINE_RUN") == "1",
         "config_dir": g("R_SRC"),
@@ -1344,7 +1348,7 @@ with open(sys.argv[3], "w", encoding="utf-8") as f:
         f.write(f"База: {report['base_sha']}; режимы проверки: {report['check_modes']}\n")
         meta = report["baseline"]
         if not meta:
-            f.write("Базовая линия: нет\n")
+            f.write("Базовая линия: нет\n" if report.get("full_check") else "Базовая линия: не используется (без --full-check)\n")
         elif meta.get("source") == "imported":
             f.write(f"Базовая линия: импортирована {meta['created_at']} из {', '.join(meta['imported_from'].values())} — командные строки не проверены гейтом\n")
         else:
