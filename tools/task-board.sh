@@ -244,7 +244,10 @@ def cmd_release(args):
         s = data["stands"].get(name)
         if not s:
             die(f"Стенда {name} нет на доске", 1)
-        if s.get("holder") and s["holder"] != opts["holder"]:
+        # Держатель записывается как «<issue> (<контейнер>)»: номер задачи стенда тоже освобождает его.
+        holder_ok = (not s.get("holder") or s["holder"] == opts["holder"]
+                     or (s.get("issue") and opts["holder"] == s["issue"]))
+        if not holder_ok:
             die(f"Стенд {name} держит {s['holder']}, а не {opts['holder']}: освобождает держатель", 1)
         if opts.get("drop"):
             del data["stands"][name]
