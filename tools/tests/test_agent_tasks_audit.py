@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 TOOL = Path(__file__).resolve().parents[1] / "agent-tasks-audit.sh"
-GARBAGE = "мусор: out/app.cf 0МБ .cf в out/ проекта с хранилищем"
+GARBAGE = "мусор: out/app.cf 0МБ .cf в out/ при хранилище"
 CHECK = "проверь: out/app.cf"
 
 
@@ -68,12 +68,16 @@ class AuditCfInOut(unittest.TestCase):
         self.assert_clean()
 
     def test_workspace_removed_status_knows(self):
-        self.task(repository=True)
+        self.task(storage=True)
         self.assertIn(GARBAGE, self.audit()[1])
 
-    def test_status_wins_over_dev_env(self):
-        self.task("REPOSITORY_PATH=tcp://srv/app\n", cleanup={"repository": False})
+    def test_workspace_removed_status_knows_no_repository(self):
+        self.task(storage=False)
         self.assert_clean()
+
+    def test_dev_env_wins_over_status(self):
+        self.task("REPOSITORY_PATH=tcp://srv/app\n", storage=False)
+        self.assertIn(GARBAGE, self.audit()[1])
 
     def test_workspace_removed_unknown(self):
         self.task()

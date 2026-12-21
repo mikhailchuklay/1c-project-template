@@ -6,8 +6,8 @@
 #   - выгрузка конфигурации — каталог с Configuration.xml от 20 МБ (в том числе в evidence/: эталон там — тоже мусор);
 #   - файлы .dt и .1CD, .cf вне out/;
 #   - .cf в out/, если проект ведётся через хранилище (REPOSITORY_PATH): версия committed-задачи уже в хранилище.
-#     Признак — поле repository статуса (или cleanup.repository), иначе .dev.env рабочего каталога задачи (файл workspace).
-#     Не определился (рабочее дерево удалено) — строка «проверь», а не «мусор»;
+#     Признак тот же, что у отказа agent-state: REPOSITORY_PATH в .dev.env рабочего каталога задачи (файл workspace),
+#     а если его уже нет — поле storage статуса. Не определился — строка «проверь», а не «мусор»;
 #   - каталог задачи больше --min-mb (по умолчанию 100 МБ);
 #   - рабочее дерево ~/work/<каталог> committed-задачи, которое ещё на месте;
 #   - копии эталонов типовых в клонах (~/work/<клон>/base/ с Configuration.xml) — эталон читается из
@@ -94,11 +94,10 @@ def env_value(ws, key):
 
 def in_repository(st, ws):
     """Проект ведётся через хранилище: True / False / None — не определить."""
-    for src in (st, st.get("cleanup") or {}):
-        if isinstance(src.get("repository"), bool):
-            return src["repository"]
     val = env_value(ws, "REPOSITORY_PATH") if ws else None
-    return None if val is None else bool(val)
+    if val is not None:
+        return bool(val)
+    return st["storage"] if isinstance(st.get("storage"), bool) else None
 
 def findings(tdir, repo):
     out, check = [], []
@@ -115,7 +114,7 @@ def findings(tdir, repo):
             in_out = low.endswith(".cf") and top == "out"
             k = ("выгрузка .dt" if low.endswith(".dt") else "база .1CD" if low.endswith(".1cd")
                  else ".cf вне out/" if low.endswith(".cf") and top != "out"
-                 else ".cf в out/ проекта с хранилищем" if in_out and repo
+                 else ".cf в out/ при хранилище" if in_out and repo
                  else ".cf в out/, проект с хранилищем или нет — не определено" if in_out and repo is None else None)
             if k:
                 p = os.path.join(r, n)
