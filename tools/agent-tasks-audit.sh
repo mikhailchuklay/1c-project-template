@@ -5,6 +5,9 @@
 # По каждому контейнеру печатает committed-задачи, за которыми остался мусор:
 #   - выгрузка конфигурации — каталог с Configuration.xml от 20 МБ (в том числе в evidence/: эталон там — тоже мусор);
 #   - файлы .dt и .1CD, .cf вне out/;
+#   - .cf в out/, если проект ведётся через хранилище (REPOSITORY_PATH): версия committed-задачи уже в хранилище.
+#     Признак — поле repository статуса (или cleanup.repository), иначе .dev.env рабочего каталога задачи (файл workspace).
+#     Не определился (рабочее дерево удалено) — строка «проверь», а не «мусор»;
 #   - каталог задачи больше --min-mb (по умолчанию 100 МБ);
 #   - рабочее дерево ~/work/<каталог> committed-задачи, которое ещё на месте;
 #   - копии эталонов типовых в клонах (~/work/<клон>/base/ с Configuration.xml) — эталон читается из
@@ -69,8 +72,36 @@ def du(path):
                 pass
     return t
 
-def findings(tdir):
-    out = []
+def env_value(ws, key):
+    """Значение ключа из <ws>/.dev.env; None — файла нет. Разбор как в agent-state (base_key)."""
+    val = ""
+    try:
+        with open(os.path.join(ws, ".dev.env"), encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                line = line.strip()
+                if line.startswith("export "):
+                    line = line[7:].lstrip()
+                k, sep, v = line.partition("=")
+                if line.startswith("#") or not sep or k.strip() != key:
+                    continue
+                v = v.strip()
+                if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+                    v = v[1:-1].strip()
+                val = v
+    except OSError:
+        return None
+    return val
+
+def in_repository(st, ws):
+    """Проект ведётся через хранилище: True / False / None — не определить."""
+    for src in (st, st.get("cleanup") or {}):
+        if isinstance(src.get("repository"), bool):
+            return src["repository"]
+    val = env_value(ws, "REPOSITORY_PATH") if ws else None
+    return None if val is None else bool(val)
+
+def findings(tdir, repo):
+    out, check = [], []
     for r, ds, fs in os.walk(tdir):
         rel = os.path.relpath(r, tdir)
         if "Configuration.xml" in fs and rel != ".":
@@ -81,12 +112,16 @@ def findings(tdir):
         top = rel.split(os.sep)[0]
         for n in fs:
             low = n.lower()
+            in_out = low.endswith(".cf") and top == "out"
             k = ("выгрузка .dt" if low.endswith(".dt") else "база .1CD" if low.endswith(".1cd")
-                 else ".cf вне out/" if low.endswith(".cf") and top != "out" else None)
+                 else ".cf вне out/" if low.endswith(".cf") and top != "out"
+                 else ".cf в out/ проекта с хранилищем" if in_out and repo
+                 else ".cf в out/, проект с хранилищем или нет — не определено" if in_out and repo is None else None)
             if k:
                 p = os.path.join(r, n)
-                out.append("%s %dМБ %s" % (os.path.relpath(p, tdir), os.lstat(p).st_size // 1048576, k))
-    return out
+                (check if in_out and repo is None else out).append(
+                    "%s %dМБ %s" % (os.path.relpath(p, tdir), os.lstat(p).st_size // 1048576, k))
+    return out, check
 
 found = 0
 for t in sorted(os.listdir(tasks) if os.path.isdir(tasks) else []):
@@ -97,20 +132,22 @@ for t in sorted(os.listdir(tasks) if os.path.isdir(tasks) else []):
     if st.get("state") != "committed":
         continue
     tdir = os.path.join(tasks, t)
-    f, mb = findings(tdir), du(tdir) // 1048576
     ws = ""
     try:
         ws = open(os.path.join(tdir, "workspace"), encoding="utf-8").read().strip()
     except OSError:
         pass
+    (f, check), mb = findings(tdir, in_repository(st, ws)), du(tdir) // 1048576
     ws_left = ws if ws and os.path.isdir(ws) and os.path.isfile(os.path.join(ws, ".git")) else ""
-    if not f and mb <= min_mb and not ws_left:
+    if not f and not check and mb <= min_mb and not ws_left:
         continue
     found += 1
     keep = (st.get("cleanup") or {}).get("keep_large", "")
     print("ЗАДАЧА  %-36s %6dМБ  committed %s  %s" % (t, mb, (st.get("updated_at") or "")[:10], st.get("pr_url") or "без PR"))
     for x in f:
         print("        мусор: " + x)
+    for x in check:
+        print("        проверь: " + x)
     if ws_left:
         print("        рабочее дерево на месте: %s (%dМБ) — tools/agent-workspace-cleanup.sh" % (ws_left, du(ws_left) // 1048576))
     if keep:
