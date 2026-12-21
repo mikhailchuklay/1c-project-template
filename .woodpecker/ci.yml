@@ -25,3 +25,7 @@ steps:
     image: python:3.12-bookworm
     commands:
       - python3 tools/tests/test_check_bsl_calls.py
+  - name: agent-tasks-audit
+    image: python:3.12-bookworm
+    commands:
+      - python3 tools/tests/test_agent_tasks_audit.py
