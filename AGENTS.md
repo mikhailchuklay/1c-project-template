@@ -127,6 +127,8 @@ Load `.cursor/rules/<name>.mdc` on its trigger only; routers pull companions and
 
 `/updaterules` → `tools/update-from-template`, not vendor `install.ps1`; dev base `ibsrv` → `tools/dev-standalone/`; `1c-data-mcp` → `Invoke-DataMcp`, not `mcp_auth`; rules `1commerce-functional-testing`, `1commerce-bsp-integration-checklists`, `headless-agent`, `devbox-setup-discovery`; `agent-run` architect → `tech-architect`; `cfe-validate` 20–21.
 
+**Heavy files** (`workspace-hygiene`, always on): dumps, `.dt`, `.cf`, >100 MB → `~/scratch/<task>/` (headless: `<task-dir>`), never `/tmp`; one baseline + `-update`, no timestamped copies; `df` first, <20 GB → stop and say; delete at task end, report `Heavy files left:`.
+
 **Keep moving** (`1commerce-agent-autonomy`, always on): turn ends only at `tasks.md`/DoD end, CONFUSION, consent-by-rule action or "stop". Finished command/background task → next item, same turn. `INFOBASE_ROLE=dev` + full cycle: commit/load/push decided. User input → 1 message at end.
 
 # Spec-driven development workspace
