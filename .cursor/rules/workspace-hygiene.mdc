@@ -1,0 +1,34 @@
+---
+description: "Project overlay, always on: heavy files (configuration dumps, .dt, .cf, .1CD, archives) go to one per-task scratch directory, never /tmp; one baseline dump refreshed with -update instead of new full dumps; check free space first; delete what the task made when it ends and list what is left."
+alwaysApply: true
+---
+
+# Workspace hygiene — heavy files (project overlay)
+
+**Scope:** always on, for interactive sessions (Cursor, DSH, Codex) and the headless agent alike. The headless agent also follows its cleanup step before `committed` (`headless-agent.mdc` §7, «Уборка за собой»); this rule does not relax it.
+
+A full dump of a typical configuration is 6–8 GB. On the shared Linux workplaces (`dev-<login>` on dev-workplaces) every user and agent writes to one disk: four timestamped dumps of one task filled it on 22.12.2026 and froze everyone's sessions.
+
+**Heavy file** = a configuration or extension dump to files (a directory with `Configuration.xml` / `ConfigDumpInfo.xml`), `.dt`, `.1CD`, `.cf`, `.cfe` outside `out/`, an archive of any of them, or anything else over 100 MB.
+
+## 1. One place per task
+
+- Interactive session: `~/scratch/<ISSUE-KEY or change-id>/` (create it). Headless agent: its `<task-dir>`.
+- Never `/tmp`, `$TMPDIR`, the repository root or `src/`. In a container `/tmp` may sit in the container layer: nobody sees it, size reports miss it, and it vanishes when the workplace is recreated.
+- Name what you keep by role, not by time: `before/`, `current/`, `before.dt`. No `-YYYYMMDD-HHMM` copies of the same thing.
+
+## 2. Reuse, don't multiply
+
+- One baseline («было») per task. To see the current state, refresh one working dump in place: Designer `/DumpConfigToFiles <dir> -update` (needs that dir's `ConfigDumpInfo.xml`), or dump only the objects you need with `-listFile` on top of a full dump — `getconfigfiles.mdc`, `designer-batch-checks.mdc` «partial dump».
+- A new full dump only when the old one is unusable (no `ConfigDumpInfo.xml`, another dump-format version); then delete the old one in the same step.
+- `.dt` before a risky load: one per task; replace it, don't add another.
+
+## 3. Check space first
+
+Before writing a heavy file, check free space on the volume that will hold it (`df -h <dir>`). Under 20 GB free, or less than twice the expected size → do not write; tell the user what you were about to write, how big, and what of this task's could be deleted instead. Not a CONFUSION: one line, then continue with work that needs no space.
+
+## 4. Clean up at the end
+
+When the task is finished — or the user says it is done or abandons it — delete the heavy files this task created that nothing will read again: intermediate dumps, superseded `.dt`, unpacked archives. Keep only what the user asked to keep or what the next step needs (the baseline while the change is not yet loaded/accepted). Delete only files you can tie to this task; files of other tasks or other users are reported, never deleted.
+
+The final report carries one line: `Heavy files left: <path> — <size> — <why>` per item, or `Heavy files left: none`.
