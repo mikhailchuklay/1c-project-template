@@ -29,3 +29,7 @@ steps:
     image: python:3.12-bookworm
     commands:
       - python3 tools/tests/test_agent_tasks_audit.py
+  - name: release-gate-load-list
+    image: python:3.12-bookworm
+    commands:
+      - python3 tools/tests/test_release_gate_load_list.py

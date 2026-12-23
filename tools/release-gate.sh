@@ -44,7 +44,8 @@
 #   diff-scope        git diff base..HEAD содержит только файлы задачи (--files / --files-from);
 #   patch             git apply --check патча на индексе базового коммита, и патч воспроизводит HEAD;
 #   check-bsl-calls   tools/check-bsl-calls.py по HEAD и по базе: новых находок нет;
-#   load              (только с --load) /LoadConfigFromFiles -listFile <изменённые файлы и их XML>
+#   load              (только с --load) /LoadConfigFromFiles -listFile <изменённые файлы и XML ближайшего объекта,
+#                     без XML владельцев выше по пути — tools/lib/load-list.sh>
 #                     с параметрами хранилища (designer-batch.sh --repository) + vrunner infobase update;
 #   (только с --full-check) полная проверка всей конфигурации — часы на типовой, для локальной правки не запускается:
 #   check-modules     /CheckModules <режимы из RELEASE_GATE_CHECK_MODES>: новых ошибок к базовой линии нет;
@@ -1197,28 +1198,23 @@ run_main_config() {
 	if ((LOAD)); then
 		# Полная загрузка в базу, подключённую к хранилищу, платформой запрещена («текущая конфигурация
 		# помещена в хранилище»), а vrunner cf load не передаёт параметры хранилища. Поэтому — загрузка
-		# по списку: изменённые файлы base..HEAD и XML-описания их объектов (и форм), с параметрами хранилища.
+		# по списку: изменённые файлы base..HEAD и XML-описание ближайшего объекта (формы, макета), с параметрами
+		# хранилища. XML владельцев выше по пути не добавляются: они требуют захвата всего объекта (tools/lib/load-list.sh).
 		LOAD_LIST="$LOGS/load-list.txt"
+		# shellcheck source=lib/load-list.sh
+		source "$TOOLS/lib/load-list.sh"
 		step_load_cf() {
-			local f rel prefix part deleted
+			local f deleted
 			deleted="$("${GIT[@]}" diff --name-only --diff-filter=D "$BASE_SHA" HEAD -- "$SRC")"
 			if [[ -n "$deleted" ]]; then
 				echo "Удалённые файлы загрузкой по списку не переносятся — загрузите базу из хранилища иначе:"
 				echo "$deleted"
 				return 1
 			fi
-			: >"$LOAD_LIST"
 			while IFS= read -r f; do
-				rel="${f#"$SRC"/}"
-				prefix=""
-				IFS='/' read -r -a parts <<<"$rel"
-				for part in "${parts[@]::${#parts[@]}-1}"; do
-					prefix="${prefix:+$prefix/}$part"
-					[[ -f "$SRC/$prefix.xml" ]] && echo "$prefix.xml" >>"$LOAD_LIST"
-				done
-				echo "$rel" >>"$LOAD_LIST"
-			done < <("${GIT[@]}" diff --name-only --no-renames "$BASE_SHA" HEAD -- "$SRC")
-			sort -u -o "$LOAD_LIST" "$LOAD_LIST"
+				printf '%s\n' "${f#"$SRC"/}"
+			done < <("${GIT[@]}" diff --name-only --no-renames "$BASE_SHA" HEAD -- "$SRC") |
+				main_config_load_list "$SRC" >"$LOAD_LIST"
 			[[ -s "$LOAD_LIST" ]] || { echo "Нечего загружать: разницы в $SRC нет"; return 1; }
 			echo "Список загрузки ($LOAD_LIST):"; sed 's/^/  /' "$LOAD_LIST"
 			"${DB[@]}" --load --repository --out "$LOGS/load.1cv8.log" --result "$LOGS/load.result" -- \
