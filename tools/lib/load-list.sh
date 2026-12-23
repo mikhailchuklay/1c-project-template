@@ -20,15 +20,11 @@ main_config_load_list() {
 		rel="${rel%$'\r'}"
 		[[ -n "$rel" ]] || continue
 		printf '%s\n' "$rel"
-		[[ "/$rel" == */Ext/* ]] || continue
-		prefix="${rel%/*}"
-		while [[ "$prefix" == */* ]]; do
-			if [[ -f "$src/$prefix.xml" ]]; then
-				printf '%s\n' "$prefix.xml"
-				break
-			fi
-			prefix="${prefix%/*}"
-		done
-		# Объект верхнего уровня без вложенности (Ext/… в корне выгрузки — модули приложения) XML не получает.
+		# Описания объектов лежат вне «Ext/»: ближайший объект — путь до «/Ext/». Внутри «Ext/» свои XML
+		# (тело управляемой формы Ext/Form.xml, макет Ext/Template.xml) описаниями объектов не являются.
+		# Модули корня выгрузки (Ext/… без объекта) XML не получают.
+		[[ "$rel" == */Ext/* ]] || continue
+		prefix="${rel%%/Ext/*}"
+		[[ -f "$src/$prefix.xml" ]] && printf '%s\n' "$prefix.xml"
 	done | LC_ALL=C sort -u
 }
