@@ -7,7 +7,8 @@
   #156 — шаг load режима main-config на платформе 8.3.14 и ниже грузит форму целиком, файлы Ext/ вторым списком;
   #157 — предел запуска 90 минут по умолчанию и из настройки контура, «превышен предел N с» в отчёте;
   #170 — хвост /Out при отказе загрузки; main-config без перечня файлов — код 2;
-  #171 — шаг bin-files отклоняет добавленные и изменённые Ext/Form.bin и Ext/Interface.bin без --bin-exported.
+  #171 — шаг bin-files отклоняет добавленные и изменённые Ext/Form.bin и Ext/Interface.bin без --bin-exported;
+  #158 — результат привязан к дереву каталога продукта: тяжёлые шаги не повторяются после документального коммита.
 """
 import json
 import os
@@ -160,7 +161,7 @@ class MainConfigLoad(GateCase):
         res, data = self.gate("--load", "--base", self.base, "--files", "src/cf/*", FAKE_MODE="strict")
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         self.assertEqual(data["result"], "PASS")
-        self.assertEqual(data["gate_version"], 6)
+        self.assertEqual(data["gate_version"], 7)
         self.assertEqual(self.calls("Load"), [
             ["CommonForms/Общая.xml", "Documents/Заказ/Forms/ФормаДокумента.xml"],
             ["Documents/Заказ/Ext/ObjectModule.bsl"],
@@ -312,6 +313,106 @@ class ExtensionTimeout(GateCase):
         res, _ = self.gate(RELEASE_GATE_TIMEOUT="полтора часа")
         self.assertEqual(res.returncode, 2)
         self.assertIn("RELEASE_GATE_TIMEOUT", res.stderr)
+
+
+class ReuseByProductTree(GateCase):
+    """#158: коммит вне каталога продукта не требует повторного прогона тяжёлых шагов."""
+
+    dev_env_extra = ExtensionTimeout.dev_env_extra
+    seed = ExtensionTimeout.seed
+
+    HEAVY = ("CheckModules", "CheckCanApply", "DumpCfg")
+
+    def heavy_calls(self):
+        return [len(self.calls(c)) for c in self.HEAVY]
+
+    def doc_commit(self, text="отметка\n"):
+        self.write("openspec/changes/задача/tasks.md", text)
+        self.commit("tasks.md")
+        return self.git("rev-parse", "HEAD").strip()
+
+    def first_run(self):
+        res, data = self.gate()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.heavy_calls(), [1, 1, 1])
+        self.assertIsNone(data["reused_from"])
+        return data
+
+    def test_doc_commit_reuses_heavy_steps(self):
+        first = self.first_run()
+        head = self.doc_commit()
+        res, data = self.gate()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.heavy_calls(), [1, 1, 1], "Конфигуратор повторно не запускался")
+        self.assertEqual(data["result"], "PASS")
+        self.assertEqual(data["sha_head"], head)
+        self.assertNotEqual(first["sha_head"], head)
+        self.assertEqual(data["product_tree"], first["product_tree"])
+        self.assertEqual(data["product_tree"], self.git("rev-parse", "HEAD:src/cfe/Расш1").strip())
+        self.assertEqual(data["product_dir"], "src/cfe/Расш1")
+        self.assertEqual(data["reused_from"]["sha_head"], first["sha_head"])
+        self.assertEqual(data["reused_from"]["steps"], ["check-modules", "check-can-apply", "build-cfe"])
+        self.assertEqual(data["cfe_sha256"], first["cfe_sha256"])
+        for step in data["steps"]:
+            self.assertEqual(bool(step.get("reused")), step["name"] in data["reused_from"]["steps"], step["name"])
+        text = (self.repo / "out" / "release-gate.txt").read_text(encoding="utf-8")
+        self.assertIn(f"Каталог продукта не менялся с прогона на {first['sha_head']}", text)
+        # Второй документальный коммит: исходный прогон остаётся источником.
+        self.doc_commit("ещё отметка\n")
+        _, data = self.gate()
+        self.assertEqual(self.heavy_calls(), [1, 1, 1])
+        self.assertEqual(data["reused_from"]["sha_head"], first["sha_head"])
+
+    def test_product_change_runs_everything(self):
+        self.first_run()
+        self.write("src/cfe/Расш1/CommonModules/Расш1_Общий/Ext/Module.bsl", "Процедура Тест2() Экспорт\nКонецПроцедуры\n")
+        self.commit("правка расширения")
+        res, data = self.gate()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.heavy_calls(), [2, 2, 2])
+        self.assertIsNone(data["reused_from"])
+
+    def test_force_runs_everything(self):
+        self.first_run()
+        self.doc_commit()
+        _, data = self.gate("--force")
+        self.assertEqual(self.heavy_calls(), [2, 2, 2])
+        self.assertIsNone(data["reused_from"])
+
+    def test_failed_run_is_not_reused(self):
+        res, _ = self.gate("--timeout", "1", FAKE_MODE="sleep")
+        self.assertEqual(res.returncode, 1)
+        before = self.heavy_calls()
+        self.doc_commit()
+        res, data = self.gate()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.heavy_calls(), [n + 1 for n in before])
+        self.assertIsNone(data["reused_from"])
+
+    def test_missing_build_is_rebuilt(self):
+        first = self.first_run()
+        Path(first["cfe_path"]).unlink()
+        self.doc_commit()
+        res, data = self.gate()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.heavy_calls(), [1, 1, 2], "проверки взяты из прежнего прогона, сборка — заново")
+        self.assertEqual(data["reused_from"]["steps"], ["check-modules", "check-can-apply"])
+
+    def test_dirty_product_dir_is_not_reused(self):
+        self.first_run()
+        self.doc_commit()
+        self.write("src/cfe/Расш1/CommonModules/Расш1_Общий/Ext/Module.bsl", "// не закоммичено\n")
+        res, data = self.gate("--keep-going")
+        self.assertEqual(res.returncode, 1)
+        self.assertEqual(self.heavy_calls(), [2, 2, 2])
+        self.assertIsNone(data["reused_from"])
+
+    def test_changed_timeout_changes_command_and_reruns(self):
+        self.first_run()
+        self.doc_commit()
+        _, data = self.gate("--timeout", "600")
+        self.assertEqual(self.heavy_calls(), [2, 2, 2], "другая команда шага — прежний результат не подходит")
+        self.assertIsNone(data["reused_from"])
 
 
 class DesignerBatch(GateCase):

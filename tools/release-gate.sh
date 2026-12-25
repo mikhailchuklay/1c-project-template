@@ -72,12 +72,18 @@
 # gate_version 6: в корне — timeout_s, timeout_source, bin_exported, bin_exported_sha256; у шага, снятого по пределу, —
 # timeout_exceeded_s («превышен предел N с»); у шага load в main-config — platform_version, forms_whole, load_lists;
 # у шага bin-files — bin_files. Режим main-config без --files / --files-from не запускается (код 2).
+# gate_version 7: результат привязан к каталогу продукта, а не только к голове: в корне — product_dir, product_tree
+# (git rev-parse HEAD:<каталог расширения или основной конфигурации>) и reused_from. Если прежний отчёт — PASS с тем же
+# product_tree, тяжёлые шаги (загрузка, проверки Конфигуратора, сборка, демо-базы, толстый клиент) не повторяются:
+# их записи переносятся из прежнего отчёта с отметкой reused и reused_from_sha, быстрые шаги (git) выполняются
+# заново на новой голове. Коммит вне каталога продукта (tasks.md, документация) не стоит повторного прогона.
+# --force — выполнить все шаги заново.
 # Код возврата: 0 — PASS; 1 — FAIL; 2 — ошибка запуска.
 #
 # Архитектор шаги не перезапускает, а сверяет отчёт (docs/headless-agent.md, «Приёмка по существу»).
 set -uo pipefail
 
-GATE_VERSION=6
+GATE_VERSION=7
 
 usage() {
 	cat <<'EOF'
@@ -98,6 +104,11 @@ usage() {
                        режимах клиента идёт дольше получаса); в main-config — 21600: проверка всей
                        типовой. Шаг, снятый по пределу, в отчёте отмечен «превышен предел N с»
   --keep-going         выполнять тяжёлые шаги, даже если упали быстрые
+  --force              выполнить все шаги заново. Без него тяжёлые шаги (загрузка, проверки
+                       Конфигуратора, сборка, демо-базы, толстый клиент) берутся из прежнего отчёта,
+                       если он PASS, а каталог продукта (расширения или основной конфигурации) с того
+                       прогона не менялся (product_tree в отчёте): коммит документации или tasks.md
+                       не требует повторного прогона. Быстрые шаги выполняются всегда
   --bin-exported FILE  файлы Ext/Form.bin и Ext/Interface.bin, выгруженные из базы после того, как
                        объект создал или изменил человек в Конфигураторе: пути от корня репозитория
                        построчно (шаблоны как в --files; пустые строки и «#…» пропускаются).
@@ -209,6 +220,7 @@ CF_GIVEN=""
 ACCEPTED=""
 LOAD_ROOT=0
 BIN_EXPORTED=""
+FORCE=0
 THICK_FLAG_SET=0
 THICK_SCENARIOS=()
 need() { [[ $# -ge 2 && -n "$2" ]] || { echo "$1: нужно значение" >&2; exit 2; }; }
@@ -249,6 +261,7 @@ while [[ $# -gt 0 ]]; do
 		--demo-bases) need "$@"; DEMO_BASES="$2"; shift 2 ;;
 		--timeout) need "$@"; TIMEOUT="$2"; shift 2 ;;
 		--keep-going) KEEP_GOING=1; shift ;;
+		--force) FORCE=1; shift ;;
 		--thick-client-scenarios) need "$@"; THICK_FLAG_SET=1; thick_scenarios_from_list "$2"; shift 2 ;;
 		--base) need "$@"; BASE_REV="$2"; shift 2 ;;
 		--files) need "$@"; FILES_ARG="$2"; shift 2 ;;
@@ -421,10 +434,87 @@ step_conflict_markers() {
 	echo "Маркеров конфликта нет"
 }
 
+# Привязка результата к каталогу продукта (#158). gate_reuse_init <каталог продукта> вызывается до очистки логов:
+# считает product_tree и решает, можно ли брать тяжёлые шаги из прежнего отчёта (REUSE=1). Условия: нет --force,
+# прежний отчёт той же версии и режима — PASS, загружался так же (--load), product_tree, база сравнения и файл
+# --accepted совпадают, в каталоге продукта нет незакоммиченных правок. Сборка переносится, только если файл на месте и его sha256 прежний.
+PRODUCT_DIR=""
+PRODUCT_TREE=""
+REUSE=0
+REUSE_BUILD=0
+PRIOR_REPORT=""
+gate_reuse_init() {
+	PRODUCT_DIR="$1"
+	PRODUCT_TREE="$(git rev-parse -q --verify "HEAD:$PRODUCT_DIR" 2>/dev/null || true)"
+	REUSE=0; REUSE_BUILD=0
+	PRIOR_REPORT="$LOGS/prior-report.json"
+	rm -f "$PRIOR_REPORT"
+	((FORCE == 0)) && [[ -n "$PRODUCT_TREE" && -f "$REPORT_JSON" ]] || return 0
+	[[ -z "$(git status --porcelain --untracked-files=all -- "$PRODUCT_DIR")" ]] || return 0
+	cp "$REPORT_JSON" "$PRIOR_REPORT" || return 0
+	case "$(GATE_VERSION="$GATE_VERSION" MODE="$MODE" LOAD="$LOAD" PRODUCT_TREE="$PRODUCT_TREE" BASE_SHA="${BASE_SHA:-}" \
+		ACCEPTED_SHA="$( [[ -n "$ACCEPTED" ]] && sha256sum "$ACCEPTED" | cut -d' ' -f1)" python3 -I - "$PRIOR_REPORT" <<'PY'
+import hashlib, json, os, sys
+e = os.environ
+try:
+    r = json.load(open(sys.argv[1], encoding="utf-8"))
+except (OSError, ValueError):
+    sys.exit(0)
+if not isinstance(r, dict) or r.get("baseline_run"):
+    sys.exit(0)
+if (r.get("result"), r.get("gate_version"), r.get("mode"), r.get("product_tree"), r.get("loaded_by_gate")) != (
+        "PASS", int(e["GATE_VERSION"]), e["MODE"], e["PRODUCT_TREE"], e["LOAD"] == "1"):
+    sys.exit(0)
+# Сравнение с базой и принятые замечания входят в вердикт проверок: другая база или другой файл — прогон заново.
+if (r.get("base_sha") or "") != e["BASE_SHA"] or (r.get("accepted_findings_sha256") or "") != e["ACCEPTED_SHA"]:
+    sys.exit(0)
+build = "no"
+path, want = (r.get("cfe_path") or r.get("cf_path") or ""), (r.get("cfe_sha256") or r.get("cf_sha256") or "")
+if path and want and os.path.isfile(path):
+    if hashlib.sha256(open(path, "rb").read()).hexdigest() == want:
+        build = "yes"
+print("reuse build=" + build)
+PY
+	)" in
+		"reuse build=yes") REUSE=1; REUSE_BUILD=1 ;;
+		"reuse build=no") REUSE=1 ;;
+	esac
+	if ((REUSE)); then
+		echo "Каталог продукта $PRODUCT_DIR не менялся с прежнего прогона (дерево $PRODUCT_TREE): тяжёлые шаги берутся из прежнего отчёта; --force — выполнить заново"
+	fi
+}
+
 run_step() {
 	local name="$1" heavy="$2" shown="$3"; shift 4
 	local safe="${name//[:\/ ]/_}"
 	local log="$LOGS/${safe}.log" extra="$LOGS/${safe}.extra.json" rc status t0 t1
+	# Тяжёлый шаг с той же командой, прошедший в прежнем прогоне на том же каталоге продукта, не повторяется.
+	# Первый тяжёлый шаг, которого в прежнем отчёте нет (другая команда, новый сценарий), выполняется, и перенос
+	# для следующих шагов выключается: они могли зависеть от него (загрузка → проверки). Контрольная сумма сборки
+	# считается всегда.
+	if ((heavy && REUSE)) && ! ((FAILED_FAST && !KEEP_GOING)) && [[ "$name" != sha256 ]]; then
+		if [[ "$name" == build-* ]] && ((!REUSE_BUILD)); then
+			REUSE=0   # сборки прежнего прогона нет или она другая: собираем заново, дальше — без переноса
+		elif python3 -I - "$PRIOR_REPORT" "$name" "$shown" >>"$STEPS" <<'PY'
+import json, sys
+report, name, cmd = sys.argv[1:4]
+r = json.load(open(report, encoding="utf-8"))
+for s in r.get("steps", []):
+    if s.get("name") == name and s.get("command") == cmd and s.get("status") == "PASS":
+        s.setdefault("reused_from_sha", r.get("sha_head"))
+        s.setdefault("reused_from_finished_at", r.get("finished_at"))
+        s["reused"] = True
+        print(json.dumps(s, ensure_ascii=False))
+        sys.exit(0)
+sys.exit(1)
+PY
+		then
+			printf '%-16s %-7s %s\n' "$name" "PASS" "из прежнего прогона (каталог продукта не менялся)  $shown"
+			return 0
+		else
+			REUSE=0
+		fi
+	fi
 	rm -f "$extra"
 	if ((heavy && FAILED_FAST && !KEEP_GOING)); then
 		echo "пропущен: упал быстрый шаг (--keep-going — выполнить всё равно)" >"$log"
@@ -853,7 +943,7 @@ run_extension() {
 		local dirty
 		dirty="$(git status --porcelain -- "$EXT_DIR")"
 		if [[ -n "$dirty" ]]; then
-			echo "Незакоммиченные правки в $EXT_DIR — отчёт не будет соответствовать SHA $HEAD_SHA:"
+			echo "Незакоммиченные правки в $EXT_DIR — отчёт не будет соответствовать SHA $HEAD_SHA и дереву каталога:"
 			echo "$dirty"
 			return 1
 		fi
@@ -910,7 +1000,10 @@ run_extension() {
 		return
 	fi
 
-	rm -f "$LOGS"/*.log "$LOGS"/*.result "$LOGS"/*.extra.json "$STEPS" "$REPORT_JSON" "$REPORT_TXT"
+	gate_reuse_init "$EXT_DIR"
+	# При переносе тяжёлых шагов их логи остаются на месте: записи шагов ссылаются на них.
+	((REUSE)) || rm -f "$LOGS"/*.log "$LOGS"/*.result "$LOGS"/*.extra.json
+	rm -f "$STEPS" "$REPORT_JSON" "$REPORT_TXT"
 	: >"$STEPS"
 
 	step_contains_main() {
@@ -1069,7 +1162,7 @@ run_extension() {
 	if [[ -n "$CFE_GIVEN" ]]; then
 		run_step build-cfe 1 "готовый файл --cfe $CFE" -- test -s "$CFE"
 	else
-		rm -f "$CFE"
+		((REUSE && REUSE_BUILD)) || rm -f "$CFE"   # сборка прежнего прогона переносится вместе с шагом
 		DC=(/DumpCfg "$CFE" -Extension "$EXT")
 		run_step build-cfe 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $(q "${DC[@]}")" -- \
 			"${DB[@]}" --out "$LOGS/build-cfe.1cv8.log" --result "$LOGS/build-cfe.result" -- "${DC[@]}"
@@ -1194,7 +1287,9 @@ run_main_config() {
 		return
 	fi
 
-	rm -f "$LOGS"/*.log "$LOGS"/*.result "$LOGS"/*.extra.json "$STEPS" "$REPORT_JSON" "$REPORT_TXT"
+	gate_reuse_init "$SRC"
+	((REUSE)) || rm -f "$LOGS"/*.log "$LOGS"/*.result "$LOGS"/*.extra.json
+	rm -f "$STEPS" "$REPORT_JSON" "$REPORT_TXT"
 	: >"$STEPS"
 	FILES=()
 	if [[ -n "$FILES_ARG" ]]; then
@@ -1397,7 +1492,7 @@ PY
 		if [[ -n "$CF_GIVEN" ]]; then
 			run_step build-cf 1 "готовый файл --cf $CF" -- test -s "$CF"
 		else
-			rm -f "$CF"
+			((REUSE && REUSE_BUILD)) || rm -f "$CF"
 			DC=(/DumpCfg "$CF")
 			run_step build-cf 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $(q "${DC[@]}")" -- \
 				"${DB[@]}" --out "$LOGS/build-cf.1cv8.log" --result "$LOGS/build-cf.result" -- "${DC[@]}"
@@ -1416,6 +1511,8 @@ PY
 
 if [[ "$MODE" == extension ]]; then run_extension; else run_main_config; fi
 
+[[ -n "$PRODUCT_DIR" ]] || { PRODUCT_DIR="${EXT_DIR:-${SRC:-}}"; PRODUCT_TREE="$(git rev-parse -q --verify "HEAD:$PRODUCT_DIR" 2>/dev/null || true)"; }
+export R_PRODUCT_DIR="$PRODUCT_DIR" R_PRODUCT_TREE="$PRODUCT_TREE"
 export R_TIMEOUT="$TIMEOUT" R_TIMEOUT_SOURCE="$TIMEOUT_SOURCE" R_BIN_EXPORTED="$BIN_EXPORTED" \
 	R_BIN_EXPORTED_SHA="$( [[ -n "$BIN_EXPORTED" ]] && sha256sum "$BIN_EXPORTED" | cut -d' ' -f1)"
 GATE_VERSION="$GATE_VERSION" MODE="$MODE" HEAD_SHA="$HEAD_SHA" BRANCH="$BRANCH" LOAD="$LOAD" STARTED="$STARTED" \
@@ -1431,6 +1528,9 @@ report = {
     "result": result,
     "sha_head": e["HEAD_SHA"],
     "branch": e["BRANCH"],
+    "product_dir": g("R_PRODUCT_DIR"),
+    "product_tree": g("R_PRODUCT_TREE"),
+    "reused_from": None,
     "extension": g("R_EXT"),
     "version": g("R_VERSION"),
     "main_ref": g("R_MAIN_REF"),
@@ -1483,6 +1583,11 @@ elif g("R_EXT_BASELINE") == "1":
         "baseline_dir": g("R_BASELINE_DIR"),
         "baseline": meta,
     })
+reused = [s for s in steps if s.get("reused")]
+if reused:
+    report["reused_from"] = {"sha_head": reused[0].get("reused_from_sha"),
+                             "finished_at": reused[0].get("reused_from_finished_at"),
+                             "steps": [s["name"] for s in reused]}
 report.update({
     "started_at": e["STARTED"],
     "finished_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
@@ -1493,6 +1598,11 @@ with open(sys.argv[2], "w", encoding="utf-8") as f:
 with open(sys.argv[3], "w", encoding="utf-8") as f:
     title = "release-gate --baseline" if report.get("baseline_run") else "release-gate"
     f.write(f"{title}: {result}\nSHA HEAD: {report['sha_head']} ({report['branch']})\n")
+    f.write(f"Каталог продукта: {report['product_dir'] or '—'}, дерево {report['product_tree'] or '—'}\n")
+    if report["reused_from"]:
+        rf = report["reused_from"]
+        f.write(f"Каталог продукта не менялся с прогона на {rf['sha_head']} ({rf['finished_at']}): "
+                f"из него взяты шаги {', '.join(rf['steps'])}; остальные выполнены на этой голове (--force — выполнить все)\n")
     if e["MODE"] == "extension":
         f.write(f"Расширение: {report['extension']} {report['version']}; последний релиз: {report['last_release_tag'] or '—'}\n")
         if "base_sha" in report:
@@ -1534,7 +1644,8 @@ with open(sys.argv[3], "w", encoding="utf-8") as f:
     else:
         f.write("\n")
     for s in steps:
-        f.write(f"[{s['status']}] {s['name']} rc={s['rc']} {s['duration_s']}s\n  $ {s['command']}\n")
+        f.write(f"[{s['status']}] {s['name']} rc={s['rc']} {s['duration_s']}s"
+                + (f" — из прогона на {s.get('reused_from_sha')}" if s.get("reused") else "") + f"\n  $ {s['command']}\n")
         if s["name"].startswith("thick-client:"):
             f.write(f"  отчёт: {s.get('thick_client_report') or '—'}\n")
             f.write(f"  verdict: {s.get('thick_client_verdict') or '—'}\n")
