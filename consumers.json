@@ -5,6 +5,11 @@
             "repository": "mikhailchuklay/1c-integration-api-bp",
             "branch": "main",
             "autoMerge": true
+        },
+        {
+            "repository": "mikhailchuklay/ao1k",
+            "branch": "master",
+            "autoMerge": false
         }
     ]
 }
