@@ -670,17 +670,11 @@ step_bsl_calls_delta() {
 	python3 -I "$TOOLS/check-bsl-calls.py" "$base_dir/$src" >"$LOGS/check-bsl-calls.base.txt"; rc_base=$?
 	rm -rf "$base_dir"
 	((rc_head < 2 && rc_base < 2)) || { echo "check-bsl-calls.py: ошибка запуска (HEAD $rc_head, база $rc_base)"; return 1; }
-	python3 -I - "$LOGS/check-bsl-calls.base.txt" "$LOGS/check-bsl-calls.head.txt" <<'PY'
-import collections, re, sys
-def load(p):
-    return collections.Counter(re.sub(r":\d+ ", " ", l.strip()) for l in open(p, encoding="utf-8") if l.strip())
-base, head = load(sys.argv[1]), load(sys.argv[2])
-new = head - base
-print(f"Находок: база {sum(base.values())}, HEAD {sum(head.values())}; новых {sum(new.values())}")
-for l in list(new.elements())[:100]:
-    print(f"  + {l}")
-sys.exit(1 if new else 0)
-PY
+	# HEAD читается из рабочего каталога, база — из git: находки файлов вне git (полная выгрузка типовой рядом
+	# со своими объектами под git) в базе не появятся никогда и новыми не считаются (tools/lib/bsl_calls_delta.py).
+	"${GIT[@]}" ls-files -- "$src" | sed "s#^$src/##" >"$LOGS/check-bsl-calls.tracked.txt"
+	python3 -I "$TOOLS/lib/bsl_calls_delta.py" "$LOGS/check-bsl-calls.base.txt" "$LOGS/check-bsl-calls.head.txt" \
+		--tracked "$LOGS/check-bsl-calls.tracked.txt"
 }
 
 # ===========================================================================
