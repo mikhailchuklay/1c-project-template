@@ -349,7 +349,7 @@ MCP-эквивалент: `cfe_load` с параметром пропуска о
 | Linux с X-сеансом | только `xvfb-run -a` или свой `Xvfb`; `DISPLAY` сеанса не используется |
 | Linux без X | `ibcmd` или `vrunner` под `xvfb-run -a`; без виртуального экрана Конфигуратор не запускается |
 
-Флаги `/DisableStartupDialogs /DisableStartupMessages /Out /DumpResult` и тайм-аут обязательны всегда. Предпочтение: `ibcmd` → `vrunner` → `tools/designer-batch.sh`. Прямой вызов `1cv8` без обёртки запрещён.
+Флаги `/DisableStartupDialogs /DisableStartupMessages /Out /DumpResult` и тайм-аут обязательны всегда. Предпочтение: `ibcmd` → `vrunner` → `tools/designer-batch.sh`. Прямой вызов `1cv8` без обёртки запрещён. При неуспехе обёртка печатает хвост `/Out`; при коде возврата 139 (клиент аварийно завершился) — ещё и подсказку: причина в журнале ядра (`journalctl -k | grep segfault`), проверить состав новых объектов, в первую очередь скобочные `.bin` (#171).
 
 ```bash
 tools/designer-batch.sh -- /CheckModules -ThinClient -Server -ExternalConnection -Extension "$EXTENSION_NAME"
