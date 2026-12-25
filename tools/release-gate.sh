@@ -12,6 +12,8 @@
 #   conflict-markers  в отслеживаемых текстовых файлах HEAD нет маркеров конфликта слияния;
 #   version           <Version> в Configuration.xml выше последнего релиза, тега с этим номером нет;
 #   check-bsl-calls   tools/check-bsl-calls.py по каталогу расширения;
+#   bin-files         в разнице с базой (--base, иначе merge-base с основной веткой) нет добавленных и изменённых
+#                     Ext/Form.bin и Ext/Interface.bin, кроме перечисленных в --bin-exported (см. main-config);
 #   load              (только с --load) двухшаговая загрузка исходников HEAD в базу из .dev.env;
 #   check-modules     /CheckModules … -Extension <имя> через tools/designer-batch.sh;
 #   check-can-apply   /CheckCanApplyConfigurationExtensions -Extension <имя> через designer-batch.sh;
@@ -44,9 +46,15 @@
 #   diff-scope        git diff base..HEAD содержит только файлы задачи (--files / --files-from);
 #   patch             git apply --check патча на индексе базового коммита, и патч воспроизводит HEAD;
 #   check-bsl-calls   tools/check-bsl-calls.py по HEAD и по базе: новых находок нет;
+#   bin-files         в разнице base..HEAD нет добавленных и изменённых Ext/Form.bin (обычные формы) и
+#                     Ext/Interface.bin (интерфейсы), кроме перечисленных в --bin-exported: такие файлы не собирают
+#                     и не правят вручную, объект создаёт человек в Конфигураторе, в исходники — только выгрузкой;
 #   load              (только с --load) /LoadConfigFromFiles -listFile <изменённые файлы и XML ближайшего объекта,
 #                     без XML владельцев выше по пути — tools/lib/load-list.sh>
 #                     с параметрами хранилища (designer-batch.sh --repository) + vrunner infobase update;
+#                     платформа 8.3.14 и ниже путь внутри формы в списке не принимает — два запуска: описания
+#                     объектов и формы целиком (Forms/<Имя>.xml), затем остальные файлы Ext/;
+#                     --load-root добавляет Configuration.xml (первое появление объектов);
 #   (только с --full-check) полная проверка всей конфигурации — часы на типовой, для локальной правки не запускается:
 #   check-modules     /CheckModules <режимы из RELEASE_GATE_CHECK_MODES>: новых ошибок к базовой линии нет;
 #   check-config      /CheckConfig … <те же режимы>: новых замечаний к базовой линии нет;
@@ -61,12 +69,15 @@
 # gate_version 4: в режиме extension со сравнением с базой — base_sha, repository, baseline_dir, baseline, baseline_run.
 # gate_version 5: в режиме main-config полная проверка типовой (check-modules, check-config, базовая линия) — только
 # с --full-check или RELEASE_GATE_FULL_CHECK=1; по умолчанию шагов нет, в отчёте full_check.
+# gate_version 6: в корне — timeout_s, timeout_source, bin_exported, bin_exported_sha256; у шага, снятого по пределу, —
+# timeout_exceeded_s («превышен предел N с»); у шага load в main-config — platform_version, forms_whole, load_lists;
+# у шага bin-files — bin_files. Режим main-config без --files / --files-from не запускается (код 2).
 # Код возврата: 0 — PASS; 1 — FAIL; 2 — ошибка запуска.
 #
 # Архитектор шаги не перезапускает, а сверяет отчёт (docs/headless-agent.md, «Приёмка по существу»).
 set -uo pipefail
 
-GATE_VERSION=5
+GATE_VERSION=6
 
 usage() {
 	cat <<'EOF'
@@ -82,9 +93,17 @@ usage() {
                        main-config: загрузка по списку изменённых файлов base..HEAD с параметрами
                        хранилища + infobase update);
                        без него проверяется то, что уже загружено в базу, и отчёт это отмечает
-  --timeout SEC        тайм-аут каждого запуска Конфигуратора
-                       (по умолчанию 1800; в main-config — 21600: проверка всей типовой)
+  --timeout SEC        предел каждого запуска Конфигуратора, с. По умолчанию — RELEASE_GATE_TIMEOUT,
+                       а без него 5400 (90 минут; /CheckModules расширения большой типовой в пяти
+                       режимах клиента идёт дольше получаса); в main-config — 21600: проверка всей
+                       типовой. Шаг, снятый по пределу, в отчёте отмечен «превышен предел N с»
   --keep-going         выполнять тяжёлые шаги, даже если упали быстрые
+  --bin-exported FILE  файлы Ext/Form.bin и Ext/Interface.bin, выгруженные из базы после того, как
+                       объект создал или изменил человек в Конфигураторе: пути от корня репозитория
+                       построчно (шаблоны как в --files; пустые строки и «#…» пропускаются).
+                       Без него шаг bin-files отклоняет любой добавленный или изменённый такой файл:
+                       вручную, скриптом и инструментами сборки их не создают и не правят.
+                       Файл даёт архитектор или владелец, агент его не пишет; путь и sha256 — в отчёте
   --thick-client-scenarios LIST
                        через запятую: JSON-сценарии шага thick-client:<имя файла>
                        (tools/thick-client-check.sh; каталог отчёта свой на сценарий).
@@ -115,7 +134,13 @@ usage() {
                        кроме --baseline (там по умолчанию HEAD)
   --files LIST         через запятую: файлы задачи; шаблоны в стиле bash, «*» захватывает и «/»
                        (например src/cf/Configuration.xml,src/cf/CommonModules/Модуль/*)
-  --files-from FILE    то же построчно (пустые строки и «#…» пропускаются)
+  --files-from FILE    то же построчно (пустые строки и «#…» пропускаются).
+                       Перечень обязателен (--files или --files-from), кроме --baseline и
+                       --import-baseline: без него гейт не запускается (код 2) — иначе шаг diff-scope
+                       падал, а загрузка и остальные тяжёлые шаги молча пропускались
+  --load-root          с --load: добавить в список загрузки Configuration.xml из рабочего каталога —
+                       первое появление объектов (корень конфигурации захвачен в хранилище
+                       нерекурсивно); нужен, когда Configuration.xml не под git и в разницу не попадает
   --patch FILE         сданный патч (по умолчанию гейт пишет out/change.patch = git diff --binary base HEAD -- <src>)
   --baseline           снять базовую линию: дерево и база — в состоянии --base (до правок);
                        check-modules и check-config пишутся в каталог базовой линии, отчёт —
@@ -147,6 +172,12 @@ usage() {
   RELEASE_GATE_CHECK_MODES          main-config с --full-check: режимы /CheckModules и /CheckConfig, например
                                     «-ThickClientOrdinaryApplication -Server -ExternalConnection»
                                     (обычные формы) или «-ThinClient -Server -ExternalConnection»
+  RELEASE_GATE_TIMEOUT              предел запуска Конфигуратора, с, если ключ --timeout не задан
+                                    (настройка контура: большая типовая, медленный стенд)
+  PLATFORM_PATH, PLATFORM_VERSION   main-config с --load: версия платформы (из пути, затем из
+                                    PLATFORM_VERSION, затем VRUNNER_V8VERSION). 8.3.14 и ниже —
+                                    форма грузится целиком, файлы Ext/ вторым запуском
+  RELEASE_GATE_LOAD_FORMS_WHOLE     1 или 0 — задать этот порядок загрузки явно, поверх версии
   RELEASE_GATE_DEMO_CMD             шаблон команды проверки на демо-базе; подстановки
                                     {base} и {cfe}; задаёт проект, а не агент. Пока в Devbox
                                     нет инструментов обновления демо-баз, шаг выключен.
@@ -176,6 +207,8 @@ BUILD_CF=0
 FULL_CHECK=0
 CF_GIVEN=""
 ACCEPTED=""
+LOAD_ROOT=0
+BIN_EXPORTED=""
 THICK_FLAG_SET=0
 THICK_SCENARIOS=()
 need() { [[ $# -ge 2 && -n "$2" ]] || { echo "$1: нужно значение" >&2; exit 2; }; }
@@ -230,6 +263,8 @@ while [[ $# -gt 0 ]]; do
 		--full-check) FULL_CHECK=1; shift ;;
 		--cf) need "$@"; CF_GIVEN="$(realpath -m "$2")"; BUILD_CF=1; shift 2 ;;
 		--accepted) need "$@"; ACCEPTED="$(realpath -m "$2")"; shift 2 ;;
+		--load-root) LOAD_ROOT=1; shift ;;
+		--bin-exported) need "$@"; BIN_EXPORTED="$(realpath -m "$2")"; shift 2 ;;
 		-h|--help) usage; exit 0 ;;
 		*) echo "Неизвестный аргумент: $1" >&2; usage >&2; exit 2 ;;
 	esac
@@ -267,6 +302,7 @@ if [[ "$MODE" == extension ]]; then
 	for opt in "$FILES_ARG" "$FILES_FROM" "$PATCH_GIVEN" "$CF_GIVEN"; do
 		[[ -z "$opt" ]] || { echo "--files/--files-from/--patch/--cf — ключи режима main-config" >&2; exit 2; }
 	done
+	((LOAD_ROOT == 0)) || { echo "--load-root — ключ режима main-config" >&2; exit 2; }
 	((BUILD_CF == 0)) || { echo "--build-cf — ключ режима main-config" >&2; exit 2; }
 	[[ "$BASELINE_RUN" == 0 || ( -z "$CFE_GIVEN" && -z "$DEMO_BASES" ) ]] || { echo "--baseline не совмещается с --cfe и --demo-bases" >&2; exit 2; }
 else
@@ -274,8 +310,19 @@ else
 fi
 [[ "$BASELINE_RUN" == 0 || -z "$IMPORT_CM" ]] || { echo "--baseline и --import-baseline не совмещаются" >&2; exit 2; }
 [[ "$BASELINE_RUN" == 0 || "$LOAD" == 0 ]] || { echo "--baseline без --load: базу приводят к версии хранилища «было» обновлением из хранилища, гейт её не загружает" >&2; exit 2; }
-[[ -n "$TIMEOUT" ]] || { [[ "$MODE" == extension ]] && TIMEOUT=1800 || TIMEOUT=21600; }
-[[ "$TIMEOUT" =~ ^[1-9][0-9]*$ ]] || { echo "--timeout: нужно положительное число секунд" >&2; exit 2; }
+((LOAD_ROOT == 0 || LOAD)) || { echo "--load-root действует только с --load" >&2; exit 2; }
+[[ -z "$BIN_EXPORTED" || -s "$BIN_EXPORTED" ]] || { echo "--bin-exported: нет файла или он пуст: $BIN_EXPORTED" >&2; exit 2; }
+# Предел запуска Конфигуратора: ключ, затем настройка контура, затем значение по умолчанию. 30 минут расширению
+# большой типовой мало: /CheckModules в пяти режимах клиента шёл 37 минут и снимался без результата (#157).
+TIMEOUT_SOURCE="--timeout"
+if [[ -z "$TIMEOUT" ]]; then
+	TIMEOUT="${RELEASE_GATE_TIMEOUT:-$(dev_env_value RELEASE_GATE_TIMEOUT)}"; TIMEOUT_SOURCE="RELEASE_GATE_TIMEOUT"
+fi
+if [[ -z "$TIMEOUT" ]]; then
+	[[ "$MODE" == extension ]] && TIMEOUT=5400 || TIMEOUT=21600
+	TIMEOUT_SOURCE="по умолчанию"
+fi
+[[ "$TIMEOUT" =~ ^[1-9][0-9]*$ ]] || { echo "Предел запуска ($TIMEOUT_SOURCE): нужно положительное число секунд, а не «$TIMEOUT»" >&2; exit 2; }
 
 # ---------------------------------------------------------------------------
 # Целевая база: одна на все шаги. Загрузка (vrunner) читает VRUNNER_IBCONNECTION, проверки
@@ -399,6 +446,12 @@ except OSError:
     lines = []
 rec = {"name": name, "command": cmd, "rc": int(rc), "status": status,
        "log": log, "duration_s": int(dur), "tail": lines[-30:]}
+# Строку пишет designer-batch.sh при срабатывании тайм-аута: шаг снят, результата нет.
+import re
+if status == "FAIL":
+    hit = [m for m in (re.search(r"превышен предел (\d+) с", l) for l in lines) if m]
+    if hit:
+        rec["timeout_exceeded_s"] = int(hit[-1].group(1))
 if extra_path and os.path.isfile(extra_path):
     try:
         extra = json.load(open(extra_path, encoding="utf-8"))
@@ -544,7 +597,9 @@ wrap = read(wrapper) if os.path.exists(wrapper) else ""
 if rc not in (0, 1):
     fail.append(f"designer-batch.sh завершился с кодом {rc} (2 — запуск отклонён, 3 — нет экрана): проверка не выполнена")
 if re.search(r"сигнал 1, код возврата: тайм-аут", wrap):
-    fail.append("тайм-аут: проверка не завершилась, сравнивать не с чем")
+    limit = re.search(r"превышен предел (\d+) с", wrap)
+    fail.append("превышен предел " + (limit.group(1) + " с" if limit else "времени")
+                + ": проверка снята и не завершилась, сравнивать не с чем (--timeout или RELEASE_GATE_TIMEOUT)")
 if not os.path.exists(out) or os.path.getsize(out) == 0:
     fail.append(f"лог /Out пуст или не записан: {out}")
 meta_path = os.path.join(baseline_dir, "meta.json")
@@ -611,7 +666,9 @@ wrap = read(wrapper) if os.path.exists(wrapper) else ""
 if rc not in (0, 1):
     print(f"designer-batch.sh завершился с кодом {rc}: проверка не выполнена"); sys.exit(1)
 if re.search(r"сигнал 1, код возврата: тайм-аут", wrap):
-    print("тайм-аут: проверка не завершилась"); sys.exit(1)
+    limit = re.search(r"превышен предел (\d+) с", wrap)
+    print("превышен предел " + (limit.group(1) + " с" if limit else "времени")
+          + ": проверка снята и не завершилась (--timeout или RELEASE_GATE_TIMEOUT)"); sys.exit(1)
 if not os.path.exists(out) or os.path.getsize(out) == 0:
     print(f"лог /Out пуст или не записан: {out}"); sys.exit(1)
 found = collections.Counter(n for n in map(norm, read(out).splitlines()) if n and not NEUTRAL.search(n.lower()))
@@ -675,6 +732,51 @@ step_bsl_calls_delta() {
 	"${GIT[@]}" ls-files -- "$src" | sed "s#^$src/##" >"$LOGS/check-bsl-calls.tracked.txt"
 	python3 -I "$TOOLS/lib/bsl_calls_delta.py" "$LOGS/check-bsl-calls.base.txt" "$LOGS/check-bsl-calls.head.txt" \
 		--tracked "$LOGS/check-bsl-calls.tracked.txt"
+}
+
+# Файлы внутреннего скобочного формата — Ext/Form.bin обычных форм и Ext/Interface.bin интерфейсов — вручную,
+# скриптом и инструментами сборки не создают и не правят: самодельный Interface.bin прошёл загрузку, обновление БД,
+# обратную выгрузку и гейт, а Конфигуратор аварийно завершался при помещении в хранилище (#171). Объект создаёт
+# человек в Конфигураторе, в исходники файл попадает только выгрузкой — такие файлы перечисляет --bin-exported.
+# step_bin_files <каталог исходников> <базовый коммит или пусто>
+step_bin_files() {
+	local src="$1" base="$2" f p ok bad=0 extra="$LOGS/bin-files.extra.json"
+	local -a changed=() allowed=()
+	if [[ -z "$base" ]]; then
+		echo "Нет базы для сравнения (ни --base, ни основной ветки): добавленные и изменённые .bin не проверить"
+		return 1
+	fi
+	mapfile -t changed < <("${GIT[@]}" diff --name-only --no-renames --diff-filter=AM "$base" HEAD -- "$src" |
+		{ grep -E '(^|/)Ext/(Form|Interface)\.bin$' || true; })
+	if [[ -n "$BIN_EXPORTED" ]]; then
+		while IFS= read -r p || [[ -n "$p" ]]; do
+			p="${p%$'\r'}"; p="${p%%#*}"; p="${p#"${p%%[![:space:]]*}"}"; p="${p%"${p##*[![:space:]]}"}"
+			[[ -n "$p" ]] && allowed+=("$p")
+		done <"$BIN_EXPORTED"
+	fi
+	printf '%s\n' "${changed[@]+"${changed[@]}"}" | python3 -I -c '
+import json, sys
+json.dump({"bin_files": [l for l in sys.stdin.read().splitlines() if l]}, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False)' "$extra"
+	if ((${#changed[@]} == 0)); then
+		echo "Добавленных и изменённых Ext/Form.bin и Ext/Interface.bin в $src к базе $base нет"
+		return 0
+	fi
+	for f in "${changed[@]}"; do
+		ok=0
+		for p in "${allowed[@]+"${allowed[@]}"}"; do
+			# shellcheck disable=SC2053  # p — шаблон
+			[[ "$f" == $p ]] && { ok=1; break; }
+		done
+		if ((ok)); then echo "  ВЫГРУЖЕН  $f"; else echo "  ОТКАЗ     $f"; bad=1; fi
+	done
+	if ((bad)); then
+		echo "В разнице $base..HEAD добавлены или изменены файлы обычных форм и интерфейсов (.bin)."
+		echo "Их не собирают и не правят вручную, скриптом или инструментами сборки: объект создаёт или меняет человек"
+		echo "в Конфигураторе, в исходники файл попадает только выгрузкой из базы. Файлы, выгруженные так, перечисляет"
+		echo "архитектор или владелец в --bin-exported <файл>; агент этот файл не пишет."
+		return 1
+	fi
+	echo "Все изменённые .bin перечислены как выгруженные из базы ($BIN_EXPORTED)"
 }
 
 # ===========================================================================
@@ -876,6 +978,10 @@ run_extension() {
 	else
 		run_step check-bsl-calls 0 "python3 -I tools/check-bsl-calls.py $EXT_DIR" -- python3 -I "$TOOLS/check-bsl-calls.py" "$EXT_DIR"
 	fi
+	# База шага bin-files: база сравнения, а без неё — общий предок с основной веткой.
+	BIN_BASE="$BASE_SHA"
+	[[ -n "$BIN_BASE" || -z "$MAIN_REF" ]] || BIN_BASE="$(git merge-base "$MAIN_REF" HEAD 2>/dev/null || true)"
+	run_step bin-files 0 "git diff --name-only --diff-filter=AM ${BIN_BASE:-<нет базы>} HEAD -- $EXT_DIR | Ext/(Form|Interface).bin ⊆ --bin-exported" -- step_bin_files "$EXT_DIR" "$BIN_BASE"
 
 	if ((LOAD)) && ((EXT_REPO)); then
 		# База привязана к хранилищу расширения: vrunner cfe load платформа отклоняет («Соединение с
@@ -1102,6 +1208,17 @@ run_main_config() {
 			[[ -n "$p" ]] && FILES+=("$p")
 		done <"$FILES_FROM"
 	fi
+	# Без перечня файлов шаг diff-scope падал, а тяжёлые шаги (загрузка) пропускались как «упал быстрый шаг» —
+	# со стороны это выглядело пройденной загрузкой (#170). Теперь это ошибка запуска.
+	if ((${#FILES[@]} == 0)); then
+		{
+			echo "Режим main-config: не задан перечень файлов задачи (--files или --files-from)."
+			echo "Без него гейт не запускается: разницу с базой не с чем сверить, загрузка и остальные шаги не выполнены."
+			echo "Изменены к базе $BASE_SHA:"
+			"${GIT[@]}" diff --name-only --no-renames "$BASE_SHA" HEAD | sed 's/^/  /' | head -n 50
+		} >&2
+		exit 2
+	fi
 	PATCH="${PATCH_GIVEN:-$OUT/change.patch}"
 	PATCH_SHA=""
 	CF="${CF_GIVEN:-$OUT/$(basename "$ROOT")-${HEAD_SHA:0:12}.cf}"
@@ -1124,11 +1241,6 @@ run_main_config() {
 		local f p ok extra=0 changed=()
 		mapfile -t changed < <("${GIT[@]}" diff --name-only --no-renames "$BASE_SHA" HEAD)
 		((${#changed[@]})) || { echo "Разницы с базой $BASE_SHA нет"; return 1; }
-		if ((${#FILES[@]} == 0)); then
-			echo "Не задан перечень файлов задачи (--files или --files-from). Изменены:"
-			printf '  %s\n' "${changed[@]}"
-			return 1
-		fi
 		echo "Файлы задачи: ${FILES[*]}"
 		for f in "${changed[@]}"; do
 			ok=0
@@ -1188,6 +1300,7 @@ run_main_config() {
 	run_step patch 0 "git apply --check --cached $PATCH на индексе $BASE_SHA; результат = HEAD:$SRC" -- step_patch
 	[[ -s "$PATCH" ]] && PATCH_SHA="$(sha256sum "$PATCH" | cut -d' ' -f1)"
 	run_step check-bsl-calls 0 "python3 -I tools/check-bsl-calls.py $SRC — новые находки к $BASE_SHA" -- step_bsl_calls
+	run_step bin-files 0 "git diff --name-only --diff-filter=AM $BASE_SHA HEAD -- $SRC | Ext/(Form|Interface).bin ⊆ --bin-exported" -- step_bin_files "$SRC" "$BASE_SHA"
 
 	if ((LOAD)); then
 		# Полная загрузка в базу, подключённую к хранилищу, платформой запрещена («текущая конфигурация
@@ -1195,27 +1308,81 @@ run_main_config() {
 		# по списку: изменённые файлы base..HEAD и XML-описание ближайшего объекта (формы, макета), с параметрами
 		# хранилища. XML владельцев выше по пути не добавляются: они требуют захвата всего объекта (tools/lib/load-list.sh).
 		LOAD_LIST="$LOGS/load-list.txt"
+		LOAD_LIST_EXT="$LOGS/load-list-ext.txt"
 		# shellcheck source=lib/load-list.sh
 		source "$TOOLS/lib/load-list.sh"
+		# Платформа 8.3.14 и ниже путь внутри формы в -listFile не принимает («Неизвестный объект метаданных …
+		# Form.<Имя>.Ext»): форма грузится целиком, остальные файлы Ext/ — вторым запуском (#156). Версия — из пути
+		# платформы (она и запускается), затем PLATFORM_VERSION, затем VRUNNER_V8VERSION; не определилась — прежний
+		# порядок. RELEASE_GATE_LOAD_FORMS_WHOLE=1|0 задаёт порядок явно.
+		PLATFORM_VER=""
+		for v in "${DESIGNER_PLATFORM_PATH:-}" "${PLATFORM_PATH:-$(dev_env_value PLATFORM_PATH)}" \
+			"${PLATFORM_VERSION:-$(dev_env_value PLATFORM_VERSION)}" "${VRUNNER_V8VERSION:-}"; do
+			PLATFORM_VER="$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?' <<<"$v" | tail -n1 || true)"
+			[[ -z "$PLATFORM_VER" ]] || break
+		done
+		FORMS_WHOLE=0
+		case "${RELEASE_GATE_LOAD_FORMS_WHOLE:-$(dev_env_value RELEASE_GATE_LOAD_FORMS_WHOLE)}" in
+			1) FORMS_WHOLE=1 ;;
+			0) ;;
+			"") platform_loads_forms_whole "$PLATFORM_VER" && FORMS_WHOLE=1 ;;
+			*) echo "RELEASE_GATE_LOAD_FORMS_WHOLE: 1 или 0" >&2; exit 2 ;;
+		esac
 		step_load_cf() {
-			local f deleted
+			local f deleted dirty n list rc=0
+			local -a lists=()
 			deleted="$("${GIT[@]}" diff --name-only --diff-filter=D "$BASE_SHA" HEAD -- "$SRC")"
 			if [[ -n "$deleted" ]]; then
 				echo "Удалённые файлы загрузкой по списку не переносятся — загрузите базу из хранилища иначе:"
 				echo "$deleted"
 				return 1
 			fi
-			while IFS= read -r f; do
-				printf '%s\n' "${f#"$SRC"/}"
-			done < <("${GIT[@]}" diff --name-only --no-renames "$BASE_SHA" HEAD -- "$SRC") |
-				main_config_load_list "$SRC" >"$LOAD_LIST"
-			[[ -s "$LOAD_LIST" ]] || { echo "Нечего загружать: разницы в $SRC нет"; return 1; }
-			echo "Список загрузки ($LOAD_LIST):"; sed 's/^/  /' "$LOAD_LIST"
-			"${DB[@]}" --load --repository --out "$LOGS/load.1cv8.log" --result "$LOGS/load.result" -- \
-				/LoadConfigFromFiles "$ROOT/$SRC" -listFile "$LOAD_LIST" || return 1
+			# Грузится закоммиченное состояние: список строится по base..HEAD, а файлы читаются из рабочего каталога.
+			dirty="$("${GIT[@]}" status --porcelain --untracked-files=all -- "$SRC")"
+			if [[ -n "$dirty" ]]; then
+				echo "В $SRC есть незакоммиченные правки — загрузка идёт только с закоммиченной головы $HEAD_SHA:"
+				echo "$dirty" | head -n 50
+				return 1
+			fi
+			rm -f "$LOAD_LIST" "$LOAD_LIST_EXT"
+			changed_rel() {
+				while IFS= read -r f; do
+					printf '%s\n' "${f#"$SRC"/}"
+				done < <("${GIT[@]}" diff --name-only --no-renames "$BASE_SHA" HEAD -- "$SRC")
+				if ((LOAD_ROOT)); then echo "Configuration.xml"; fi
+			}
+			echo "Платформа: ${PLATFORM_VER:-не определена}; порядок загрузки: $( ((FORMS_WHOLE)) && echo "формы целиком, файлы Ext/ вторым запуском (8.3.14 и ниже)" || echo "файлы и XML ближайшего объекта одним списком")"
+			if ((FORMS_WHOLE)); then
+				changed_rel | main_config_load_lists_forms_whole "$LOAD_LIST" "$LOAD_LIST_EXT"
+				[[ -s "$LOAD_LIST" ]] && lists+=("$LOAD_LIST")
+				[[ -s "$LOAD_LIST_EXT" ]] && lists+=("$LOAD_LIST_EXT")
+			else
+				changed_rel | main_config_load_list "$SRC" >"$LOAD_LIST"
+				[[ -s "$LOAD_LIST" ]] && lists+=("$LOAD_LIST")
+			fi
+			PLATFORM_VER="$PLATFORM_VER" FORMS_WHOLE="$FORMS_WHOLE" LOAD_ROOT="$LOAD_ROOT" python3 -I - "$LOGS/load.extra.json" "$ROOT" "${lists[@]+"${lists[@]}"}" <<'PY'
+import json, os, sys
+e = os.environ
+out, root, lists = sys.argv[1], sys.argv[2], sys.argv[3:]
+json.dump({"platform_version": e["PLATFORM_VER"], "forms_whole": e["FORMS_WHOLE"] == "1", "load_root": e["LOAD_ROOT"] == "1",
+           "load_lists": [{"file": os.path.relpath(p, root),
+                           "items": [l for l in open(p, encoding="utf-8").read().splitlines() if l]} for p in lists]},
+          open(out, "w", encoding="utf-8"), ensure_ascii=False)
+PY
+			((${#lists[@]})) || { echo "Нечего загружать: разницы в $SRC нет"; return 1; }
+			n=0
+			for list in "${lists[@]}"; do
+				n=$((n + 1))
+				echo "Список загрузки $n из ${#lists[@]} ($list):"; sed 's/^/  /' "$list"
+				"${DB[@]}" --load --repository --out "$LOGS/load-$n.1cv8.log" --result "$LOGS/load-$n.result" -- \
+					/LoadConfigFromFiles "$ROOT/$SRC" -listFile "$list" || rc=$?
+				((rc == 0)) || { echo "Загрузка списка $n не прошла (код $rc): $LOGS/load-$n.1cv8.log"; return 1; }
+			done
 			xvfb-run -a vrunner infobase update
 		}
-		run_step load 1 "tools/designer-batch.sh --load --repository -- /LoadConfigFromFiles $SRC -listFile out/release-gate/load-list.txt && xvfb-run -a vrunner infobase update" -- step_load_cf
+		LOAD_SHOWN="tools/designer-batch.sh --load --repository -- /LoadConfigFromFiles $SRC -listFile out/release-gate/load-list.txt"
+		((FORMS_WHOLE)) && LOAD_SHOWN+=" && … -listFile out/release-gate/load-list-ext.txt"
+		run_step load 1 "$LOAD_SHOWN && xvfb-run -a vrunner infobase update" -- step_load_cf
 	fi
 	if ((FULL_CHECK)); then
 		run_step check-modules 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $CM_SHOWN; новые к базовой линии" -- \
@@ -1249,6 +1416,8 @@ run_main_config() {
 
 if [[ "$MODE" == extension ]]; then run_extension; else run_main_config; fi
 
+export R_TIMEOUT="$TIMEOUT" R_TIMEOUT_SOURCE="$TIMEOUT_SOURCE" R_BIN_EXPORTED="$BIN_EXPORTED" \
+	R_BIN_EXPORTED_SHA="$( [[ -n "$BIN_EXPORTED" ]] && sha256sum "$BIN_EXPORTED" | cut -d' ' -f1)"
 GATE_VERSION="$GATE_VERSION" MODE="$MODE" HEAD_SHA="$HEAD_SHA" BRANCH="$BRANCH" LOAD="$LOAD" STARTED="$STARTED" \
 python3 -I - "$STEPS" "$REPORT_JSON" "$REPORT_TXT" <<'PY'
 import datetime, json, os, sys
@@ -1275,6 +1444,10 @@ report = {
     "thick_client_scenarios": [p for p in g("R_THICK_SCENARIOS").splitlines() if p],
     "accepted_findings": g("R_ACCEPTED"),
     "accepted_findings_sha256": g("R_ACCEPTED_SHA"),
+    "timeout_s": int(g("R_TIMEOUT") or 0),
+    "timeout_source": g("R_TIMEOUT_SOURCE"),
+    "bin_exported": g("R_BIN_EXPORTED"),
+    "bin_exported_sha256": g("R_BIN_EXPORTED_SHA"),
 }
 if e["MODE"] == "main-config":
     meta_path = os.path.join(g("R_BASELINE_DIR"), "meta.json")
@@ -1344,6 +1517,9 @@ with open(sys.argv[3], "w", encoding="utf-8") as f:
         else:
             f.write(f"Базовая линия: снята гейтом {meta['created_at']} на {meta['sha_head']}\n")
     f.write(f"Загрузка гейтом: {'да' if report['loaded_by_gate'] else 'нет — проверена уже загруженная база'}\n")
+    f.write(f"Предел запуска Конфигуратора: {report['timeout_s']} с ({report['timeout_source']})\n")
+    if report["bin_exported"]:
+        f.write(f"Выгруженные из базы .bin: {report['bin_exported']} (sha256 {report['bin_exported_sha256']})\n")
     if e["MODE"] == "extension" and not report.get("baseline_run"):
         f.write(f"Сборка: {report['cfe_path']}\nsha256: {report['cfe_sha256'] or '—'}\n\n")
     elif e["MODE"] == "extension":
@@ -1363,6 +1539,9 @@ with open(sys.argv[3], "w", encoding="utf-8") as f:
             f.write(f"  отчёт: {s.get('thick_client_report') or '—'}\n")
             f.write(f"  verdict: {s.get('thick_client_verdict') or '—'}\n")
             f.write(f"  sha256: {s.get('thick_client_report_sha256') or '—'}\n")
+        if s.get("timeout_exceeded_s"):
+            f.write(f"  превышен предел {s['timeout_exceeded_s']} с: шаг снят по тайм-ауту, результата нет"
+                    " (предел — --timeout или RELEASE_GATE_TIMEOUT)\n")
         if s["status"] != "PASS":
             f.write("".join(f"  | {l}\n" for l in s["tail"][-15:]))
 PY

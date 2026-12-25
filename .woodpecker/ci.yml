@@ -37,6 +37,14 @@ steps:
     image: python:3.12-bookworm
     commands:
       - python3 tools/tests/test_bsl_calls_delta.py
+  - name: release-gate-e2e
+    image: python:3.12-bookworm
+    commands:
+      - python3 tools/tests/test_release_gate_e2e.py
+  - name: mcp-code-check
+    image: python:3.12-bookworm
+    commands:
+      - python3 tools/tests/test_mcp_code_check.py
   - name: agent-monitor-report
     image: python:3.12-bookworm
     commands:

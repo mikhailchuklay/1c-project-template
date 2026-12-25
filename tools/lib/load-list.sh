@@ -12,6 +12,7 @@
 # Так же устроена загрузка расширения в хранилище (MVKT-7298). Модуль объекта Documents/Д/Ext/ObjectModule.bsl —
 # по-прежнему с Documents/Д.xml: это ближайший объект.
 # Изменённое XML-описание объекта (вне «Ext/») грузится само, без XML владельцев.
+# Платформа 8.3.14 и ниже — другой порядок: main_config_load_lists_forms_whole (ниже).
 # Библиотека не меняет set -e/-u вызывающего скрипта и не экспортирует переменных.
 
 main_config_load_list() {
@@ -27,4 +28,41 @@ main_config_load_list() {
 		prefix="${rel%%/Ext/*}"
 		[[ -f "$src/$prefix.xml" ]] && printf '%s\n' "$prefix.xml"
 	done | LC_ALL=C sort -u
+}
+
+# --- Платформа 8.3.14 и ниже: форма целиком, файлы «Ext/» объектов вторым списком (#156) ---
+#
+# Платформа 8.3.14 не принимает в -listFile пути внутри формы: Forms/<Имя>/Ext/Form/Module.bsl и (при первом
+# появлении формы) Forms/<Имя>/Ext/Form.xml отвечают «Неизвестный объект метаданных … Form.<Имя>.Ext».
+# Поэтому форма (и общая форма) подаётся целиком своим XML-описанием, а остальные файлы «Ext/» (модули объектов,
+# макеты, права ролей, состав плана обмена) грузятся вторым запуском, после описаний объектов.
+# Проверено на 8.3.14 (25.12.2026): регистр, отчёт с формой, общая форма с модулем, роль, план обмена с составом,
+# общая команда.
+
+# platform_loads_forms_whole <версия платформы> — код 0, если версия 8.3.14 или ниже; 1 — выше или не разобрана.
+platform_loads_forms_whole() {
+	[[ "$1" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+) ]] || return 1
+	local a=$((10#${BASH_REMATCH[1]})) b=$((10#${BASH_REMATCH[2]})) c=$((10#${BASH_REMATCH[3]}))
+	((a < 8 || (a == 8 && (b < 3 || (b == 3 && c <= 14)))))
+}
+
+# main_config_load_lists_forms_whole <файл списка 1> <файл списка 2>  < изменённые файлы (как у main_config_load_list)
+# Список 1 — описания объектов и формы целиком; список 2 — файлы «Ext/» вне форм. Оба сортированы, без повторов;
+# пустой список — пустой файл (запуск для него не нужен).
+main_config_load_lists_forms_whole() {
+	local objects="$1" ext="$2" rel
+	: >"$objects"; : >"$ext"
+	while IFS= read -r rel || [[ -n "$rel" ]]; do
+		rel="${rel%$'\r'}"
+		[[ -n "$rel" ]] || continue
+		if [[ "$rel" =~ ^(.*/Forms/[^/]+|CommonForms/[^/]+)/Ext/ ]]; then
+			printf '%s\n' "${BASH_REMATCH[1]}.xml" >>"$objects"
+		elif [[ "$rel" == */Ext/* || "$rel" == Ext/* ]]; then
+			printf '%s\n' "$rel" >>"$ext"
+		else
+			printf '%s\n' "$rel" >>"$objects"
+		fi
+	done
+	LC_ALL=C sort -u -o "$objects" "$objects"
+	LC_ALL=C sort -u -o "$ext" "$ext"
 }
