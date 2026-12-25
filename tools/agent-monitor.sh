@@ -18,6 +18,13 @@
 # харнес cursor с `-p --output-format json` пишет лог только в конце прогона, и «лог не растёт»
 # давало ложный IDLE (задача #43 1c-integration-api-bp).
 #
+# Отчёт по контейнерам (--report) — то, чего не видно из ожидания одной задачи (#166):
+#   ЗАВИСЛА   задача в working, а процесса агента (pid из agent-status.json) нет;
+#   БЕЗ ОТВЕТА задача в question дольше порога (--question-hours, по умолчанию 4 часа);
+#   ДИСК      свободное место на диске данных контейнера (~/tasks, ~/work): предупреждение, когда до порога
+#             остановки (--disk-stop-gb, по умолчанию 20 ГБ — workspace-hygiene) осталось меньше 10 ГБ.
+# Запускать перед выдачей задачи и раз в день вместе с tools/agent-tasks-audit.sh.
+#
 # Только чтение: в контейнере ничего не меняет.
 #
 # Пример (фоновое ожидание после agent-run):
@@ -27,6 +34,7 @@ set -uo pipefail
 usage() {
 	cat <<EOF
 Использование: $0 [--once | --exit-on-idle] <контейнер> <task> [idle-минуты] [рабочее-дерево]
+               $0 --report [--question-hours N] [--disk-stop-gb N] <контейнер>...
   контейнер       номер контейнера агента: 1, 2, 3 (контейнер dev-agent<N>) или полное имя
   task            идентификатор задачи agent-state
   idle-минуты     порог предупреждения IDLE, по умолчанию 25
@@ -34,9 +42,15 @@ usage() {
                   по умолчанию следить только за ~/tasks/<task>
   --once          один замер, вывод «state возраст процессы», без ожидания
   --exit-on-idle  выйти с кодом 3 при первом IDLE (по умолчанию — предупредить и ждать дальше)
+  --report        отчёт по контейнерам вместо ожидания задачи: задачи в working без процесса агента,
+                  задачи в question без ответа дольше порога, свободное место на диске данных
+  --question-hours N  порог «question без ответа», часов (по умолчанию 4)
+  --disk-stop-gb N    порог остановки записи на диск, ГБ (по умолчанию 20); предупреждение — когда
+                      свободного места меньше порога плюс 10 ГБ
 
 Коды возврата: 0 — задача в review/question/error/committed; 3 — IDLE (с --exit-on-idle);
 1 — ssh fail при --once; 2 — ошибка аргументов.
+С --report: 0 — замечаний нет; 4 — есть зависшие задачи или мало места; 1 — нет связи с контейнером.
 
 Переменные окружения:
   AGENT_SSH_HOST          ssh-алиас хоста контейнеров (по умолчанию dev-workplaces-via-services)
@@ -49,20 +63,24 @@ EOF
 
 ONCE=0
 EXIT_ON_IDLE=0
+REPORT=0
+QUESTION_HOURS=4
+DISK_STOP_GB=20
 while [[ "${1:-}" == -* ]]; do
 	case "$1" in
 		--once) ONCE=1; shift ;;
 		--exit-on-idle) EXIT_ON_IDLE=1; shift ;;
+		--report) REPORT=1; shift ;;
+		--question-hours) [[ "${2:-}" =~ ^[0-9]+$ ]] || { usage >&2; exit 2; }; QUESTION_HOURS=$2; shift 2 ;;
+		--disk-stop-gb) [[ "${2:-}" =~ ^[0-9]+$ ]] || { usage >&2; exit 2; }; DISK_STOP_GB=$2; shift 2 ;;
 		-h|--help) usage; exit 0 ;;
 		*) echo "Неизвестный параметр: $1" >&2; usage >&2; exit 2 ;;
 	esac
 done
-if [[ $# -lt 2 ]]; then usage >&2; exit 2; fi
+if ((REPORT)); then
+	[[ $# -ge 1 ]] || { usage >&2; exit 2; }
+elif [[ $# -lt 2 ]]; then usage >&2; exit 2; fi
 
-C=$1
-T=$2
-IDLE=${3:-25}
-W=${4:-}
 SSH_HOST=${AGENT_SSH_HOST:-dev-workplaces-via-services}
 # Имя контейнера: номер N -> dev-agent<N> (универсальные контейнеры с 21.11.2026), полное имя dev-agent… — как есть,
 # прежний суффикс по харнесу (cursor1) -> dev-agent-cursor1. AGENT_CONTAINER_PREFIX, если задан, просто приписывается.
@@ -72,8 +90,100 @@ agent_container() {
 	elif [[ "$1" =~ ^[0-9]+$ ]]; then printf 'dev-agent%s' "$1"
 	else printf 'dev-agent-%s' "$1"; fi
 }
-CONTAINER=$(agent_container "$C")
 EXEC_USER=${AGENT_EXEC_USER:-dev}
+
+# --- Отчёт по контейнерам (--report) ------------------------------------------------------------
+# Удалённая часть читает ~/tasks/*/agent-status.json (state, pid, updated_at, message) и statvfs каталогов данных.
+REPORT_PY=$(cat <<'PY'
+import datetime, json, os, sys
+question_hours = int(os.environ.get("QUESTION_HOURS") or 4)
+stop_gb = int(os.environ.get("DISK_STOP_GB") or 20)
+margin_gb = 10
+home = os.path.expanduser("~")
+tasks = os.path.join(home, "tasks")
+now = datetime.datetime.now(datetime.timezone.utc)
+
+def age(stamp):
+    """Возраст отметки updated_at (UTC, «2026-12-25T01:55:34Z») в часах; None — не разобрать."""
+    try:
+        when = datetime.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+    except (TypeError, ValueError):
+        return None
+    return (now - when).total_seconds() / 3600
+
+def shown(hours):
+    if hours is None:
+        return "время неизвестно"
+    return "%d д" % (hours // 24) if hours >= 48 else "%d ч" % hours
+
+def alive(pid):
+    try:
+        os.kill(int(pid), 0)
+    except (TypeError, ValueError, ProcessLookupError):
+        return False
+    except PermissionError:
+        return True
+    return True
+
+found = 0
+for t in sorted(os.listdir(tasks) if os.path.isdir(tasks) else []):
+    try:
+        st = json.load(open(os.path.join(tasks, t, "agent-status.json"), encoding="utf-8"))
+    except Exception:
+        continue
+    state, hours = st.get("state"), age(st.get("updated_at"))
+    if state == "working" and not alive(st.get("pid")):
+        found += 1
+        print("ЗАВИСЛА     %-36s working без процесса агента (pid %s), состояние не менялось %s"
+              % (t, st.get("pid") or "не записан", shown(hours)))
+    elif state == "question" and (hours is None or hours >= question_hours):
+        found += 1
+        first = ((st.get("message") or "").strip().splitlines() or [""])[0][:120]
+        print("БЕЗ ОТВЕТА  %-36s question %s%s" % (t, shown(hours), (": " + first) if first else ""))
+seen = set()
+for path in (tasks, os.path.join(home, "work")):
+    try:
+        dev, vfs = os.stat(path).st_dev, os.statvfs(path)
+    except OSError:
+        continue
+    if dev in seen:
+        continue
+    seen.add(dev)
+    free, total = vfs.f_bavail * vfs.f_frsize / 2**30, vfs.f_blocks * vfs.f_frsize / 2**30
+    used = 100 - (100 * vfs.f_bavail // vfs.f_blocks if vfs.f_blocks else 0)
+    line = "%-11s %s: свободно %d ГБ из %d (занято %d %%), порог остановки %d ГБ" % (
+        "ДИСК", path.replace(home, "~", 1), free, total, used, stop_gb)
+    if free < stop_gb:
+        found += 1
+        line += " — ПОРОГ ПРОЙДЕН: тяжёлые файлы не писать, освободить место"
+    elif free < stop_gb + margin_gb:
+        found += 1
+        line += " — МАЛО МЕСТА: до порога %d ГБ" % (free - stop_gb)
+    print(line)
+print("ИТОГО       замечаний: %d" % found)
+sys.exit(4 if found else 0)
+PY
+)
+if ((REPORT)); then
+	rc=0
+	for arg in "$@"; do
+		[[ "$arg" =~ ^[a-z0-9-]+$ ]] || { echo "Недопустимое имя контейнера: $arg" >&2; exit 2; }
+		c=$(agent_container "$arg")
+		echo "== $c"
+		# shellcheck disable=SC2029  # имена контейнера и пользователя раскрываются локально намеренно
+		ssh -o ConnectTimeout=20 -o BatchMode=yes "$SSH_HOST" \
+			docker exec -u "$EXEC_USER" -e QUESTION_HOURS="$QUESTION_HOURS" -e DISK_STOP_GB="$DISK_STOP_GB" -i "$c" python3 - <<<"$REPORT_PY"
+		r=$?
+		case $r in 0) ;; 4) rc=4 ;; *) echo "ssh fail ($c, код $r)" >&2; exit 1 ;; esac
+	done
+	exit $rc
+fi
+
+C=$1
+T=$2
+IDLE=${3:-25}
+W=${4:-}
+CONTAINER=$(agent_container "$C")
 INTERVAL=${AGENT_MONITOR_INTERVAL:-60}
 WINDOW=${AGENT_MONITOR_WINDOW:-600}
 
