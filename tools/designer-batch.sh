@@ -649,5 +649,11 @@ if ((verdict != 0)) && command -v python3 >/dev/null 2>&1; then
 	fi
 fi
 
+# Код 139 — клиент убит сигналом SIGSEGV: в /Out причины нет, её пишет ядро. Повод — файл скобочного формата,
+# собранный вручную: Конфигуратор падал при каждом помещении в хранилище (1c-project-template#171).
+if ((rc == 139)); then
+	echo "подсказка: код 139 — аварийное завершение клиента; проверьте журнал ядра (journalctl -k | grep segfault) и состав новых объектов (скобочные .bin: Ext/Form.bin, Ext/Interface.bin); повторять тот же запуск не нужно"
+fi
+
 if ((verdict == 0)); then echo "ВЕРДИКТ: успех"; else echo "ВЕРДИКТ: не прошло"; fi
 exit "$verdict"

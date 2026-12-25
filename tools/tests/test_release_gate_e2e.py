@@ -39,6 +39,7 @@ items=""
 printf '%s\t%s\n' "$cmd" "$items" >>"$FAKE_LOG"
 case "${FAKE_MODE:-ok}:$cmd" in
 	sleep:CheckModules | sleep:DumpCfg) exec sleep 60 ;;
+	segv:DumpCfg) exit 139 ;;  # клиент убит SIGSEGV: /Out и /DumpResult не записаны
 	strict:Load)
 		# Как платформа 8.3.14: путь внутри формы в списке загрузки не принимается.
 		if grep -qE '(^|/)(Forms|CommonForms)/[^/]+/Ext/' "$list"; then
@@ -430,6 +431,17 @@ class DesignerBatch(GateCase):
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         self.assertIn("/Out: диагностики нет", res.stdout)
         self.assertNotIn("хвост /Out", res.stdout)
+        self.assertNotIn("подсказка: код 139", res.stdout)
+
+    def test_segfault_hint(self):
+        res = self.run_tool("designer-batch.sh", "--out", str(self.tmp / "o.log"), "--result", str(self.tmp / "o.result"),
+                            "--", "/DumpCfg", str(self.tmp / "x.cf"), FAKE_MODE="segv")
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertIn("сигнал 1, код возврата: 139", res.stdout)
+        self.assertIn("хвост /Out: журнал пуст или не записан", res.stdout)
+        self.assertIn("подсказка: код 139", res.stdout)
+        self.assertIn("journalctl -k | grep segfault", res.stdout)
+        self.assertIn("ВЕРДИКТ: не прошло", res.stdout)
 
 
 if __name__ == "__main__":
