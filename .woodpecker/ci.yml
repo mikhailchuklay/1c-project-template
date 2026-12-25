@@ -33,3 +33,7 @@ steps:
     image: python:3.12-bookworm
     commands:
       - python3 tools/tests/test_release_gate_load_list.py
+  - name: release-gate-bsl-calls-delta
+    image: python:3.12-bookworm
+    commands:
+      - python3 tools/tests/test_bsl_calls_delta.py
