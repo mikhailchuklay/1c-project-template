@@ -71,6 +71,9 @@ usage() {
   DESIGNER_DISPLAY          готовый виртуальный экран (например, общий Xvfb агента);
                             не может совпадать с DISPLAY сеанса
 
+При неуспехе печатаются последние непустые строки /Out; при срабатывании тайм-аута —
+«превышен предел N с».
+
 Коды возврата: 0 — все три сигнала чистые; 1 — проверка не прошла или тайм-аут;
 2 — запуск отклонён (аргументы, запрещённый ключ, нет параметров);
 3 — нет виртуального экрана (используйте ibcmd или vrunner).
@@ -140,6 +143,25 @@ classify_log() {
 	# $3 — пакетная команда в нижнем регистре (для следа перепривязки BindCfg).
 	python3 -c "$CLASSIFY_PY" "$1" "${2:-0}" "${3:-}"
 }
+
+# Последние непустые строки /Out (кодировка — как в разборе выше): печатаются при неуспехе.
+TAIL_PY=$(cat <<'PY'
+import sys
+try:
+    data = open(sys.argv[1], 'rb').read()
+except OSError:
+    sys.exit(0)
+text = data.decode('utf-8', 'replace')
+for enc in ('utf-8-sig', 'utf-16', 'cp1251'):
+    try:
+        text = data.decode(enc)
+        break
+    except UnicodeDecodeError:
+        continue
+lines = [l.strip() for l in text.splitlines() if l.strip()]
+print('\n'.join(lines[-int(sys.argv[2]):]))
+PY
+)
 
 refuse() { echo "designer-batch: $*" >&2; exit 2; }
 
@@ -581,7 +603,8 @@ esac
 # ---------------------------------------------------------------------------
 verdict=0
 if ((rc == 124 || rc == 137)); then
-	echo "сигнал 1, код возврата: тайм-аут ${TIMEOUT}s (процесс снят; повторять тот же запуск не нужно — смотрите лог)"
+	# «превышен предел N с» читает release-gate.sh (отчёт шага): формулировку не менять без него.
+	echo "сигнал 1, код возврата: тайм-аут — превышен предел ${TIMEOUT} с (процесс снят, результата нет; повторять тот же запуск не нужно — увеличьте --timeout или смотрите лог)"
 	verdict=1
 else
 	echo "сигнал 1, код возврата: $rc"
@@ -599,7 +622,13 @@ fi
 
 if command -v python3 >/dev/null 2>&1; then
 	if diag="$(classify_log "$OUT_FILE" "$LOAD_MODE" "$CMD")"; then
-		echo "сигнал 3, /Out: диагностики нет ($OUT_FILE)"
+		if ((verdict == 0)); then
+			echo "сигнал 3, /Out: диагностики нет ($OUT_FILE)"
+		else
+			# Строка отказа платформы может не содержать известных слов диагностики («Неизвестный объект
+			# метаданных … Form.<Имя>.Ext» при /LoadConfigFromFiles -listFile): причина — в хвосте журнала ниже.
+			echo "сигнал 3, /Out: известных слов диагностики нет, но запуск не прошёл — причина в хвосте журнала ниже ($OUT_FILE)"
+		fi
 	else
 		echo "сигнал 3, /Out: найдены строки диагностики ($OUT_FILE):"
 		printf '  %s\n' "$diag"
@@ -608,6 +637,16 @@ if command -v python3 >/dev/null 2>&1; then
 else
 	echo "сигнал 3, /Out: не проверен — нет python3 ($OUT_FILE); результат не подтверждён"
 	verdict=1
+fi
+
+# Запуск не прошёл — последние непустые строки /Out: причину не приходится искать в журнале руками.
+if ((verdict != 0)) && command -v python3 >/dev/null 2>&1; then
+	if out_tail="$(python3 -c "$TAIL_PY" "$OUT_FILE" 15)" && [[ -n "$out_tail" ]]; then
+		echo "хвост /Out (последние непустые строки):"
+		printf '%s\n' "$out_tail" | sed 's/^/  | /'
+	else
+		echo "хвост /Out: журнал пуст или не записан"
+	fi
 fi
 
 if ((verdict == 0)); then echo "ВЕРДИКТ: успех"; else echo "ВЕРДИКТ: не прошло"; fi
