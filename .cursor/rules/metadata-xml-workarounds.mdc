@@ -11,6 +11,8 @@ Concrete recurring mistakes when generating or editing 1C metadata XML / MDO and
 
 > **Never use hand-editing to get around a support refusal.** If the skill's tools refused the edit because the object belongs to a typical configuration on vendor support and is locked ("на замке"), that refusal holds here too: a direct XML edit silently breaks future vendor updates. The answer is an extension (`cfe-borrow` / `cfe-patch-method`) or a deliberate support-state change via `support-edit` — canon: `.cursor/skills/1c-metadata-manage/docs/support-manage.md`. A configuration on support is recognizable by `Ext/ParentConfigurations.bin` next to `Configuration.xml`.
 
+> **Bracket-format `.bin` files are outside hand-editing altogether.** `Ext/Form.bin` (ordinary form) and `Ext/Interface.bin` (interface) are never created or changed by hand, by a script or with build tools (`build_ordinary_form`, `tools/ordinary-form.py build`), in any situation: a person makes the object in Designer and it reaches the sources only by export. In a task it is a step «создаёт владелец». Canon and the reason: `.cursor/skills/1c-metadata-manage/SKILL.md → Hard rule`.
+
 ---
 
 ## 1. TabularSections — no `LineNumber` standard attribute

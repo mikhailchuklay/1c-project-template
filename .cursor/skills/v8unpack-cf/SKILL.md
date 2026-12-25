@@ -27,7 +27,9 @@ lives in an infobase, extract it through the platform instead — see the
 
 ## Ordinary forms — `Form.bin`
 
-Before any ordinary-form tool call or payload edit, read [ordinary-forms.md](docs/ordinary-forms.md): exact contract, workspace, workflow and warnings.
+> **Read-only for the agent (owner decision 25.12.2026).** An agent never builds or edits `Form.bin` and never puts a rebuilt one into project sources — in any situation, the module inside it included: a person changes the form in Designer and it comes back by export (`.cursor/skills/1c-metadata-manage/SKILL.md → Hard rule`). Of what follows the agent uses only the reading half (`unpack_ordinary_form`, `tools/ordinary-form.py unpack`); the `build` half describes the codec and is not a way to change a form.
+
+Before any ordinary-form tool call, read [ordinary-forms.md](docs/ordinary-forms.md): exact contract, workspace, workflow and warnings.
 
 Pick the route by what the project has, not by habit:
 

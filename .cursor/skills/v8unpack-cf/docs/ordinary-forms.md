@@ -100,6 +100,8 @@ the work, so do not rely on noticing.
 
 ### Workflow — edit an ordinary form
 
+> Not an agent workflow since 25.12.2026: steps 2–3 (edit the payload, write it back) are not performed by an agent on project sources — see the note under *What the agent edits itself, what goes as a package*. Step 1 (read) stays.
+
 ```powershell
 # 1. Read it
 unpack_ordinary_form(
@@ -139,6 +141,8 @@ Paths with spaces or Cyrillic go in double quotes, always. In PowerShell prefer
 single-quoted literals (`'C:\src\...\Form.bin'`) when the path contains `$`.
 
 ### What the agent edits itself, what goes as a package
+
+> **Superseded by the owner decision of 25.12.2026: the agent edits nothing in `Form.bin`.** Every row marked «Agent» in the table below is now «Package» (`1c-change-package`, applied by a person in Designer, returned by export) — `.cursor/skills/1c-metadata-manage/SKILL.md → Hard rule`. The table is kept as the description of what each kind of change needs.
 
 A rebuild with `verification.status == "match"` proves the container lost nothing —
 not that the change means what was intended. For the ordinary forms of a modern
