@@ -19,7 +19,10 @@
 #                     «1С:Совместимо» (см. main-config); сравнение с той же базой, что у bin-files, без базы —
 #                     все находки каталога;
 #   load              (только с --load) двухшаговая загрузка исходников HEAD в базу из .dev.env;
-#   check-modules     /CheckModules … -Extension <имя> через tools/designer-batch.sh;
+#   check-modules     /CheckModules … -Extension <имя> через tools/designer-batch.sh; с настройкой
+#                     RELEASE_GATE_SKIP_UNCHANGED_EXTENSION=1 (или --skip-unchanged-extension) шаг не выполняется,
+#                     когда в <база>..HEAD нет изменений в каталоге расширения: запись «пропущен: расширение
+#                     не менялось» (status SKIPPED, skip_ok), а не PASS; без базы пропуска нет;
 #   check-can-apply   /CheckCanApplyConfigurationExtensions -Extension <имя> через designer-batch.sh;
 #   Расширение в хранилище (REPOSITORY_PATH задан — это хранилище расширения) или явный --base:
 #   сравнение с базой. База — --base, по умолчанию merge-base с основной веткой;
@@ -89,12 +92,28 @@
 # их записи переносятся из прежнего отчёта с отметкой reused и reused_from_sha, быстрые шаги (git) выполняются
 # заново на новой голове. Коммит вне каталога продукта (tasks.md, документация) не стоит повторного прогона.
 # --force — выполнить все шаги заново.
-# Код возврата: 0 — PASS; 1 — FAIL; 2 — ошибка запуска.
+# gate_version 8 (#196): промежуточный прогон --quick, сверка отчёта --verify-report и пропуск проверки модулей
+# неизменённого расширения. В корне — quick (true у промежуточного отчёта), quick_check_modes, not_run (шаги полного
+# гейта, которые промежуточный прогон не выполнял), skip_unchanged_extension, skipped_steps; у шага, пропущенного
+# по правилу, — status SKIPPED, skip_ok и skip_reason. Отчёты gate_version 7 остаются годными: формат дополнен полями.
+#
+# Промежуточный прогон (--quick) — для проверок в ходе работы, до ревью кода. Выполняются быстрые шаги, загрузка
+# (с --load) и /CheckModules расширения в сокращённом составе режимов (RELEASE_GATE_QUICK_CHECK_MODES, по умолчанию
+# «-ThinClient -Server»). Не выполняются: contains-main, version, check-can-apply, сборка и контрольная сумма, демо-базы,
+# толстый клиент; в main-config — полная проверка типовой и сборка .cf. Отчёт пишется отдельно —
+# out/release-gate-quick.json и .txt, логи — out/release-gate-quick/ — и отчёт полного гейта не затрагивает.
+# Для сдачи в review, слияния и релиза промежуточный отчёт не принимается: --verify-report его отклоняет.
+#
+# Сверка отчёта (--verify-report [файл] [--head REV]) — единственная проверка «отчёт годится для сдачи»: отчёт
+# полного гейта, PASS, а каталог продукта (product_dir) в проверяемой голове — то же дерево, что в отчёте
+# (product_tree). Коммиты после гейта, которые каталог продукта не меняли (документация, tasks.md), отчёт
+# не обесценивают; изменился хоть один файл каталога — отчёт недействителен. База 1С и .dev.env сверке не нужны.
+# Код возврата: 0 — PASS (сверка: отчёт действителен); 1 — FAIL (отчёт недействителен); 2 — ошибка запуска.
 #
 # Архитектор шаги не перезапускает, а сверяет отчёт (docs/headless-agent.md, «Приёмка по существу»).
 set -uo pipefail
 
-GATE_VERSION=7
+GATE_VERSION=8
 
 usage() {
 	cat <<'EOF'
@@ -114,6 +133,21 @@ usage() {
                        а без него 5400 (90 минут; /CheckModules расширения большой типовой в пяти
                        режимах клиента идёт дольше получаса); в main-config — 21600: проверка всей
                        типовой. Шаг, снятый по пределу, в отчёте отмечен «превышен предел N с»
+  --quick              промежуточный прогон в ходе работы (до ревью кода): быстрые шаги, загрузка
+                       (с --load) и /CheckModules расширения в сокращённом составе режимов
+                       (RELEASE_GATE_QUICK_CHECK_MODES); check-can-apply, сборка, контрольная сумма,
+                       contains-main, version, демо-базы и толстый клиент не выполняются, в main-config —
+                       полная проверка типовой и сборка .cf. Отчёт — out/release-gate-quick.json и .txt,
+                       помечен как промежуточный; для сдачи в review, слияния и релиза не принимается.
+                       Не совмещается с --baseline, --import-baseline, --full-check, --build-cf, --cf,
+                       --cfe, --demo-bases, --thick-client-scenarios
+  --verify-report [FILE]
+                       ничего не запускать, а сверить готовый отчёт (по умолчанию out/release-gate.json):
+                       полный гейт, PASS, каталог продукта в голове — то же дерево, что в отчёте.
+                       Коммиты документации после гейта отчёт не обесценивают, правка исходников —
+                       обесценивает. Код 0 — отчёт действителен, 1 — нет, 2 — отчёт не прочитать
+  --head REV           с --verify-report: сверять с этим коммитом (например с головой PR), а не с HEAD;
+                       незакоммиченные правки рабочего каталога тогда не проверяются
   --keep-going         выполнять тяжёлые шаги, даже если упали быстрые
   --force              выполнить все шаги заново. Без него тяжёлые шаги (загрузка, проверки
                        Конфигуратора, сборка, демо-базы, толстый клиент) берутся из прежнего отчёта,
@@ -150,6 +184,13 @@ usage() {
   --baseline-dir DIR   каталог базовой линии (по умолчанию out/release-gate-baseline)
   --accepted FILE      новые замечания, принятые архитектором (см. main-config); без базовой линии —
                        шаг проходит, если все строки /Out есть в файле
+  --skip-unchanged-extension
+                       не запускать check-modules (и загрузку по списку), когда в <база>..HEAD нет
+                       изменений в каталоге расширения — правка только основной конфигурации в проекте
+                       с двумя контурами. Шаг в отчёте — «пропущен: расширение не менялось», не PASS.
+                       То же — RELEASE_GATE_SKIP_UNCHANGED_EXTENSION=1; с --quick действует всегда.
+                       База — --base, иначе общий предок с основной веткой; без базы пропуска нет.
+                       Включает проект, у которого расширение не зависит от правок основной конфигурации
 
 Режим main-config:
   --base REV           базовый коммит «было» (стартовая выгрузка версии хранилища); обязателен,
@@ -194,6 +235,10 @@ usage() {
   RELEASE_GATE_CHECK_MODES          main-config с --full-check: режимы /CheckModules и /CheckConfig, например
                                     «-ThickClientOrdinaryApplication -Server -ExternalConnection»
                                     (обычные формы) или «-ThinClient -Server -ExternalConnection»
+  RELEASE_GATE_QUICK_CHECK_MODES    extension с --quick: режимы /CheckModules промежуточного прогона — подмножество
+                                    пяти режимов полного гейта; по умолчанию «-ThinClient -Server»
+  RELEASE_GATE_SKIP_UNCHANGED_EXTENSION
+                                    extension: 1 — то же, что --skip-unchanged-extension
   RELEASE_GATE_TIMEOUT              предел запуска Конфигуратора, с, если ключ --timeout не задан
                                     (настройка контура: большая типовая, медленный стенд)
   PLATFORM_PATH, PLATFORM_VERSION   main-config с --load: версия платформы (из пути, затем из
@@ -232,6 +277,11 @@ ACCEPTED=""
 LOAD_ROOT=0
 BIN_EXPORTED=""
 FORCE=0
+QUICK=0
+VERIFY=0
+VERIFY_FILE=""
+VERIFY_HEAD=""
+SKIP_UNCHANGED=0
 THICK_FLAG_SET=0
 THICK_SCENARIOS=()
 need() { [[ $# -ge 2 && -n "$2" ]] || { echo "$1: нужно значение" >&2; exit 2; }; }
@@ -273,6 +323,12 @@ while [[ $# -gt 0 ]]; do
 		--timeout) need "$@"; TIMEOUT="$2"; shift 2 ;;
 		--keep-going) KEEP_GOING=1; shift ;;
 		--force) FORCE=1; shift ;;
+		--quick) QUICK=1; shift ;;
+		--verify-report)
+			VERIFY=1; shift
+			if [[ $# -gt 0 && "$1" != -* ]]; then VERIFY_FILE="$(realpath -m "$1")"; shift; fi ;;
+		--head) need "$@"; VERIFY_HEAD="$2"; shift 2 ;;
+		--skip-unchanged-extension) SKIP_UNCHANGED=1; shift ;;
 		--thick-client-scenarios) need "$@"; THICK_FLAG_SET=1; thick_scenarios_from_list "$2"; shift 2 ;;
 		--base) need "$@"; BASE_REV="$2"; shift 2 ;;
 		--files) need "$@"; FILES_ARG="$2"; shift 2 ;;
@@ -299,6 +355,95 @@ ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "Не git-репо
 cd "$ROOT" || exit 2
 TOOLS="$ROOT/tools"
 GIT=(git -c core.quotePath=false)
+
+# ---------------------------------------------------------------------------
+# --verify-report: сверка готового отчёта с головой (#196). Ничего не запускает и не пишет; база 1С, .dev.env
+# и блокировка гейта не нужны — архитектор сверяет отчёт агента в своём клоне (--head <голова PR>).
+# Критерий тот же, что у переноса тяжёлых шагов (gate_reuse_init): дерево каталога продукта.
+# ---------------------------------------------------------------------------
+if ((VERIFY)); then
+	if [[ -z "$VERIFY_FILE" ]]; then
+		VERIFY_FILE="$ROOT/out/release-gate.json"
+		if [[ ! -f "$VERIFY_FILE" && -f "$ROOT/out/release-gate-quick.json" ]]; then
+			echo "Отчёта полного гейта нет ($VERIFY_FILE). Есть только промежуточный out/release-gate-quick.json (--quick):" \
+				"для сдачи в review, слияния и релиза он не принимается — запустите полный гейт без --quick." >&2
+			exit 2
+		fi
+	fi
+	[[ -f "$VERIFY_FILE" ]] || { echo "Нет отчёта гейта: $VERIFY_FILE" >&2; exit 2; }
+	VERIFY_SHA="$(git rev-parse -q --verify "${VERIFY_HEAD:-HEAD}^{commit}")" || { echo "--head ${VERIFY_HEAD:-HEAD}: нет такого коммита" >&2; exit 2; }
+	python3 -I - "$VERIFY_FILE" "$VERIFY_SHA" "$( [[ -n "$VERIFY_HEAD" ]] && echo 0 || echo 1)" <<'PY'
+import json, subprocess, sys
+path, head, check_worktree = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
+
+def git(*args):
+    res = subprocess.run(["git", "-c", "core.quotePath=false", *args], capture_output=True, text=True, encoding="utf-8")
+    return res.returncode, res.stdout.strip()
+
+try:
+    r = json.load(open(path, encoding="utf-8"))
+    if not isinstance(r, dict):
+        raise ValueError("не объект JSON")
+except (OSError, ValueError) as err:
+    print(f"Отчёт гейта не прочитать: {path}: {err}", file=sys.stderr)
+    sys.exit(2)
+
+bad = []
+if r.get("quick"):
+    bad.append("отчёт промежуточный (--quick): для сдачи в review, слияния и релиза не принимается — "
+               "нужен полный гейт без --quick на итоговой голове")
+if r.get("baseline_run"):
+    bad.append("это отчёт снятия базовой линии (--baseline), а не гейта")
+if r.get("result") != "PASS":
+    bad.append(f"итог гейта — {r.get('result') or 'нет'}, а не PASS")
+steps = r.get("steps") or []
+wrong = [s.get("name", "?") for s in steps if s.get("status") != "PASS" and not s.get("skip_ok")]
+if wrong:
+    bad.append("шаги без PASS: " + ", ".join(wrong))
+pdir, tree, sha = r.get("product_dir") or "", r.get("product_tree") or "", r.get("sha_head") or ""
+if not pdir or not tree:
+    bad.append("в отчёте нет отпечатка исходников (product_dir и product_tree, gate_version 7 и выше): перезапустите гейт")
+else:
+    rc, now = git("rev-parse", "-q", "--verify", f"{head}:{pdir}")
+    if rc != 0 or now != tree:
+        bad.append(f"каталог {pdir} менялся после гейта: в отчёте дерево {tree} (гейт шёл на {sha or '—'}), "
+                   f"у {head} — {now or 'каталога нет'}. Отчёт недействителен: нужен полный гейт на этой голове")
+        if sha and git("cat-file", "-e", sha + "^{commit}")[0] == 0:
+            changed = git("diff", "--name-only", "--no-renames", sha, head, "--", pdir)[1].splitlines()
+            bad.extend("  изменён: " + f for f in changed[:20])
+            if len(changed) > 20:
+                bad.append(f"  … и ещё {len(changed) - 20}")
+    elif check_worktree:
+        dirty = git("status", "--porcelain", "--untracked-files=all", "--", pdir)[1]
+        if dirty:
+            bad.append(f"в каталоге {pdir} есть незакоммиченные правки — отчёт им не соответствует:")
+            bad.extend("  " + l for l in dirty.splitlines()[:20])
+
+print(f"release-gate --verify-report: {path}")
+if bad:
+    print("Отчёт гейта НЕДЕЙСТВИТЕЛЕН для " + head + ":")
+    print("\n".join("- " + b if not b.startswith("  ") else b for b in bad))
+    sys.exit(1)
+print(f"Отчёт гейта действителен для {head}: полный гейт, PASS, каталог {pdir} (дерево {tree}) с прогона не менялся")
+if sha and sha != head:
+    rc, count = git("rev-list", "--count", f"{sha}..{head}")
+    after = f"после него коммитов: {count}" if rc == 0 else "его коммита в этом клоне нет"
+    print(f"Гейт шёл на {sha}; {after} — каталог продукта они не меняли (документация, tasks.md и подобное)")
+for s in steps:
+    if s.get("skip_ok"):
+        print(f"Шаг {s.get('name')} не выполнялся: {s.get('skip_reason')}")
+PY
+	exit $?
+fi
+[[ -z "$VERIFY_HEAD" ]] || { echo "--head действует только с --verify-report" >&2; exit 2; }
+if ((QUICK)); then
+	for pair in "--baseline:$BASELINE_RUN" "--import-baseline:${IMPORT_CM:+1}" "--full-check:$FULL_CHECK" "--build-cf (--cf):$BUILD_CF" \
+		"--cfe:${CFE_GIVEN:+1}" "--demo-bases:${DEMO_BASES:+1}" "--thick-client-scenarios:$THICK_FLAG_SET"; do
+		[[ "${pair##*:}" == 1 ]] || continue
+		echo "--quick не совмещается с ${pair%:*}: промежуточный прогон этих шагов не выполняет — уберите --quick (полный гейт) или этот ключ" >&2
+		exit 2
+	done
+fi
 
 dev_env_value() {
 	[[ -f .dev.env ]] || return 0
@@ -413,7 +558,10 @@ if command -v flock >/dev/null 2>&1; then
 fi
 
 OUT="$ROOT/out"
-LOGS="$OUT/release-gate"
+# Промежуточный прогон пишет свои отчёт и логи: отчёт и логи полного гейта он не трогает.
+GATE_NAME="release-gate"; ((QUICK)) && GATE_NAME="release-gate-quick"
+LOGS="$OUT/$GATE_NAME"
+LOGS_REL="out/$GATE_NAME"
 mkdir -p "$LOGS" || exit 2
 STARTED="$(date -Is)"
 HEAD_SHA="$(git rev-parse HEAD)"
@@ -423,8 +571,8 @@ q() { printf '%q ' "$@"; }
 FAILED_FAST=0
 
 # Отчёт пишется в REPORT_JSON / REPORT_TXT (в режиме --baseline — в каталог базовой линии).
-REPORT_JSON="$OUT/release-gate.json"
-REPORT_TXT="$OUT/release-gate.txt"
+REPORT_JSON="$OUT/$GATE_NAME.json"
+REPORT_TXT="$OUT/$GATE_NAME.txt"
 STEPS="$LOGS/steps.jsonl"
 
 # run_step <имя> <тяжёлый 0|1> <команда для отчёта> -- <команда> [аргументы…]
@@ -463,7 +611,7 @@ gate_reuse_init() {
 	((FORCE == 0)) && [[ -n "$PRODUCT_TREE" && -f "$REPORT_JSON" ]] || return 0
 	[[ -z "$(git status --porcelain --untracked-files=all -- "$PRODUCT_DIR")" ]] || return 0
 	cp "$REPORT_JSON" "$PRIOR_REPORT" || return 0
-	case "$(GATE_VERSION="$GATE_VERSION" MODE="$MODE" LOAD="$LOAD" PRODUCT_TREE="$PRODUCT_TREE" BASE_SHA="${BASE_SHA:-}" \
+	case "$(GATE_VERSION="$GATE_VERSION" MODE="$MODE" LOAD="$LOAD" PRODUCT_TREE="$PRODUCT_TREE" BASE_SHA="${BASE_SHA:-}" QUICK="$QUICK" \
 		ACCEPTED_SHA="$( [[ -n "$ACCEPTED" ]] && sha256sum "$ACCEPTED" | cut -d' ' -f1)" python3 -I - "$PRIOR_REPORT" <<'PY'
 import hashlib, json, os, sys
 e = os.environ
@@ -473,8 +621,14 @@ except (OSError, ValueError):
     sys.exit(0)
 if not isinstance(r, dict) or r.get("baseline_run"):
     sys.exit(0)
-if (r.get("result"), r.get("gate_version"), r.get("mode"), r.get("product_tree"), r.get("loaded_by_gate")) != (
-        "PASS", int(e["GATE_VERSION"]), e["MODE"], e["PRODUCT_TREE"], e["LOAD"] == "1"):
+if (r.get("result"), r.get("mode"), r.get("product_tree"), r.get("loaded_by_gate")) != (
+        "PASS", e["MODE"], e["PRODUCT_TREE"], e["LOAD"] == "1"):
+    sys.exit(0)
+# gate_version 8 только дополнил формат полями: отчёт версии 7 остаётся источником переноса.
+if r.get("gate_version") not in (7, int(e["GATE_VERSION"])):
+    sys.exit(0)
+# Промежуточный отчёт — источник только для промежуточного прогона, полный — только для полного.
+if bool(r.get("quick")) != (e["QUICK"] == "1"):
     sys.exit(0)
 # Сравнение с базой и принятые замечания входят в вердикт проверок: другая база или другой файл — прогон заново.
 if (r.get("base_sha") or "") != e["BASE_SHA"] or (r.get("accepted_findings_sha256") or "") != e["ACCEPTED_SHA"]:
@@ -563,6 +717,21 @@ if extra_path and os.path.isfile(extra_path):
             if key not in rec:
                 rec[key] = value
 print(json.dumps(rec, ensure_ascii=False))
+PY
+}
+
+# skip_step <имя> <команда для отчёта> <причина>: шаг не выполняется по правилу гейта (#196), а не из-за отказа.
+# В отчёте — status SKIPPED с skip_ok и skip_reason: «пропущен», а не «пройден»; итог гейта такой шаг не валит.
+skip_step() {
+	local name="$1" shown="$2" reason="$3"
+	local log="$LOGS/${name//[:\/ ]/_}.log"
+	echo "пропущен: $reason" >"$log"
+	printf '%-16s %-7s %s\n' "$name" "SKIPPED" "пропущен: $reason"
+	python3 -I - "$name" "$shown" "$log" "$reason" >>"$STEPS" <<'PY'
+import json, sys
+name, cmd, log, reason = sys.argv[1:5]
+print(json.dumps({"name": name, "command": cmd, "rc": -1, "status": "SKIPPED", "log": log, "duration_s": 0,
+                  "tail": ["пропущен: " + reason], "skip_ok": True, "skip_reason": reason}, ensure_ascii=False))
 PY
 }
 
@@ -670,6 +839,9 @@ run_thick_client_steps() {
 COMPARE_PY=$(cat <<'PY'
 import collections, json, os, re, sys
 name, rc, wrapper, out, baseline_dir, base_sha, command, accepted_path = sys.argv[1:9]
+# Промежуточный прогон (--quick): режимов меньше, чем в базовой линии, поэтому мультимножества не сравнить —
+# новой считается строка, которой в базовой линии нет вовсе. Рост числа повторов ловит полный гейт.
+subset = len(sys.argv) > 9 and sys.argv[9] == "subset"
 rc = int(rc)
 
 def read(path):
@@ -720,6 +892,9 @@ if fail:
 src = "импортирована: " + ", ".join(meta.get("imported_from", {}).values()) if meta.get("source") == "imported" else "снята гейтом"
 before, after = findings(base_log), findings(out)
 new, gone = after - before, before - after
+if subset:
+    new, gone = collections.Counter({k: v for k, v in after.items() if k not in before}), collections.Counter()
+    print("Промежуточный прогон: состав режимов сокращён, базовая линия — полного состава; новая строка — та, которой в ней нет")
 print(f"Базовая линия ({src}, {meta.get('created_at')}): {sum(before.values())} строк; сейчас: {sum(after.values())}")
 print(f"Новых строк: {sum(new.values())}; ушедших: {sum(gone.values())}")
 if gone:
@@ -956,9 +1131,31 @@ run_extension() {
 	CFE="${CFE_GIVEN:-$OUT/$EXT-$VERSION.cfe}"
 	CFE_SHA=""
 	DB=("$TOOLS/designer-batch.sh" --timeout "$TIMEOUT")
-	CM=(/CheckModules -ThinClient -WebClient -Server -ExternalConnection -ThickClientManagedApplication -Extension "$EXT")
+	CM_MODES=(-ThinClient -WebClient -Server -ExternalConnection -ThickClientManagedApplication)
+	CM=(/CheckModules "${CM_MODES[@]}" -Extension "$EXT")
 	CA=(/CheckCanApplyConfigurationExtensions -Extension "$EXT")
 	CM_SHOWN="$(q "${CM[@]}")"; CM_SHOWN="${CM_SHOWN% }"
+	# Команда полного состава: ею снята базовая линия, с ней сверяется meta.json и в промежуточном прогоне.
+	CM_FULL_SHOWN="$CM_SHOWN"
+	QUICK_MODES_SHOWN=""
+	if ((QUICK)); then
+		# Сокращённый состав режимов задаёт проект: подмножество режимов полного гейта, в его порядке.
+		QUICK_MODES_RAW="${RELEASE_GATE_QUICK_CHECK_MODES:-$(dev_env_value RELEASE_GATE_QUICK_CHECK_MODES)}"
+		[[ -n "${QUICK_MODES_RAW// /}" ]] || QUICK_MODES_RAW="-ThinClient -Server"
+		read -r -a quick_asked <<<"$QUICK_MODES_RAW"
+		for m in "${quick_asked[@]}"; do
+			[[ " ${CM_MODES[*]} " == *" $m "* ]] || {
+				echo "RELEASE_GATE_QUICK_CHECK_MODES: «$m» — не режим полного гейта расширения (${CM_MODES[*]})" >&2; exit 2; }
+		done
+		QUICK_MODES=()
+		for m in "${CM_MODES[@]}"; do
+			[[ " ${quick_asked[*]} " == *" $m "* ]] && QUICK_MODES+=("$m")
+		done
+		QUICK_MODES_SHOWN="${QUICK_MODES[*]}"
+		CM=(/CheckModules "${QUICK_MODES[@]}" -Extension "$EXT")
+		CM_SHOWN="$(q "${CM[@]}")"; CM_SHOWN="${CM_SHOWN% }"
+	fi
+	[[ "${RELEASE_GATE_SKIP_UNCHANGED_EXTENSION:-$(dev_env_value RELEASE_GATE_SKIP_UNCHANGED_EXTENSION)}" == 1 ]] && SKIP_UNCHANGED=1
 	CA_SHOWN="$(q "${CA[@]}")"; CA_SHOWN="${CA_SHOWN% }"
 
 	step_clean_tree() {
@@ -1083,11 +1280,11 @@ run_extension() {
 		bash -c "$cmd"
 	}
 
-	echo "release-gate: $BRANCH $HEAD_SHA, расширение $EXT $VERSION${BASE_SHA:+, база $BASE_SHA}${REPO:+, хранилище $REPO}"
+	echo "release-gate$( ((QUICK)) && echo " --quick"): $BRANCH $HEAD_SHA, расширение $EXT $VERSION${BASE_SHA:+, база $BASE_SHA}${REPO:+, хранилище $REPO}"
 	run_step clean-tree 0 "git status --porcelain -- $EXT_DIR" -- step_clean_tree
-	run_step contains-main 0 "git merge-base --is-ancestor ${MAIN_REF:-origin/main} HEAD || tools/merge-slot.sh significant-diff HEAD ${MAIN_REF:-origin/main}" -- step_contains_main
+	((QUICK)) || run_step contains-main 0 "git merge-base --is-ancestor ${MAIN_REF:-origin/main} HEAD || tools/merge-slot.sh significant-diff HEAD ${MAIN_REF:-origin/main}" -- step_contains_main
 	run_step conflict-markers 0 "git grep -I -n -E '^(<<<<<<<|>>>>>>>)( |$)|^=======$' HEAD" -- step_conflict_markers
-	run_step version 0 "<Version> $CONFIG > последний тег ${RELEASE_TAG:-—}; git tag -l '*$VERSION'" -- step_version
+	((QUICK)) || run_step version 0 "<Version> $CONFIG > последний тег ${RELEASE_TAG:-—}; git tag -l '*$VERSION'" -- step_version
 	if ((EXT_BASELINE)); then
 		run_step check-bsl-calls 0 "python3 -I tools/check-bsl-calls.py $EXT_DIR — новые находки к $BASE_SHA" -- step_bsl_calls_delta "$EXT_DIR" "$BASE_SHA"
 	else
@@ -1099,7 +1296,19 @@ run_extension() {
 	run_step bin-files 0 "git diff --name-only --diff-filter=AM ${BIN_BASE:-<нет базы>} HEAD -- $EXT_DIR | Ext/(Form|Interface).bin ⊆ --bin-exported" -- step_bin_files "$EXT_DIR" "$BIN_BASE"
 	run_step check-1c-standards 0 "python3 -I tools/check-1c-standards.py $EXT_DIR${BIN_BASE:+ --base $BIN_BASE}" -- step_standards "$EXT_DIR" "$BIN_BASE"
 
-	if ((LOAD)) && ((EXT_REPO)); then
+	# Расширение не менялось к базе (#196): правка только основной конфигурации в проекте с двумя контурами.
+	# В промежуточном прогоне — всегда; в полном гейте — только по настройке проекта: правка основной конфигурации
+	# может сломать модули расширения, которое её расширяет, и решать, зависит ли оно от неё, должен проект.
+	# Без базы (нет ни --base, ни основной ветки) пропуска нет.
+	EXT_UNCHANGED=0
+	if ((QUICK || SKIP_UNCHANGED)) && [[ -n "$BIN_BASE" ]] && git diff --quiet "$BIN_BASE" HEAD -- "$EXT_DIR"; then
+		EXT_UNCHANGED=1
+	fi
+	UNCHANGED_REASON="расширение не менялось (в ${BIN_BASE:0:12}..HEAD нет изменений в $EXT_DIR)"
+
+	if ((LOAD && EXT_REPO && EXT_UNCHANGED)); then
+		skip_step load "tools/designer-batch.sh --load --repository -- /LoadConfigFromFiles $EXT_DIR -Extension $EXT -listFile $LOGS_REL/load-list.txt" "$UNCHANGED_REASON"
+	elif ((LOAD)) && ((EXT_REPO)); then
 		# База привязана к хранилищу расширения: vrunner cfe load платформа отклоняет («Соединение с
 		# хранилищем конфигурации не установлено. Загрузка невозможна: текущая конфигурация помещена
 		# в хранилище»), а полная загрузка запрещена. Поэтому — по списку изменённых файлов base..HEAD
@@ -1125,7 +1334,7 @@ run_extension() {
 				/LoadConfigFromFiles "$ROOT/$EXT_DIR" -Extension "$EXT" -listFile "$LOAD_LIST" || return 1
 			xvfb-run -a vrunner infobase update --target "$EXT"
 		}
-		run_step load 1 "tools/designer-batch.sh --load --repository -- /LoadConfigFromFiles $EXT_DIR -Extension $EXT -listFile out/release-gate/load-list.txt && xvfb-run -a vrunner infobase update --target $EXT" -- step_load_cfe_repo
+		run_step load 1 "tools/designer-batch.sh --load --repository -- /LoadConfigFromFiles $EXT_DIR -Extension $EXT -listFile $LOGS_REL/load-list.txt && xvfb-run -a vrunner infobase update --target $EXT" -- step_load_cfe_repo
 	elif ((LOAD)); then
 		load_cmd() {
 			xvfb-run -a vrunner cfe load --no-update-db --extension-name "$EXT" "$EXT_DIR" &&
@@ -1146,7 +1355,8 @@ run_extension() {
 			cat "$wrap"
 			if ((have_base)); then
 				echo "--- сравнение с базовой линией"
-				python3 -I -c "$COMPARE_PY" "$name" "$rc" "$wrap" "$out" "$BASELINE_DIR" "$BASE_SHA" "$shown" "$ACCEPTED"
+				python3 -I -c "$COMPARE_PY" "$name" "$rc" "$wrap" "$out" "$BASELINE_DIR" "$BASE_SHA" "$shown" "$ACCEPTED" \
+					"$( ((QUICK)) && echo subset || echo exact)"
 			elif [[ -n "$ACCEPTED" ]]; then
 				echo "--- базовой линии нет: сверка с принятыми замечаниями ($ACCEPTED)"
 				python3 -I -c "$ACCEPTED_ONLY_PY" "$rc" "$wrap" "$out" "$ACCEPTED"
@@ -1156,12 +1366,18 @@ run_extension() {
 				return "$rc"
 			fi
 		}
-		run_step check-modules 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $CM_SHOWN; новые к базовой линии" -- \
-			step_ext_check check-modules "$CM_SHOWN" "${CM[@]}"
-		run_step check-can-apply 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $CA_SHOWN; новые к базовой линии" -- \
+		if ((EXT_UNCHANGED)); then
+			skip_step check-modules "tools/designer-batch.sh --timeout $TIMEOUT -- $CM_SHOWN; новые к базовой линии" "$UNCHANGED_REASON"
+		else
+			run_step check-modules 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $CM_SHOWN; новые к базовой линии" -- \
+				step_ext_check check-modules "$CM_FULL_SHOWN" "${CM[@]}"
+		fi
+		((QUICK)) || run_step check-can-apply 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $CA_SHOWN; новые к базовой линии" -- \
 			step_ext_check check-can-apply "$CA_SHOWN" "${CA[@]}"
 	else
-		if [[ -n "$ACCEPTED" ]]; then
+		if ((EXT_UNCHANGED)); then
+			skip_step check-modules "tools/designer-batch.sh --timeout $TIMEOUT -- $CM_SHOWN" "$UNCHANGED_REASON"
+		elif [[ -n "$ACCEPTED" ]]; then
 			# Клиентские режимы /CheckModules компилируют и модули основной конфигурации: известные ошибки
 			# типовой (например, тип, которого нет в сборке платформы) архитектор принимает файлом --accepted.
 			# Шаг проходит, только если каждая строка /Out есть в этом файле.
@@ -1178,11 +1394,15 @@ run_extension() {
 			run_step check-modules 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $CM_SHOWN" -- \
 				"${DB[@]}" --out "$LOGS/check-modules.1cv8.log" --result "$LOGS/check-modules.result" -- "${CM[@]}"
 		fi
-		run_step check-can-apply 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $CA_SHOWN" -- \
+		((QUICK)) || run_step check-can-apply 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $CA_SHOWN" -- \
 			"${DB[@]}" --out "$LOGS/check-can-apply.1cv8.log" --result "$LOGS/check-can-apply.result" -- "${CA[@]}"
 	fi
 
-	if [[ -n "$CFE_GIVEN" ]]; then
+	if ((QUICK)); then
+		# Промежуточный прогон: сборки, контрольной суммы, демо-баз и толстого клиента нет — их даёт полный гейт.
+		CFE=""
+		export R_QUICK_MODES="$QUICK_MODES_SHOWN" R_NOT_RUN="contains-main,version,check-can-apply,build-cfe,sha256,demo:*,thick-client:*"
+	elif [[ -n "$CFE_GIVEN" ]]; then
 		run_step build-cfe 1 "готовый файл --cfe $CFE" -- test -s "$CFE"
 	else
 		((REUSE && REUSE_BUILD)) || rm -f "$CFE"   # сборка прежнего прогона переносится вместе с шагом
@@ -1190,8 +1410,8 @@ run_extension() {
 		run_step build-cfe 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $(q "${DC[@]}")" -- \
 			"${DB[@]}" --out "$LOGS/build-cfe.1cv8.log" --result "$LOGS/build-cfe.result" -- "${DC[@]}"
 	fi
-	run_step sha256 1 "sha256sum $CFE" -- sha256sum "$CFE"
-	[[ -s "$CFE" ]] && CFE_SHA="$(sha256sum "$CFE" | cut -d' ' -f1)"
+	((QUICK)) || run_step sha256 1 "sha256sum $CFE" -- sha256sum "$CFE"
+	[[ -n "$CFE" && -s "$CFE" ]] && CFE_SHA="$(sha256sum "$CFE" | cut -d' ' -f1)"
 
 	if [[ -n "$DEMO_BASES" ]]; then
 		IFS=',' read -r -a demo_list <<<"$DEMO_BASES"
@@ -1201,8 +1421,9 @@ run_extension() {
 		done
 	fi
 
-	run_thick_client_steps
+	((QUICK)) || run_thick_client_steps
 
+	export R_SKIP_UNCHANGED="$SKIP_UNCHANGED"
 	export R_EXT="$EXT" R_VERSION="$VERSION" R_MAIN_REF="$MAIN_REF" R_MAIN_SHA="$MAIN_SHA" \
 		R_RELEASE_TAG="$RELEASE_TAG" R_RELEASE_VERSION="$RELEASE_VERSION" R_CFE="$CFE" R_CFE_SHA="$CFE_SHA" \
 		R_DEMO_BASES="$DEMO_BASES" R_EXT_BASELINE="$EXT_BASELINE" R_BASE_SHA="$BASE_SHA" \
@@ -1219,7 +1440,8 @@ run_main_config() {
 		[[ -n "$dir" && -f "$dir/Configuration.xml" ]] && { SRC="$(realpath --relative-to="$ROOT" "$dir")"; break; }
 	done
 	[[ -n "$SRC" ]] || { echo "Не найден Configuration.xml основной конфигурации (EXPORT_PATH, src/cf)" >&2; exit 2; }
-	[[ "${RELEASE_GATE_FULL_CHECK:-$(dev_env_value RELEASE_GATE_FULL_CHECK)}" == 1 ]] && FULL_CHECK=1
+	# Промежуточный прогон полную проверку типовой не выполняет, даже если она включена настройкой проекта.
+	((QUICK)) || { [[ "${RELEASE_GATE_FULL_CHECK:-$(dev_env_value RELEASE_GATE_FULL_CHECK)}" == 1 ]] && FULL_CHECK=1; }
 	if ((!FULL_CHECK)) && { ((BASELINE_RUN)) || [[ -n "$IMPORT_CM" ]]; }; then
 		echo "Базовая линия нужна только для полной проверки типовой: добавьте --full-check (по умолчанию она выключена)" >&2; exit 2
 	fi
@@ -1410,7 +1632,7 @@ run_main_config() {
 		python3 -I -c "$COMPARE_PY" "$name" "$rc" "$wrap" "$out" "$BASELINE_DIR" "$BASE_SHA" "$shown" "$ACCEPTED"
 	}
 
-	echo "release-gate: $BRANCH $HEAD_SHA, основная конфигурация $SRC (хранилище ${REPO:-—}), база $BASE_SHA"
+	echo "release-gate$( ((QUICK)) && echo " --quick"): $BRANCH $HEAD_SHA, основная конфигурация $SRC (хранилище ${REPO:-—}), база $BASE_SHA"
 	run_step clean-tree 0 "git status --porcelain --untracked-files=all" -- step_clean_tree
 	run_step base 0 "git merge-base --is-ancestor $BASE_SHA HEAD" -- step_base
 	run_step conflict-markers 0 "git grep -I -n -E '^(<<<<<<<|>>>>>>>)( |$)|^=======$' HEAD" -- step_conflict_markers
@@ -1499,8 +1721,8 @@ PY
 			done
 			xvfb-run -a vrunner infobase update
 		}
-		LOAD_SHOWN="tools/designer-batch.sh --load --repository -- /LoadConfigFromFiles $SRC -listFile out/release-gate/load-list.txt"
-		((FORMS_WHOLE)) && LOAD_SHOWN+=" && … -listFile out/release-gate/load-list-ext.txt"
+		LOAD_SHOWN="tools/designer-batch.sh --load --repository -- /LoadConfigFromFiles $SRC -listFile $LOGS_REL/load-list.txt"
+		((FORMS_WHOLE)) && LOAD_SHOWN+=" && … -listFile $LOGS_REL/load-list-ext.txt"
 		run_step load 1 "$LOAD_SHOWN && xvfb-run -a vrunner infobase update" -- step_load_cf
 	fi
 	if ((FULL_CHECK)); then
@@ -1508,6 +1730,9 @@ PY
 			step_check_vs_baseline check-modules "$CM_SHOWN" "${CM[@]}"
 		run_step check-config 1 "tools/designer-batch.sh --timeout $TIMEOUT -- $CC_SHOWN; новые к базовой линии" -- \
 			step_check_vs_baseline check-config "$CC_SHOWN" "${CC[@]}"
+	elif ((QUICK)); then
+		echo "Промежуточный прогон: полная проверка типовой (check-modules, check-config) и сборка .cf не выполняются"
+		export R_NOT_RUN="check-modules,check-config,build-cf,sha256,thick-client:*"
 	else
 		echo "Полная проверка типовой (check-modules, check-config) выключена; включается --full-check"
 	fi
@@ -1525,7 +1750,7 @@ PY
 		[[ -s "$CF" ]] && CF_SHA="$(sha256sum "$CF" | cut -d' ' -f1)"
 	fi
 
-	run_thick_client_steps
+	((QUICK)) || run_thick_client_steps
 
 	export R_SRC="$SRC" R_VERSION="$VERSION" R_BASE_SHA="$BASE_SHA" R_MODES="$MODES_RAW" R_BASELINE_DIR="$BASELINE_DIR" \
 		R_REPO="$REPO" R_FILES="$(printf '%s\n' "${FILES[@]}")" R_PATCH="$PATCH" R_PATCH_SHA="$PATCH_SHA" \
@@ -1539,13 +1764,16 @@ if [[ "$MODE" == extension ]]; then run_extension; else run_main_config; fi
 export R_PRODUCT_DIR="$PRODUCT_DIR" R_PRODUCT_TREE="$PRODUCT_TREE"
 export R_TIMEOUT="$TIMEOUT" R_TIMEOUT_SOURCE="$TIMEOUT_SOURCE" R_BIN_EXPORTED="$BIN_EXPORTED" \
 	R_BIN_EXPORTED_SHA="$( [[ -n "$BIN_EXPORTED" ]] && sha256sum "$BIN_EXPORTED" | cut -d' ' -f1)"
-GATE_VERSION="$GATE_VERSION" MODE="$MODE" HEAD_SHA="$HEAD_SHA" BRANCH="$BRANCH" LOAD="$LOAD" STARTED="$STARTED" \
+GATE_VERSION="$GATE_VERSION" MODE="$MODE" HEAD_SHA="$HEAD_SHA" BRANCH="$BRANCH" LOAD="$LOAD" STARTED="$STARTED" QUICK="$QUICK" \
 python3 -I - "$STEPS" "$REPORT_JSON" "$REPORT_TXT" <<'PY'
 import datetime, json, os, sys
 e = os.environ
 g = lambda k: e.get(k, "")
 steps = [json.loads(l) for l in open(sys.argv[1], encoding="utf-8") if l.strip()]
-result = "PASS" if steps and all(s["status"] == "PASS" for s in steps) else "FAIL"
+# Шаг, пропущенный по правилу гейта (skip_ok: расширение не менялось), итог не валит, но и пройденным не считается.
+result = ("PASS" if any(s["status"] == "PASS" for s in steps)
+          and all(s["status"] == "PASS" or s.get("skip_ok") for s in steps) else "FAIL")
+quick = e["QUICK"] == "1"
 report = {
     "gate_version": int(e["GATE_VERSION"]),
     "mode": e["MODE"],
@@ -1555,6 +1783,11 @@ report = {
     "product_dir": g("R_PRODUCT_DIR"),
     "product_tree": g("R_PRODUCT_TREE"),
     "reused_from": None,
+    "quick": quick,
+    "quick_check_modes": g("R_QUICK_MODES"),
+    "not_run": [n for n in g("R_NOT_RUN").split(",") if n] if quick else [],
+    "skip_unchanged_extension": g("R_SKIP_UNCHANGED") == "1",
+    "skipped_steps": [{"name": s["name"], "reason": s.get("skip_reason", "")} for s in steps if s.get("skip_ok")],
     "extension": g("R_EXT"),
     "version": g("R_VERSION"),
     "main_ref": g("R_MAIN_REF"),
@@ -1620,8 +1853,15 @@ report.update({
 with open(sys.argv[2], "w", encoding="utf-8") as f:
     json.dump(report, f, ensure_ascii=False, indent=2)
 with open(sys.argv[3], "w", encoding="utf-8") as f:
-    title = "release-gate --baseline" if report.get("baseline_run") else "release-gate"
-    f.write(f"{title}: {result}\nSHA HEAD: {report['sha_head']} ({report['branch']})\n")
+    title = "release-gate --baseline" if report.get("baseline_run") else "release-gate --quick" if quick else "release-gate"
+    f.write(f"{title}: {result}\n")
+    if quick:
+        f.write("ПРОМЕЖУТОЧНЫЙ ПРОГОН: для сдачи в review, слияния и релиза не принимается — перед сдачей нужен полный гейт "
+                "без --quick на итоговой голове (tools/release-gate.sh --verify-report сверяет его отчёт)\n")
+        f.write(f"Не выполнялись: {', '.join(report['not_run']) or '—'}\n")
+        if report["quick_check_modes"]:
+            f.write(f"Режимы /CheckModules: {report['quick_check_modes']} (сокращённый состав, RELEASE_GATE_QUICK_CHECK_MODES)\n")
+    f.write(f"SHA HEAD: {report['sha_head']} ({report['branch']})\n")
     f.write(f"Каталог продукта: {report['product_dir'] or '—'}, дерево {report['product_tree'] or '—'}\n")
     if report["reused_from"]:
         rf = report["reused_from"]
@@ -1654,7 +1894,9 @@ with open(sys.argv[3], "w", encoding="utf-8") as f:
     f.write(f"Предел запуска Конфигуратора: {report['timeout_s']} с ({report['timeout_source']})\n")
     if report["bin_exported"]:
         f.write(f"Выгруженные из базы .bin: {report['bin_exported']} (sha256 {report['bin_exported_sha256']})\n")
-    if e["MODE"] == "extension" and not report.get("baseline_run"):
+    if e["MODE"] == "extension" and quick:
+        f.write("Сборка: не выполнялась (промежуточный прогон)\n\n")
+    elif e["MODE"] == "extension" and not report.get("baseline_run"):
         f.write(f"Сборка: {report['cfe_path']}\nsha256: {report['cfe_sha256'] or '—'}\n\n")
     elif e["MODE"] == "extension":
         f.write("\n")
@@ -1669,7 +1911,8 @@ with open(sys.argv[3], "w", encoding="utf-8") as f:
         f.write("\n")
     for s in steps:
         f.write(f"[{s['status']}] {s['name']} rc={s['rc']} {s['duration_s']}s"
-                + (f" — из прогона на {s.get('reused_from_sha')}" if s.get("reused") else "") + f"\n  $ {s['command']}\n")
+                + (f" — из прогона на {s.get('reused_from_sha')}" if s.get("reused") else "")
+                + (f" — пропущен: {s.get('skip_reason')}" if s.get("skip_ok") else "") + f"\n  $ {s['command']}\n")
         if s["name"].startswith("thick-client:"):
             f.write(f"  отчёт: {s.get('thick_client_report') or '—'}\n")
             f.write(f"  verdict: {s.get('thick_client_verdict') or '—'}\n")
@@ -1677,7 +1920,7 @@ with open(sys.argv[3], "w", encoding="utf-8") as f:
         if s.get("timeout_exceeded_s"):
             f.write(f"  превышен предел {s['timeout_exceeded_s']} с: шаг снят по тайм-ауту, результата нет"
                     " (предел — --timeout или RELEASE_GATE_TIMEOUT)\n")
-        if s["status"] != "PASS":
+        if s["status"] != "PASS" and not s.get("skip_ok"):
             f.write("".join(f"  | {l}\n" for l in s["tail"][-15:]))
 PY
 echo
