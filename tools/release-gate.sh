@@ -14,6 +14,10 @@
 #   check-bsl-calls   tools/check-bsl-calls.py по каталогу расширения;
 #   bin-files         в разнице с базой (--base, иначе merge-base с основной веткой) нет добавленных и изменённых
 #                     Ext/Form.bin и Ext/Interface.bin, кроме перечисленных в --bin-exported (см. main-config);
+#   check-1c-standards
+#                     tools/check-1c-standards.py по каталогу расширения: стандарты разработки и требования
+#                     «1С:Совместимо» (см. main-config); сравнение с той же базой, что у bin-files, без базы —
+#                     все находки каталога;
 #   load              (только с --load) двухшаговая загрузка исходников HEAD в базу из .dev.env;
 #   check-modules     /CheckModules … -Extension <имя> через tools/designer-batch.sh;
 #   check-can-apply   /CheckCanApplyConfigurationExtensions -Extension <имя> через designer-batch.sh;
@@ -49,6 +53,13 @@
 #   bin-files         в разнице base..HEAD нет добавленных и изменённых Ext/Form.bin (обычные формы) и
 #                     Ext/Interface.bin (интерфейсы), кроме перечисленных в --bin-exported: такие файлы не собирают
 #                     и не правят вручную, объект создаёт человек в Конфигураторе, в исходники — только выгрузкой;
+#   check-1c-standards
+#                     tools/check-1c-standards.py --base <база>: в файлах, изменённых в base..HEAD, нет НОВЫХ
+#                     блокирующих находок по стандартам разработки и требованиям «1С:Совместимо» (длина строки,
+#                     описание экспортных методов, закомментированный код, Перейти, пустое Исключение, Сообщить,
+#                     модальные вызовы, Выполнить без безопасного режима, ВЫБРАТЬ *, имена и синонимы объектов,
+#                     префикс расширения); находки базы и типового кода не в счёт, предупреждения — в логе шага;
+#                     подавление — «// check-1c:ignore <код> — причина» или файл .1c-standards-accepted.txt;
 #   load              (только с --load) /LoadConfigFromFiles -listFile <изменённые файлы и XML ближайшего объекта,
 #                     без XML владельцев выше по пути — tools/lib/load-list.sh>
 #                     с параметрами хранилища (designer-batch.sh --repository) + vrunner infobase update;
@@ -824,6 +835,17 @@ step_bsl_calls_delta() {
 		--tracked "$LOGS/check-bsl-calls.tracked.txt"
 }
 
+# Стандарты разработки и требования «1С:Совместимо» (tools/check-1c-standards.py, #191). С базой скрипт сам берёт
+# из git файлы, изменённые в base..HEAD, и их же состояние в базе: валят только новые блокирующие находки,
+# типовой код и прежние находки не в счёт. Без базы — все находки каталога. Предупреждения шаг не валят.
+# step_standards <каталог исходников> <базовый коммит или пусто>
+step_standards() {
+	local src="$1" base="$2"
+	local -a args=("$src")
+	[[ -n "$base" ]] && args+=(--base "$base")
+	python3 -I "$TOOLS/check-1c-standards.py" "${args[@]}"
+}
+
 # Файлы внутреннего скобочного формата — Ext/Form.bin обычных форм и Ext/Interface.bin интерфейсов — вручную,
 # скриптом и инструментами сборки не создают и не правят: самодельный Interface.bin прошёл загрузку, обновление БД,
 # обратную выгрузку и гейт, а Конфигуратор аварийно завершался при помещении в хранилище (#171). Объект создаёт
@@ -1075,6 +1097,7 @@ run_extension() {
 	BIN_BASE="$BASE_SHA"
 	[[ -n "$BIN_BASE" || -z "$MAIN_REF" ]] || BIN_BASE="$(git merge-base "$MAIN_REF" HEAD 2>/dev/null || true)"
 	run_step bin-files 0 "git diff --name-only --diff-filter=AM ${BIN_BASE:-<нет базы>} HEAD -- $EXT_DIR | Ext/(Form|Interface).bin ⊆ --bin-exported" -- step_bin_files "$EXT_DIR" "$BIN_BASE"
+	run_step check-1c-standards 0 "python3 -I tools/check-1c-standards.py $EXT_DIR${BIN_BASE:+ --base $BIN_BASE}" -- step_standards "$EXT_DIR" "$BIN_BASE"
 
 	if ((LOAD)) && ((EXT_REPO)); then
 		# База привязана к хранилищу расширения: vrunner cfe load платформа отклоняет («Соединение с
@@ -1396,6 +1419,7 @@ run_main_config() {
 	[[ -s "$PATCH" ]] && PATCH_SHA="$(sha256sum "$PATCH" | cut -d' ' -f1)"
 	run_step check-bsl-calls 0 "python3 -I tools/check-bsl-calls.py $SRC — новые находки к $BASE_SHA" -- step_bsl_calls
 	run_step bin-files 0 "git diff --name-only --diff-filter=AM $BASE_SHA HEAD -- $SRC | Ext/(Form|Interface).bin ⊆ --bin-exported" -- step_bin_files "$SRC" "$BASE_SHA"
+	run_step check-1c-standards 0 "python3 -I tools/check-1c-standards.py $SRC --base $BASE_SHA" -- step_standards "$SRC" "$BASE_SHA"
 
 	if ((LOAD)); then
 		# Полная загрузка в базу, подключённую к хранилищу, платформой запрещена («текущая конфигурация

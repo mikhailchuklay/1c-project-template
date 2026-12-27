@@ -18,6 +18,9 @@
 | `lib/dev-env-guard.sh` / `lib/DevEnvGuard.ps1` | Общая проверка `dev_env_guard`: роль обязательна, prod — только чтение, data-MCP не на prod; её вызывают изменяющие и проверочные инструменты |
 | `tests/test-dev-env-guard.sh`, `tests/DevEnvGuard.Tests.ps1` | Тесты защиты окружения по общей таблице `tests/dev-env-guard-cases.txt`; запуск — `.woodpecker/ci.yml` |
 | `tests/test_dsh_setup.py` | Тесты `dsh-setup.py` без DSH (временный проект и HOME); запуск — `.woodpecker/ci.yml` |
+| `check-bsl-calls.py` | Быстрая проверка вызовов BSL по исходникам: неопределённый метод, нет метода или он не экспортный в общем модуле; шаг `check-bsl-calls` гейта |
+| `check-1c-standards.py` | Проверки по стандартам разработки и требованиям «1С:Совместимо» по исходникам (`*.bsl`, XML метаданных), без базы: длина строки, описание экспортных методов, закомментированный код, `Перейти`, пустое `Исключение`, `Сообщить`, модальные вызовы, `Выполнить` без безопасного режима, `ВЫБРАТЬ *`, имена и синонимы объектов, префикс расширения; с `--base <коммит>` — только новые находки в изменённых файлах. Подавление с причиной: `// check-1c:ignore <код> — причина` или `.1c-standards-accepted.txt`. Шаг `check-1c-standards` гейта (`docs/headless-agent.md`) |
+| `tests/test_check_1c_standards.py` | Тесты `check-1c-standards.py` на временном дереве исходников и временном git-репозитории; запуск — `.woodpecker/ci.yml` |
 | `thick-client-check.sh` | Толстый клиент, обычные формы: сценарий печати, отчётов и снимков на своём Xvfb (`docs/headless-agent.md`) |
 | `mcp-platform-tools-launcher.sh` | MCP Platform Tools на Linux (локальный Cursor и Cursor Remote) |
 | `fix-1c-platform-tools-vrunner-cmd.ps1` | Workaround quoting vrunner на Windows |

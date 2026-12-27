@@ -444,5 +444,64 @@ class DesignerBatch(GateCase):
         self.assertIn("ВЕРДИКТ: не прошло", res.stdout)
 
 
+class StandardsStep(GateCase):
+    """#191: шаг check-1c-standards — новые к базе блокирующие находки валят гейт, прежние и предупреждения нет."""
+
+    dev_env_extra = ExtensionTimeout.dev_env_extra
+    seed = ExtensionTimeout.seed  # в базе — экспортная процедура без описания: прежняя находка
+    MODULE = "src/cfe/Расш1/CommonModules/Расш1_Общий/Ext/Module.bsl"
+
+    def branch(self, body):
+        self.git("checkout", "-q", "-b", "task")
+        self.write(self.MODULE, f"Процедура Тест() Экспорт\n{body}КонецПроцедуры\n")
+        self.commit("правка")
+
+    def step_log(self):
+        return (self.repo / "out" / "release-gate" / "check-1c-standards.log").read_text(encoding="utf-8")
+
+    def test_new_blocking_finding_fails(self):
+        self.branch('\tСообщить("x");\n')
+        res, data = self.gate()
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        step = self.step(data, "check-1c-standards")
+        self.assertEqual(step["status"], "FAIL")
+        self.assertIn(f"--base {self.base}", step["command"])
+        log = self.step_log()
+        self.assertIn("ERROR DeprecatedMessage CommonModules/Расш1_Общий/Ext/Module.bsl:2", log)
+        self.assertNotIn("PublicMethodsDescription", log)
+        self.assertEqual(self.calls("CheckModules"), [])
+
+    def test_old_finding_and_new_warning_pass(self):
+        self.branch("\tКод = Ссылка.Код;\n")
+        res, data = self.gate()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.step(data, "check-1c-standards")["status"], "PASS")
+        self.assertIn("WARNING ReadingAttributeFromDatabase", self.step_log())
+
+    def test_suppressed_with_reason_passes(self):
+        self.branch('\tСообщить("x"); // check-1c:ignore DeprecatedMessage — обычная форма, окно сообщений\n')
+        res, data = self.gate()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("SUPPRESSED DeprecatedMessage", self.step_log())
+
+
+class StandardsStepMainConfig(GateCase):
+    """#191: тот же шаг в режиме main-config — сравнение с --base."""
+
+    def test_new_blocking_finding_fails(self):
+        self.write(OBJECT_MODULE, "Процедура П()\n\tПерейти ~М;\n\t~М:\nКонецПроцедуры\n")
+        self.commit("правка")
+        res, data = self.gate("--base", self.base, "--files", "src/cf/*")
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertEqual(self.step(data, "check-1c-standards")["status"], "FAIL")
+        log = (self.repo / "out" / "release-gate" / "check-1c-standards.log").read_text(encoding="utf-8")
+        self.assertIn("ERROR UsingGoto Documents/Заказ/Ext/ObjectModule.bsl:2", log)
+
+    def test_comment_only_change_passes_the_step(self):
+        self.change_form_and_object()
+        _, data = self.gate("--base", self.base, "--files", "src/cf/*")
+        self.assertEqual(self.step(data, "check-1c-standards")["status"], "PASS")
+
+
 if __name__ == "__main__":
     unittest.main()
