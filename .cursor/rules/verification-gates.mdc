@@ -9,17 +9,18 @@ alwaysApply: false
 >
 > | Line | Section | Read when |
 > |---|---|---|
-> | 30 | Gate execution and evidence reuse | any gate: when evidence can be reused |
-> | 50 | Hard gates — run on every full-cycle change | list of mandatory gates |
-> | 56 | Gate 1 — Syntax (`syntaxcheck`) | after writing BSL |
-> | 66 | Gate 2 — Logic & performance (`check_1c_code`) | after writing BSL |
-> | 73 | Gate 3 — Style & ITS compliance (`review_1c_code`) | after writing BSL |
-> | 80 | Graceful degradation for Gates 1–3 — when a validator is not exposed | a validator MCP is missing |
-> | 97 | Gate 3a — Live-IB smoke check (conditional, `1c-data-mcp`) | checking results in a dev/test infobase |
-> | 120 | Gate 4 — Impact analysis (only when public surface changed) | changed an export method or metadata used elsewhere |
-> | 148 | Gate 5 — Metadata XML validation (only when XML was edited) | after editing metadata XML |
-> | 160 | Gate 6 — Platform batch check (only when the change reaches an infobase) | before loading into an infobase |
-> | 175 | Gate 7 — Standards static check (`tools/check-1c-standards.py`) | before delivery; a finding of `check-1c-standards` in the release gate |
+> | 31 | Gate execution and evidence reuse | any gate: when evidence can be reused |
+> | 51 | Evidence classes — deterministic checks block, AI answers are leads | reading a `check_1c_code` / `review_1c_code` answer; an empty or partial answer |
+> | 69 | Hard gates — run on every full-cycle change | list of mandatory gates |
+> | 75 | Gate 1 — Syntax (`syntaxcheck`) | after writing BSL |
+> | 85 | Gate 2 — Logic & performance (`check_1c_code`) | after writing BSL |
+> | 92 | Gate 3 — Style & ITS compliance (`review_1c_code`) | after writing BSL |
+> | 99 | Graceful degradation for Gates 1–3 — when a validator is not exposed | a validator MCP is missing |
+> | 117 | Gate 3a — Live-IB smoke check (conditional, `1c-data-mcp`) | checking results in a dev/test infobase |
+> | 140 | Gate 4 — Impact analysis (only when public surface changed) | changed an export method or metadata used elsewhere |
+> | 168 | Gate 5 — Metadata XML validation (only when XML was edited) | after editing metadata XML |
+> | 180 | Gate 6 — Platform batch check (only when the change reaches an infobase) | before loading into an infobase |
+> | 195 | Gate 7 — Standards static check (`tools/check-1c-standards.py`) | before delivery; a finding of `check-1c-standards` in the release gate |
 
 **When to load this file:** before validating or declaring a BSL / metadata change done. Determine depth and promotion triggers first via `verification-policy.md`.
 
@@ -47,6 +48,24 @@ evidence; the final editor becomes the new owner. The same rule applies to `veri
 impact-analysis evidence.
 
 
+## Evidence classes — deterministic checks block, AI answers are leads
+
+Two kinds of evidence close the gates below, and they are read differently.
+
+- **Deterministic checks** return the same answer on the same input: `syntaxcheck` / `syntaxcheck_file` (Gate 1), `verify_xml` (Gate 5), the platform's `/CheckModules`, `/CheckCanApplyConfigurationExtensions` and `/CheckConfig` (Gate 6 and the Gate 1 fallback), `tools/check-bsl-calls.py`, `tools/check-1c-standards.py` (Gate 7). They are mandatory wherever their gate applies, and a blocking finding blocks. A finding is argued only by the gate's own documented means (pre-existing-finding proof, a suppression with a reason), never by an AI answer.
+- **AI-reviewer answers** — `check_1c_code` (Gate 2) and `review_1c_code` (Gate 3) — are prose from a model: they miss code, repeat differently on the same input and state things that are not in the module. Running them at the active depth stays mandatory; what changes is how the answer is used. Each statement is a **lead**, not a finding.
+
+**Reading an AI-reviewer answer — before any statement is passed to an executor, written into a report or fixed:**
+
+1. **Check it against the code.** Read the lines the statement cites in the current module. The statement names a line, a method or a construct; one that cannot be located is not a finding.
+2. **Confirmed** — the defect is in the code: it is a finding with its severity, and a blocking one follows `verification-policy.md → Validator budget` exactly as before.
+3. **Refuted** — the code does not contain what the statement says, or a deterministic check that passed on the **same artifact state** contradicts it: a «syntax error» or «will not compile» in a module that passed `syntaxcheck_file` or `/CheckModules`, an «undeclared variable» where BSL needs no declaration, a «missing method» that `check-bsl-calls` or the platform resolved. Discard it and keep one report line: the statement in short and the evidence that refutes it. Deterministic evidence about a different state (an earlier commit, another configuration) refutes nothing.
+4. **Neither confirmed nor refuted** — a judgement the code alone does not settle (performance under load, a business rule): list it as an open question with the reason; it is not dropped silently and not handed over as a defect.
+
+**An answer that is not there is «не проверено».** An empty answer, one that stops mid-sentence or inside a code block, a server refusal in the answer text (`Ошибка: …`), input the server did not transmit in full (`truncation`), or a report that covers only part of the module is recorded as *«не проверено — `<tool>`: `<reason>`; lines `<N–M>`»*. It is never «no findings», and the gate for those lines is unverified under the graceful-degradation rules below. `tools/mcp-code-check.py` splits a large module at method boundaries, states which line ranges were covered and returns the status as its exit code (`.cursor/rules/mcp-policy.mdc → C. Server answers → actions`).
+
+**This lowers nothing.** Gates 1–3 are still run in order at the active depth; a confirmed blocking finding still blocks; the validator budget and the no-change-repeat rule are unchanged — checking a statement is reading, not a validator run, and a discarded statement never justifies another call on the same content. The report names the three groups separately: confirmed findings, discarded statements with the refuting evidence, open questions.
+
 ## Hard gates — run on every full-cycle change
 
 You MUST run all five gates in order. Each gate has an explicit pass / fail criterion and an explicit retry budget. When a required validator is not exposed in the current session, follow the graceful-degradation subsections (after Gate 3 and inside Gate 4) instead of silently skipping. **Gates 3a and 6 are conditional** — each runs only when its own trigger fires and its prerequisite (an exposed server, or a reachable platform + infobase) is present; neither ever replaces Gates 1–3.
@@ -66,14 +85,14 @@ The gate descriptions below state the `full` behaviour — the strictest level. 
 ### Gate 2 — Logic & performance (`check_1c_code`)
 
 - Run on every touched module. Always after Gate 1 passes — never before, otherwise the AI checker drowns in syntax noise.
-- Pass criterion: no `critical` or `error` severity items.
+- Pass criterion: no `critical` or `error` severity items confirmed against the code, on an answer that covers the whole module (`Evidence classes` above). An empty or partial answer is «не проверено», not a pass.
 - `warning` items: triage. Inside-scope warnings (introduced by your change) — fix. Pre-existing warnings outside your scope — leave alone (Surgical Changes).
-- AI non-determinism rule: if `check_1c_code` returns inconsistent results across runs on the **same** code, do not loop on it. Take the strictest result, fix what is fixable, document the rest.
+- AI non-determinism rule: if `check_1c_code` returns inconsistent results across runs on the **same** code, do not loop on it. Take the strictest result among the statements confirmed against the code, fix what is fixable, document the rest.
 
 ### Gate 3 — Style & ITS compliance (`review_1c_code`)
 
 - Run on every touched module after Gate 2 passes.
-- Pass criterion: no `error` severity items.
+- Pass criterion: no `error` severity items confirmed against the code, on an answer that covers the whole module (`Evidence classes` above). Mechanical style requirements are settled by Gate 7, which is deterministic: where it passed, a contradicting style statement of the reviewer is discarded.
 - `warning` items: same triage rule as Gate 2.
 - For specific warnings that are intentional and justified: add a `//BSLLS:<rule>` suppression with a 1-line explanation, per `standards(name="dev-standards-code-style") → "Formatting"`. Blanket suppressions without justification are forbidden.
 
@@ -89,6 +108,7 @@ Apply `TOOL_SYNTAX` / `TOOL_CHECKER` (`.cursor/rules/mcp-policy.mdc → Tool ava
    - **Quick-fix** — correctness and edge cases of the changed fragment; plus locks / transactions when the edit sits near transactional code. That is enough — do not run the full checklist on a 10-line fix.
    - **Full-cycle** — the full list: style, readability, correctness, edge cases, security, concurrency / locks / transactions, BSL-LS compliance.
    - Always consider whether an external transaction already exists (e.g. an object-write transaction) before opening a new one.
+   - **A validator that answered with nothing is this case too.** An empty, cut or partial answer of `check_1c_code` / `review_1c_code` leaves the gate unverified for the uncovered lines: record them as in step 1 with the line ranges and compensate the same way.
    - Findings follow `verification-policy.md → Validator budget` (a blocking defect needs a clean confirming run on the changed state; style noise does not start another loop; budget exhausted = unverified).
 3. `auto`/`off` allow delivery with these limitations; `required` leaves the dependent verification incomplete. A transactional / metadata / public-API change without Gate 2 needs a follow-up validation run.
 
