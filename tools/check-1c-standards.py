@@ -24,9 +24,12 @@ BSL Language Server там, где такая диагностика есть; �
 Предупреждают (WARNING, эвристики без синтаксического дерева и типов — решение за ревью):
   MissingParameterDescription, MissingReturnedValueDescription
                                 в описании экспортного метода нет раздела параметров или возвращаемого значения (453);
-  NotLocalizedString            текст пользователю не обёрнут в НСтр() (761, 764);
+  NotLocalizedString            текст пользователю не обёрнут в НСтр() (761, 764): литерал с русским текстом в вызовах
+                                вывода, в ВызватьИсключение, в заголовках и в переменных текста ошибки или сообщения;
   ReadingAttributeFromDatabase  реквизит через точку от ссылки или ПолучитьОбъект() ради реквизита (496);
-  CreateQueryInCycle            запрос или поиск в базе внутри цикла.
+                                Строка(<ссылка>) не ловится — без типов не отличить от Строка(<значение>);
+  CreateQueryInCycle            запрос, поиск в базе, ПолучитьОбъект(), менеджер записи внутри цикла, а также вызов
+                                в цикле метода этого же модуля, который выполняет запрос.
 
 Запуск:
   python3 -I tools/check-1c-standards.py <каталог исходников>               все файлы каталога
@@ -90,12 +93,15 @@ SELECT_ALL_RE = re.compile(
     r"|(?<!\w)\w+\.\*(?=\s*(?:,|ИЗ\b|FROM\b|ПОМЕСТИТЬ\b|INTO\b))", FLAGS)
 LOOP_OPEN_RE = re.compile(NOT_MEMBER + r"(?:Цикл|Do)\b", FLAGS)
 LOOP_CLOSE_RE = re.compile(NOT_MEMBER + r"(?:КонецЦикла|EndDo)\b", FLAGS)
-QUERY_IN_LOOP_RE = re.compile(
+QUERY_RE = re.compile(
     r"(?:Новый|New)\s+(?:Запрос|Query)\b"
     r"|\w*(?:Запрос|Query)\w*\s*\.\s*(?:Выполнить|ВыполнитьПакет|ВыполнитьПакетСПромежуточнымиДанными"
-    r"|Execute|ExecuteBatch|ExecuteBatchWithIntermediateData)\s*\("
-    r"|\.\s*(?:НайтиПоКоду|НайтиПоНаименованию|НайтиПоРеквизиту|НайтиПоНомеру"
-    r"|FindByCode|FindByDescription|FindByAttribute|FindByNumber)\s*\(", FLAGS)
+    r"|Execute|ExecuteBatch|ExecuteBatchWithIntermediateData)\s*\(", FLAGS)
+# Обращения к базе помимо запроса: поиск по реквизиту, чтение объекта и записи регистра менеджером записи.
+DB_READ_RE = re.compile(
+    r"\.\s*(?:НайтиПоКоду|НайтиПоНаименованию|НайтиПоРеквизиту|НайтиПоНомеру|ПолучитьОбъект|СоздатьМенеджерЗаписи"
+    r"|FindByCode|FindByDescription|FindByAttribute|FindByNumber|GetObject|CreateRecordManager)\s*\(", FLAGS)
+CALL_RE = re.compile(NOT_MEMBER + r"(\w+)\s*\(")
 DEREF_RE = re.compile(
     r"\.\s*(?:ПолучитьОбъект|GetObject)\s*\(\s*\)\s*\.\s*(\w+)\b(?!\s*\()"
     r"|(?<!\w)(\w*Ссылка|Ref)\s*\.\s*(\w+)\b(?!\s*\()", FLAGS)
@@ -104,7 +110,10 @@ USER_TEXT_RE = re.compile(
     r"|" + NOT_MEMBER + r"(?:Сообщить|Предупреждение|Вопрос|ПоказатьПредупреждение|ПоказатьВопрос"
     r"|ПоказатьОповещениеПользователя|Состояние)\s*\("
     r"|\.\s*СообщитьПользователю\s*\("
-    r"|\.\s*(?:Заголовок|Подсказка)\s*=", FLAGS)
+    r"|\.\s*(?:Заголовок|Подсказка)\s*="
+    r"|(?<!\w)\w*(?:Текст(?:Ошибки|Сообщения|Предупреждения|Вопроса)|ОписаниеОшибки|СообщениеОбОшибке)\w*\s*="
+    r"|(?<!\w)(?!\w*(?:Запрос|Query|Схем))\w+\s*\.\s*Текст\s*=", FLAGS)
+QUERY_TEXT_RE = re.compile(r"(?<!\w)(?:ВЫБРАТЬ|SELECT|УНИЧТОЖИТЬ|DROP)(?!\w)")
 NSTR_RE = re.compile(r"(?<!\w)(?:НСтр|NStr)\s*\(", FLAGS)
 PROSE_RE = re.compile(r"[А-Яа-яЁё]{2,}\s+[А-Яа-яЁё]{2,}")
 COMMENTED_CODE_RE = re.compile(
@@ -316,7 +325,8 @@ def check_bsl(rel, text, ctx):
             if m:
                 add("UsingModalWindows", idx, f"{m.group(1)}: {snippet(raw)}")
         m = USER_TEXT_RE.search(code)
-        if m and not is_def and not NSTR_RE.search(code) and PROSE_RE.search(strs[m.start():]):
+        if (m and not is_def and not NSTR_RE.search(code) and PROSE_RE.search(strs[m.start():])
+                and not QUERY_TEXT_RE.search(strs)):
             add("NotLocalizedString", idx, snippet(raw))
         if not is_def:
             for m in DEREF_RE.finditer(code):
@@ -346,6 +356,9 @@ def check_bsl(rel, text, ctx):
         add("SelectAll", idx, snippet(m.group(0)))
 
     client_module = ctx.client_only_module(rel)
+    # Методы модуля, которые сами выполняют запрос: их вызов в цикле — тоже запрос в цикле (один уровень вложенности).
+    querying = {m.name.casefold() for m in methods
+                if any(QUERY_RE.search(lines[k][1]) for k in range(m.start + 1, m.end + 1))}
     prefix_required = False
     if ctx.is_extension and ctx.prefix:
         prefix_required = bool(ctx.owner_adopted(rel))
@@ -368,8 +381,12 @@ def check_bsl(rel, text, ctx):
             if SAFE_MODE_RE.search(code):
                 safe = True
             depth = max(0, depth - len(LOOP_CLOSE_RE.findall(code)))
-            if depth > 0 and QUERY_IN_LOOP_RE.search(code):
-                add("CreateQueryInCycle", idx, f"метод {m.name}: {snippet(lines[idx][0])}")
+            if depth > 0:
+                called = next((c.group(1) for c in CALL_RE.finditer(code) if c.group(1).casefold() in querying), None)
+                if QUERY_RE.search(code) or DB_READ_RE.search(code):
+                    add("CreateQueryInCycle", idx, f"метод {m.name}: {snippet(lines[idx][0])}")
+                elif called:
+                    add("CreateQueryInCycle", idx, f"метод {m.name}: вызов {called} с запросом внутри")
             depth += len(LOOP_OPEN_RE.findall(code))
 
     # Подавления: комментарий действует на свою строку, а стоящий отдельно — на следующую строку кода.

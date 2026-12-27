@@ -201,6 +201,52 @@ class BslChecks(Base):
         res = self.run_check()
         self.assertEqual(self.findings(res), [f"ERROR PublicMethodsDescription {MODULE}:1"])
 
+    def test_not_localized_error_and_message_texts(self):
+        self.write(MODULE, "Процедура А()\n"
+                           "\tТекстОшибки = \"Документ не найден\";\n"
+                           "\tТекстОшибкиКласса = \"Приемник не принимает класс \" + Класс;\n"
+                           "\tСообщение.Текст = \"Запись не выполнена\";\n"
+                           "\tТекстСообщения = НСтр(\"ru = 'Запись не выполнена'\");\n"
+                           "\tТекстОшибки = \"not_found\";\n"
+                           "\tЗапрос.Текст = \"ВЫБРАТЬ Товары.Ссылка КАК Ссылка ИЗ Справочник.Товары КАК Товары\";\n"
+                           "\tТекстОшибкиЗапроса = \"ВЫБРАТЬ ПЕРВЫЕ 1 ИСТИНА ИЗ Справочник.Товары КАК Товары\";\n"
+                           "\tИмяСобытия = \"Обмен данными\";\n"
+                           "КонецПроцедуры\n")
+        res = self.run_check()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.findings(res), [f"WARNING NotLocalizedString {MODULE}:{line}" for line in (2, 3, 4)])
+
+    def test_database_reads_in_loop(self):
+        self.write(MODULE, "Функция Остаток(Товар)\n"
+                           "\tЗапрос = Новый Запрос;\n"
+                           "\tВозврат Запрос.Выполнить().Выгрузить();\n"
+                           "КонецФункции\n\n"
+                           "Функция БезЗапроса(Товар)\n"
+                           "\tВозврат Товар;\n"
+                           "КонецФункции\n\n"
+                           "Процедура Обход(Таблица)\n"
+                           "\tНачальный = Остаток(Неопределено);\n"
+                           "\tДля Каждого Стр Из Таблица Цикл\n"
+                           "\t\tЗапись = РегистрыСведений.Очередь.СоздатьМенеджерЗаписи();\n"
+                           "\t\tЗапись.Прочитать();\n"
+                           "\t\tОбъект = Стр.Товар.ПолучитьОбъект();\n"
+                           "\t\tКоличество = Остаток(Стр.Товар);\n"
+                           "\t\tТовар = БезЗапроса(Стр.Товар);\n"
+                           "\tКонецЦикла;\n"
+                           "\tКонечный = Остаток(Неопределено);\n"
+                           "КонецПроцедуры\n")
+        res = self.run_check()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.findings(res), [f"WARNING CreateQueryInCycle {MODULE}:{line}" for line in (13, 15, 16)])
+        self.assertIn("вызов Остаток с запросом внутри", res.stdout)
+
+    def test_message_object_method_is_not_deprecated_message(self):
+        self.write(MODULE, "Процедура А()\n\tСообщение = Новый СообщениеПользователю;\n"
+                           "\tСообщение.Текст = НСтр(\"ru = 'Запись не выполнена'\");\n\tСообщение.Сообщить();\n"
+                           "КонецПроцедуры\n")
+        res = self.run_check()
+        self.assertEqual((res.returncode, res.stdout), (0, ""), res.stderr)
+
     def test_modal_calls_allowed_when_configuration_uses_modality(self):
         self.write(MODULE, "Процедура А()\n\tПредупреждение(Текст);\nКонецПроцедуры\n")
         self.assertEqual(self.findings(self.run_check()), [f"ERROR UsingModalWindows {MODULE}:2"])
