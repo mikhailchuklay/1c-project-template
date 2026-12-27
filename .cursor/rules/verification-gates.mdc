@@ -9,16 +9,17 @@ alwaysApply: false
 >
 > | Line | Section | Read when |
 > |---|---|---|
-> | 29 | Gate execution and evidence reuse | any gate: when evidence can be reused |
-> | 49 | Hard gates — run on every full-cycle change | list of mandatory gates |
-> | 55 | Gate 1 — Syntax (`syntaxcheck`) | after writing BSL |
-> | 65 | Gate 2 — Logic & performance (`check_1c_code`) | after writing BSL |
-> | 72 | Gate 3 — Style & ITS compliance (`review_1c_code`) | after writing BSL |
-> | 79 | Graceful degradation for Gates 1–3 — when a validator is not exposed | a validator MCP is missing |
-> | 96 | Gate 3a — Live-IB smoke check (conditional, `1c-data-mcp`) | checking results in a dev/test infobase |
-> | 119 | Gate 4 — Impact analysis (only when public surface changed) | changed an export method or metadata used elsewhere |
-> | 147 | Gate 5 — Metadata XML validation (only when XML was edited) | after editing metadata XML |
-> | 159 | Gate 6 — Platform batch check (only when the change reaches an infobase) | before loading into an infobase |
+> | 30 | Gate execution and evidence reuse | any gate: when evidence can be reused |
+> | 50 | Hard gates — run on every full-cycle change | list of mandatory gates |
+> | 56 | Gate 1 — Syntax (`syntaxcheck`) | after writing BSL |
+> | 66 | Gate 2 — Logic & performance (`check_1c_code`) | after writing BSL |
+> | 73 | Gate 3 — Style & ITS compliance (`review_1c_code`) | after writing BSL |
+> | 80 | Graceful degradation for Gates 1–3 — when a validator is not exposed | a validator MCP is missing |
+> | 97 | Gate 3a — Live-IB smoke check (conditional, `1c-data-mcp`) | checking results in a dev/test infobase |
+> | 120 | Gate 4 — Impact analysis (only when public surface changed) | changed an export method or metadata used elsewhere |
+> | 148 | Gate 5 — Metadata XML validation (only when XML was edited) | after editing metadata XML |
+> | 160 | Gate 6 — Platform batch check (only when the change reaches an infobase) | before loading into an infobase |
+> | 175 | Gate 7 — Standards static check (`tools/check-1c-standards.py`) | before delivery; a finding of `check-1c-standards` in the release gate |
 
 **When to load this file:** before validating or declaring a BSL / metadata change done. Determine depth and promotion triggers first via `verification-policy.md`.
 
@@ -170,3 +171,27 @@ platform / modes, process exit code, log path and `/DumpResult` code. Reuse it o
 artifact and relevant target state still match; a later load or source edit invalidates it.
 
 **When the trigger fired but the gate could not run** (no `PLATFORM_PATH` / `INFOBASE_PATH`, or the base is production and no dev/test copy is available), record one line under **Risks**: *"Gate 6 not run — `<reason>`; extension applicability was not verified against an infobase."* Delivery is not blocked, but an extension change delivered without it must be flagged as unverified against a real base. This gate never substitutes for Gates 1–5.
+
+### Gate 7 — Standards static check (`tools/check-1c-standards.py`)
+
+Mechanical requirements of the 1C development standards and of «1С:Совместимо» are checked by a script, not by eye. It reads the source dump (`*.bsl`, metadata `*.xml`), needs only `python3` and `git`, and runs in seconds without an infobase. `tools/release-gate.sh` runs it in both modes as the step `check-1c-standards`; run it yourself before delivery:
+
+```bash
+python3 -I tools/check-1c-standards.py src/cfe/<EXTENSION_NAME> --base <base commit>   # or src/cf
+```
+
+With `--base` only files changed in `<base>..HEAD` are checked and only findings that are **new** against the same files at the base commit are reported — vendor code on support and old findings never count. Without `--base` the whole directory is checked. Exit code: 0 — no blocking findings, 1 — blocking findings, 2 — launch error.
+
+- **Blocking (`ERROR`)**: `LineLength` (120), `UsingGoto`, `CommentedCode`, `PublicMethodsDescription`, `MissingCodeTryCatchEx`, `ExecuteExternalCode` (no `УстановитьБезопасныйРежим(Истина)` earlier in the same server method), `DeprecatedMessage`, `UsingModalWindows` (off when `Configuration.xml` has `ModalityUseMode` = `Use`), `SelectAll`, `MetadataObjectNameLength` (80), `MdoSynonymEmpty`, `ExtensionPrefix`, `SuppressionWithoutReason`.
+- **Warnings (`WARNING`)** — heuristics without a syntax tree or types, reported and left to review: `MissingParameterDescription`, `MissingReturnedValueDescription`, `NotLocalizedString` (Russian prose literal in output calls, `ВызватьИсключение`, titles, error/message text variables), `ReadingAttributeFromDatabase` (`<…Ссылка>.Attribute`, `ПолучитьОбъект().Attribute`; `Строка(<ref>)` is not detected), `CreateQueryInCycle` (query, find, `ПолучитьОбъект()`, record manager in a loop, and a loop call of a same-module method that runs a query; calls into other modules are not traced). List every new warning in the delivery report with a decision (fixed / justified); a warning is not a pass by itself.
+
+Codes match BSL Language Server diagnostic keys where one exists; decode a code and its standard with `v8std_explain_diagnostics`.
+
+**Fix first, suppress last.** A finding is suppressed only when the standard itself allows the case, and always with a reason:
+
+- one finding — a comment on the same line or on the line above: `// check-1c:ignore <Code> — <reason>`;
+- by file, including metadata XML where no comment is possible — a line in `.1c-standards-accepted.txt` in the project root: `<Code> <file or * pattern> [part of the description] # <reason>`. A project-wide exception (an ordinary-application project where `Сообщить` and modal calls are the platform's regular means) is one line with the `*` pattern.
+
+A suppression without a reason is itself a blocking finding (`SuppressionWithoutReason`). Suppressed findings stay in the output with the reason, so the reviewer sees each one. Never suppress to get a green gate, and never add a suppression for code outside the task.
+
+The script does not replace Gates 1–3: it has no syntax tree, no types and no knowledge of the infobase. Not covered — timeouts of external connections, transaction pairing, `ОбменДанными.Загрузка`, and every judgement item of the code review.
