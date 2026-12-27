@@ -21,6 +21,10 @@ steps:
     image: python:3.12-bookworm
     commands:
       - python3 tools/tests/test_dsh_setup.py
+  - name: update-from-template
+    image: python:3.12-bookworm
+    commands:
+      - python3 tools/tests/test_update_from_template.py
   - name: check-bsl-calls
     image: python:3.12-bookworm
     commands:
