@@ -12,6 +12,8 @@ if [[ -z "${UFT_SELF_COPY:-}" ]]; then
 	UFT_SELF_COPY="$_uft_copy" exec bash "$_uft_copy" "$@"
 fi
 trap 'rm -f "$UFT_SELF_COPY"' EXIT
+# Параметры запуска: с ними прогон продолжает версия скрипта из шаблона (см. ниже «Скрипт изменился в шаблоне»).
+UFT_ARGS=("$@")
 
 usage() {
 	cat <<'EOF'
@@ -172,7 +174,10 @@ if ((CHECK)); then run_check; fi
 check_protocol
 step "Template cache: $CACHE"
 step "URL: $TEMPLATE_URL  ref: $REF"
-if [[ -d "$CACHE/.git" ]]; then
+if [[ -n "${UFT_REEXEC:-}" ]]; then
+	# Прогон продолжен версией скрипта из шаблона: кэш только что обновлён, второй раз не загружается.
+	[[ -d "$CACHE/.git" ]] || { echo "ERROR: template cache $CACHE is missing after restart" >&2; exit 2; }
+elif [[ -d "$CACHE/.git" ]]; then
 	git -C "$CACHE" fetch --depth 1 origin "$REF"
 	git -C "$CACHE" checkout -q -B sync FETCH_HEAD
 else
@@ -181,6 +186,18 @@ else
 		{ git clone --depth 1 "$TEMPLATE_URL" "$CACHE" &&
 			git -C "$CACHE" fetch --depth 1 origin "$REF" &&
 			git -C "$CACHE" checkout -q -B sync FETCH_HEAD; }
+fi
+
+# Скрипт изменился в шаблоне. Список копируемых файлов записан в самом скрипте: прежняя копия не знает файлов,
+# добавленных в шаблоне, и проект получал их только со второго прогона, а первый завершался «Done» (#193).
+# Поэтому прогон продолжает версия из шаблона — с теми же параметрами и уже обновлённым кэшем.
+UFT_NEW_SELF="$CACHE/tools/update-from-template.sh"
+if [[ -z "${UFT_REEXEC:-}" && -f "$UFT_NEW_SELF" ]] && ! cmp -s "$UFT_NEW_SELF" "$UFT_SELF_COPY"; then
+	step "Script changed in the template - restarting with the template version"
+	_uft_new="$(mktemp "${TMPDIR:-/tmp}/update-from-template.XXXXXX")"
+	cp "$UFT_NEW_SELF" "$_uft_new"
+	rm -f "$UFT_SELF_COPY" || true
+	UFT_SELF_COPY="$_uft_new" UFT_REEXEC=1 exec bash "$_uft_new" ${UFT_ARGS[@]+"${UFT_ARGS[@]}"}
 fi
 
 PLATFORM_EXCLUDE=(1c-platform-tools 1c-platform-tools-config 1c-platform-tools-configuration

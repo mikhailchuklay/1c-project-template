@@ -45,6 +45,9 @@ BSL Language Server там, где такая диагностика есть; �
   // check-1c:ignore LineLength — текст запроса к внешней системе, перенос ломает подпись
 Подавление по файлу (в том числе для XML, где комментария нет) — строка в файле --accepted:
   <код> <файл или шаблон *> [часть описания] # причина
+Файл в строке --accepted — путь от каталога исходников (действует в каждом проверяемом каталоге, где такой путь есть)
+либо путь от каталога, где лежит сам файл --accepted (обычно корень проекта): «src/cfe/<расширение>/*» действует только
+в этом каталоге исходников. Так в проекте с несколькими конфигурациями исключение одной не подавляет находки другой.
 Причина обязательна в обоих случаях: подавление без причины само становится блокирующей находкой.
 """
 import argparse
@@ -482,19 +485,31 @@ def load_accepted(path):
     return rules
 
 
-def apply_accepted(findings, rules):
+def accepted_scope(root, accepted):
+    """Путь каталога исходников от каталога файла принятых находок с «/» на конце; пусто — каталог не внутри него."""
+    try:
+        rel = root.resolve().relative_to(accepted.resolve().parent).as_posix()
+    except ValueError:
+        return ""
+    return "" if rel == "." else rel + "/"
+
+
+def apply_accepted(findings, rules, scope=""):
     result = []
     for f in findings:
         if f.level != SUPPRESSED and f.code != "SuppressionWithoutReason":
             for code, pattern, part, reason in rules:
-                if code == f.code and fnmatch.fnmatchcase(f.path, pattern) and part in f.detail:
+                # Шаблон — путь от каталога исходников либо, чтобы различать каталоги проекта, от каталога файла (#193).
+                matched = fnmatch.fnmatchcase(f.path, pattern) or \
+                    (scope and fnmatch.fnmatchcase(scope + f.path, pattern))
+                if code == f.code and matched and part in f.detail:
                     f = f._replace(level=SUPPRESSED, reason=reason)
                     break
         result.append(f)
     return result
 
 
-def scan(files, read, prefix, rules):
+def scan(files, read, prefix, rules, scope=""):
     ctx = Context(read, prefix)
     findings = []
     for rel in files:
@@ -505,7 +520,7 @@ def scan(files, read, prefix, rules):
             findings.extend(check_bsl(rel, text, ctx))
         elif rel.endswith(".xml"):
             findings.extend(check_xml(rel, text, ctx))
-    return apply_accepted(findings, rules)
+    return apply_accepted(findings, rules, scope)
 
 
 def cached(fn):
@@ -566,9 +581,11 @@ def main():
     if accepted is None and pathlib.Path(ACCEPTED_DEFAULT).is_file():
         accepted = pathlib.Path(ACCEPTED_DEFAULT)
     rules = []
+    scope = ""
     if accepted is not None:
         try:
             rules = load_accepted(accepted)
+            scope = accepted_scope(root, accepted)
         except (OSError, ValueError) as exc:
             print(exc, file=sys.stderr)
             return 2
@@ -580,8 +597,8 @@ def main():
             print(f"git diff {args.base} HEAD: {res.stderr.decode('utf-8', errors='replace').strip()}", file=sys.stderr)
             return 2
         files = sorted(p for p in res.stdout.decode("utf-8").split("\0") if p.endswith((".bsl", ".xml")))
-        head = scan(files, fs_reader(root), args.prefix, rules)
-        base = scan(files, git_reader(root, args.base), args.prefix, rules)
+        head = scan(files, fs_reader(root), args.prefix, rules, scope)
+        base = scan(files, git_reader(root, args.base), args.prefix, rules, scope)
         budget = collections.Counter(key(f) for f in base if f.level != SUPPRESSED)
         findings = []
         for f in head:
@@ -589,19 +606,19 @@ def main():
                 budget[key(f)] -= 1  # находка была и в базе — не новая
                 continue
             findings.append(f)
-        scope = f"изменённых файлов: {len(files)}, находок в них в базе {args.base[:12]}: " \
+        summary = f"изменённых файлов: {len(files)}, находок в них в базе {args.base[:12]}: " \
                 f"{sum(1 for f in base if f.level != SUPPRESSED)}, новых"
     else:
         files = sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.suffix in (".bsl", ".xml"))
-        findings = scan(files, fs_reader(root), args.prefix, rules)
-        scope = f"файлов: {len(files)}, находок"
+        findings = scan(files, fs_reader(root), args.prefix, rules, scope)
+        summary = f"файлов: {len(files)}, находок"
 
     for level in (ERROR, WARNING, SUPPRESSED):
         for f in findings:
             if f.level == level:
                 print(fmt(f))
     count = collections.Counter(f.level for f in findings)
-    print(f"{scope}: блокирующих {count[ERROR]}, предупреждений {count[WARNING]}, подавлено {count[SUPPRESSED]}",
+    print(f"{summary}: блокирующих {count[ERROR]}, предупреждений {count[WARNING]}, подавлено {count[SUPPRESSED]}",
           file=sys.stderr)
     return 1 if count[ERROR] else 0
 

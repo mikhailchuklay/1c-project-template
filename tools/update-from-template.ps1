@@ -257,7 +257,10 @@ Test-ProtocolMajor
 Write-Step "Template cache: $cache"
 Write-Step "URL: $TemplateUrl  ref: $Ref"
 
-if (Test-Path (Join-Path $cache '.git')) {
+if ($env:UFT_REEXEC) {
+    # The run is continued by the template's version of this script: the cache was refreshed a moment ago.
+    if (-not (Test-Path (Join-Path $cache '.git'))) { throw "template cache $cache is missing after restart" }
+} elseif (Test-Path (Join-Path $cache '.git')) {
     $prevEa = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     git -C $cache fetch --depth 1 origin $Ref 2>&1 | Out-Host
@@ -290,6 +293,28 @@ if (Test-Path (Join-Path $cache '.git')) {
     }
     $ErrorActionPreference = $prevEa
     if ($cloneCode -ne 0) { throw "git clone failed ($cloneCode)" }
+}
+
+# The script changed in the template. The list of copied files lives in this script, so the previous copy does
+# not know files added in the template: a project used to get them only on a second run while the first one
+# ended with "Done" (#193). The run therefore continues with the template's version, same parameters, same cache.
+$newSelf = Join-Path $cache 'tools\update-from-template.ps1'
+if (-not $env:UFT_REEXEC -and $PSCommandPath -and (Test-Path $newSelf) -and
+    (Get-FileHash -Algorithm SHA256 $newSelf).Hash -ne (Get-FileHash -Algorithm SHA256 $PSCommandPath).Hash) {
+    Write-Step "Script changed in the template - restarting with the template version"
+    $selfCopy = Join-Path $tempRoot ("update-from-template." + [guid]::NewGuid().ToString('N') + '.ps1')
+    Copy-Item -Path $newSelf -Destination $selfCopy -Force
+    $restartArgs = @{ ProjectRoot = $ProjectRoot; TemplateUrl = $TemplateUrl; Ref = $Ref; Report = $Report
+        SkipAgentsMd = $SkipAgentsMd; SkipDevEnvExample = $SkipDevEnvExample; DryRun = $DryRun }
+    $env:UFT_REEXEC = '1'
+    $global:LASTEXITCODE = 0
+    try {
+        & $selfCopy @restartArgs
+    } finally {
+        $env:UFT_REEXEC = $null
+        Remove-Item -Path $selfCopy -Force -ErrorAction SilentlyContinue
+    }
+    exit $LASTEXITCODE
 }
 
 $platformExclude = @(

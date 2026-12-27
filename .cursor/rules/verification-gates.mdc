@@ -212,7 +212,7 @@ Codes match BSL Language Server diagnostic keys where one exists; decode a code 
 **Fix first, suppress last.** A finding is suppressed only when the standard itself allows the case, and always with a reason:
 
 - one finding — a comment on the same line or on the line above: `// check-1c:ignore <Code> — <reason>`;
-- by file, including metadata XML where no comment is possible — a line in `.1c-standards-accepted.txt` in the project root: `<Code> <file or * pattern> [part of the description] # <reason>`. A project-wide exception (an ordinary-application project where `Сообщить` and modal calls are the platform's regular means) is one line with the `*` pattern.
+- by file, including metadata XML where no comment is possible — a line in `.1c-standards-accepted.txt` in the project root: `<Code> <file or * pattern> [part of the description] # <reason>`. A project-wide exception (an ordinary-application project where `Сообщить` and modal calls are the platform's regular means) is one line with the `*` pattern. The file is a path from the checked source directory (applies in every source directory that has it) or a path from the project root: `src/cfe/<extension>/*` applies to that source directory only — in a project with several configurations write the exception of one of them this way, so it does not hide findings of another.
 
 A suppression without a reason is itself a blocking finding (`SuppressionWithoutReason`). Suppressed findings stay in the output with the reason, so the reviewer sees each one. Never suppress to get a green gate, and never add a suppression for code outside the task.
 

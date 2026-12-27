@@ -287,6 +287,29 @@ class Suppression(Base):
         res = self.run_check(root="src")
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
 
+    def test_accepted_path_from_project_root_limits_rule_to_one_source_directory(self):
+        # Два каталога исходников с одинаковыми относительными путями: исключение одного не действует в другом (#193).
+        module = "Процедура П()\n\tСообщить(\"x\");\nКонецПроцедуры\n"
+        self.write("src/main/" + MODULE, module)
+        self.write("src/ext/" + MODULE, module)
+        self.write(".1c-standards-accepted.txt",
+                   "DeprecatedMessage src/main/* # обычное приложение, окно сообщений — штатный вывод\n")
+        res = self.run_check(root="src/main")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.findings(res), [f"SUPPRESSED DeprecatedMessage {MODULE}:2"])
+        res = self.run_check(root="src/ext")
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertEqual(self.findings(res), [f"ERROR DeprecatedMessage {MODULE}:2"])
+
+    def test_accepted_path_from_source_directory_still_applies_everywhere(self):
+        module = "Процедура П()\n\tСообщить(\"x\");\nКонецПроцедуры\n"
+        self.write("src/main/" + MODULE, module)
+        self.write("src/ext/" + MODULE, module)
+        self.write(".1c-standards-accepted.txt", "DeprecatedMessage CommonModules/* # вывод в окно сообщений\n")
+        for root in ("src/main", "src/ext"):
+            res = self.run_check(root=root)
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
     def test_accepted_line_without_reason_is_launch_error(self):
         self.write(MODULE, GOOD_MODULE)
         self.write("accepted.txt", "DeprecatedMessage CommonModules/*\n")
