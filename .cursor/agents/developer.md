@@ -39,7 +39,7 @@ Handoff in / out — `.cursor/rules/subagent-core.mdc → Handoff in / out (impl
 7. Validate every touched module with the gates selected by `.cursor/rules/verification-policy.mdc`, in `syntaxcheck` → `check_1c_code` → `review_1c_code` order; use that policy's depth, promotion floor and retry budget.
 8. When callers, metadata or forms are affected — `trace_call_chain` for routine callers, `trace_impact` / `graph_dependencies` for object dependencies.
 9. Internal review (`standards(name="dev-standards-code-style") §8`), fix, and report in the structure below.
-10. Project with `tools/release-gate.sh`: during the work run only the intermediate gate (`--quick`); the full gate runs once on the final head after the code review — `docs/headless-agent.md`, «Сначала ревью кода, потом полный гейт».
+10. Project with `tools/release-gate.sh`: during the work run only the intermediate gate (`--quick`); the full gate runs once on the final head after the code review; a module-text fix made after a passed full gate is rechecked with `--delta` (the script picks the modes, a refusal means a full gate) — `docs/headless-agent.md`, «Сначала ревью кода, потом полный гейт».
 
 ## Done Criteria
 
