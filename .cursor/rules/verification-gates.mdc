@@ -20,7 +20,7 @@ alwaysApply: false
 > | 140 | Gate 4 — Impact analysis (only when public surface changed) | changed an export method or metadata used elsewhere |
 > | 168 | Gate 5 — Metadata XML validation (only when XML was edited) | after editing metadata XML |
 > | 180 | Gate 6 — Platform batch check (only when the change reaches an infobase) | before loading into an infobase |
-> | 195 | Gate 7 — Standards static check (`tools/check-1c-standards.py`) | before delivery; a finding of `check-1c-standards` in the release gate |
+> | 197 | Gate 7 — Standards static check (`tools/check-1c-standards.py`) | before delivery; a finding of `check-1c-standards` in the release gate |
 
 **When to load this file:** before validating or declaring a BSL / metadata change done. Determine depth and promotion triggers first via `verification-policy.md`.
 
@@ -189,6 +189,8 @@ Execution and pass criterion — `.cursor/rules/designer-batch-checks.mdc`: firs
 Evidence includes the artifact fingerprint and source-to-IB match, target configuration / extension,
 platform / modes, process exit code, log path and `/DumpResult` code. Reuse it only while the
 artifact and relevant target state still match; a later load or source edit invalidates it.
+
+**Intermediate vs. full run of `tools/release-gate.sh`.** While the work is in progress and before the architect's code review, run the gate with `--quick`: fast steps, the load, and `/CheckModules` of the extension in the reduced mode set the project defines (`RELEASE_GATE_QUICK_CHECK_MODES`). Its report (`out/release-gate-quick.json`, `"quick": true`) is intermediate evidence only — never delivery, merge or release evidence. The full gate (all client modes, `/CheckCanApplyConfigurationExtensions`, build and checksum) runs once, on the final head, after the code review left no code remarks; it is not rerun for every review round. `tools/release-gate.sh --verify-report` is the single acceptance check of a full report: exit code 0 only for a full PASS report whose product directory tree equals that of the checked head — commits outside the product directory keep the report valid, any source change invalidates it. A step recorded as `SKIPPED` with `skip_ok` («пропущен: расширение не менялось») was not run and is not a pass; report it as not run.
 
 **When the trigger fired but the gate could not run** (no `PLATFORM_PATH` / `INFOBASE_PATH`, or the base is production and no dev/test copy is available), record one line under **Risks**: *"Gate 6 not run — `<reason>`; extension applicability was not verified against an infobase."* Delivery is not blocked, but an extension change delivered without it must be flagged as unverified against a real base. This gate never substitutes for Gates 1–5.
 

@@ -8,7 +8,8 @@
   #157 — предел запуска 90 минут по умолчанию и из настройки контура, «превышен предел N с» в отчёте;
   #170 — хвост /Out при отказе загрузки; main-config без перечня файлов — код 2;
   #171 — шаг bin-files отклоняет добавленные и изменённые Ext/Form.bin и Ext/Interface.bin без --bin-exported;
-  #158 — результат привязан к дереву каталога продукта: тяжёлые шаги не повторяются после документального коммита.
+  #158 — результат привязан к дереву каталога продукта: тяжёлые шаги не повторяются после документального коммита;
+  #196 — промежуточный прогон --quick, сверка отчёта --verify-report, пропуск проверки модулей неизменённого расширения.
 """
 import json
 import os
@@ -37,6 +38,13 @@ done
 items=""
 [[ -n "$list" ]] && items="$(paste -sd'|' "$list")"
 printf '%s\t%s\n' "$cmd" "$items" >>"$FAKE_LOG"
+if [[ "$cmd" == CheckModules ]]; then
+	modes=""
+	for a in "${args[@]}"; do
+		case "$a" in -ThinClient | -WebClient | -Server | -ExternalConnection | -ThickClientManagedApplication) modes+="${modes:+|}$a" ;; esac
+	done
+	printf 'CheckModulesModes\t%s\n' "$modes" >>"$FAKE_LOG"
+fi
 case "${FAKE_MODE:-ok}:$cmd" in
 	sleep:CheckModules | sleep:DumpCfg) exec sleep 60 ;;
 	segv:DumpCfg) exit 139 ;;  # клиент убит SIGSEGV: /Out и /DumpResult не записаны
@@ -48,6 +56,13 @@ case "${FAKE_MODE:-ok}:$cmd" in
 			exit 1
 		fi ;;
 esac
+# Замечания /CheckModules из файла теста: как платформа, код 1 и строки в /Out; у второй проверки /Out не пуст.
+[[ "$cmd" == CheckCanApply && -n "${FAKE_FINDINGS:-}" ]] && echo "Ошибок не обнаружено" >"$out"
+if [[ "$cmd" == CheckModules && -n "${FAKE_FINDINGS:-}" ]]; then
+	cat "$FAKE_FINDINGS" >"$out"
+	echo 1 >"$res"
+	exit 1
+fi
 [[ -n "$dump" ]] && echo cf >"$dump"
 echo 0 >"$res"
 exit 0
@@ -162,7 +177,7 @@ class MainConfigLoad(GateCase):
         res, data = self.gate("--load", "--base", self.base, "--files", "src/cf/*", FAKE_MODE="strict")
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         self.assertEqual(data["result"], "PASS")
-        self.assertEqual(data["gate_version"], 7)
+        self.assertEqual(data["gate_version"], 8)
         self.assertEqual(self.calls("Load"), [
             ["CommonForms/Общая.xml", "Documents/Заказ/Forms/ФормаДокумента.xml"],
             ["Documents/Заказ/Ext/ObjectModule.bsl"],
@@ -414,6 +429,289 @@ class ReuseByProductTree(GateCase):
         _, data = self.gate("--timeout", "600")
         self.assertEqual(self.heavy_calls(), [2, 2, 2], "другая команда шага — прежний результат не подходит")
         self.assertIsNone(data["reused_from"])
+
+
+class QuickRun(GateCase):
+    """#196: промежуточный прогон — быстрые шаги и /CheckModules в сокращённом составе; для сдачи не принимается."""
+
+    dev_env_extra = ExtensionTimeout.dev_env_extra
+    seed = ExtensionTimeout.seed
+    MODULE = "src/cfe/Расш1/CommonModules/Расш1_Общий/Ext/Module.bsl"
+    FULL_MODES = ["-ThinClient", "-WebClient", "-Server", "-ExternalConnection", "-ThickClientManagedApplication"]
+
+    def setUp(self):
+        super().setUp()
+        self.git("checkout", "-q", "-b", "task")
+        self.write(self.MODULE, "Процедура Тест() Экспорт\n\tКод = Ссылка.Код;\nКонецПроцедуры\n")
+        self.commit("правка расширения")
+
+    def quick(self, *args, **env):
+        res = self.run_tool("release-gate.sh", "--quick", *args, **env)
+        report = self.repo / "out" / "release-gate-quick.json"
+        return res, json.loads(report.read_text(encoding="utf-8")) if report.exists() else None
+
+    def verify(self, *args):
+        return self.run_tool("release-gate.sh", "--verify-report", *args)
+
+    def test_quick_runs_fast_steps_and_reduced_modes(self):
+        res, data = self.quick("--load")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual((data["result"], data["quick"], data["gate_version"]), ("PASS", True, 8))
+        self.assertEqual([s["name"] for s in data["steps"]],
+                         ["clean-tree", "conflict-markers", "check-bsl-calls", "bin-files", "check-1c-standards",
+                          "load", "check-modules"])
+        self.assertEqual(self.calls("CheckModulesModes"), [["-ThinClient", "-Server"]])
+        self.assertEqual(data["quick_check_modes"], "-ThinClient -Server")
+        self.assertEqual([c for c in ("CheckCanApply", "DumpCfg") if self.calls(c)], [], "сборки и check-can-apply нет")
+        self.assertEqual(len(self.calls("vrunner")), 2, "загрузка расширения и обновление БД")
+        self.assertEqual((data["cfe_path"], data["cfe_sha256"]), ("", ""))
+        for name in ("check-can-apply", "build-cfe", "sha256", "contains-main", "version"):
+            self.assertIn(name, data["not_run"])
+        text = (self.repo / "out" / "release-gate-quick.txt").read_text(encoding="utf-8")
+        self.assertTrue(text.startswith("release-gate --quick: PASS\nПРОМЕЖУТОЧНЫЙ ПРОГОН: для сдачи в review"), text)
+        self.assertFalse((self.repo / "out" / "release-gate.json").exists(), "отчёт полного гейта не создаётся")
+
+    def test_quick_modes_from_project_setting(self):
+        res, data = self.quick(RELEASE_GATE_QUICK_CHECK_MODES="-Server -ThickClientManagedApplication")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.calls("CheckModulesModes"), [["-Server", "-ThickClientManagedApplication"]])
+        self.assertEqual(data["quick_check_modes"], "-Server -ThickClientManagedApplication")
+
+    def test_quick_mode_outside_full_set_is_launch_error(self):
+        res, data = self.quick(RELEASE_GATE_QUICK_CHECK_MODES="-Server -ThickClientOrdinaryApplication")
+        self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+        self.assertIn("RELEASE_GATE_QUICK_CHECK_MODES", res.stderr)
+        self.assertIsNone(data)
+
+    def test_quick_rejects_release_keys(self):
+        for key in (["--baseline"], ["--cfe", str(self.tmp / "x.cfe")], ["--demo-bases", "demo"]):
+            res, _ = self.quick(*key)
+            self.assertEqual(res.returncode, 2, key)
+            self.assertIn("--quick не совмещается", res.stderr)
+        self.assertEqual(self.calls("CheckModules"), [])
+
+    def test_full_gate_without_key_is_unchanged(self):
+        res, data = self.gate()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.calls("CheckModulesModes"), [self.FULL_MODES])
+        self.assertEqual((data["quick"], data["not_run"], data["skipped_steps"]), (False, [], []))
+        self.assertEqual([s["name"] for s in data["steps"]],
+                         ["clean-tree", "contains-main", "conflict-markers", "version", "check-bsl-calls", "bin-files",
+                          "check-1c-standards", "check-modules", "check-can-apply", "build-cfe", "sha256"])
+        self.assertTrue((self.repo / "out" / "release-gate.txt").read_text(encoding="utf-8").startswith("release-gate: PASS\n"))
+
+    def test_quick_report_is_rejected_for_delivery(self):
+        res, _ = self.quick()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        # Полного отчёта нет: сверка по умолчанию говорит об этом и называет промежуточный.
+        res = self.verify()
+        self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+        self.assertIn("промежуточный out/release-gate-quick.json", res.stderr)
+        # Промежуточный отчёт, переданный явно, отклоняется.
+        res = self.verify("out/release-gate-quick.json")
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertIn("НЕДЕЙСТВИТЕЛЕН", res.stdout)
+        self.assertIn("отчёт промежуточный (--quick)", res.stdout)
+
+    def test_quick_does_not_touch_or_feed_full_report(self):
+        res, full = self.gate()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        res, _ = self.quick()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(json.loads((self.repo / "out" / "release-gate.json").read_text(encoding="utf-8")), full)
+        self.assertEqual(self.verify().returncode, 0)
+        # После промежуточного PASS полный гейт выполняет свои шаги сам: из промежуточного отчёта ничего не берётся.
+        (self.repo / "out" / "release-gate.json").unlink()
+        before = len(self.calls("CheckModules"))
+        res, data = self.gate()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIsNone(data["reused_from"])
+        self.assertEqual(len(self.calls("CheckModules")), before + 1)
+        self.assertEqual(self.calls("CheckModulesModes")[-1], self.FULL_MODES)
+
+    def test_quick_compares_with_full_baseline_as_subset(self):
+        """Базовая линия снята в пяти режимах; в промежуточном прогоне новая строка — та, которой в ней нет."""
+        old = "{ОбщийМодуль.Сосед.Модуль(5,1)}: Переменная не определена (Старая)"
+        findings = self.tmp / "findings.txt"
+        findings.write_text(old + "\n", encoding="utf-8")
+        self.git("checkout", "-q", "master")
+        res = self.run_tool("release-gate.sh", "--baseline", "--base", "master", FAKE_FINDINGS=str(findings))
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.git("checkout", "-q", "task")
+        res, data = self.quick("--base", "master", FAKE_FINDINGS=str(findings))
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.step(data, "check-modules")["status"], "PASS")
+        findings.write_text(old + "\n{ОбщийМодуль.Расш1_Общий.Модуль(2,1)}: Переменная не определена (Новая)\n", encoding="utf-8")
+        res, data = self.quick("--base", "master", "--force", FAKE_FINDINGS=str(findings))
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertIn("Переменная не определена (Новая)", "\n".join(self.step(data, "check-modules")["tail"]))
+
+
+class QuickRunMainConfig(GateCase):
+    """#196: промежуточный прогон в режиме main-config — быстрые шаги и загрузка, без полной проверки и сборки."""
+
+    platform = "8.3.27.1859"
+
+    def test_quick_skips_full_check_and_build(self):
+        self.change_form_and_object()
+        res = self.run_tool("release-gate.sh", "--quick", "--load", "--base", self.base, "--files", "src/cf/*",
+                            RELEASE_GATE_FULL_CHECK="1", RELEASE_GATE_CHECK_MODES="-ThinClient -Server")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        data = json.loads((self.repo / "out" / "release-gate-quick.json").read_text(encoding="utf-8"))
+        self.assertEqual((data["result"], data["quick"], data["full_check"]), ("PASS", True, False))
+        self.assertEqual([s["name"] for s in data["steps"]],
+                         ["clean-tree", "base", "conflict-markers", "diff-scope", "patch", "check-bsl-calls", "bin-files",
+                          "check-1c-standards", "load"])
+        self.assertEqual(self.calls("CheckModules"), [])
+        self.assertEqual(len(self.calls("Load")), 1)
+        self.assertEqual(self.step(data, "load")["load_lists"][0]["file"], "out/release-gate-quick/load-list.txt")
+        res = self.run_tool("release-gate.sh", "--quick", "--full-check", "--base", self.base, "--files", "src/cf/*")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("--quick не совмещается с --full-check", res.stderr)
+
+
+class VerifyReport(GateCase):
+    """#196: отчёт полного гейта действителен для головы, пока каталог продукта не менялся."""
+
+    dev_env_extra = ExtensionTimeout.dev_env_extra
+    seed = ExtensionTimeout.seed
+    MODULE = "src/cfe/Расш1/CommonModules/Расш1_Общий/Ext/Module.bsl"
+
+    def setUp(self):
+        super().setUp()
+        res, self.report = self.gate()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.gate_sha = self.report["sha_head"]
+
+    def verify(self, *args):
+        return self.run_tool("release-gate.sh", "--verify-report", *args)
+
+    def test_same_head_is_valid(self):
+        res = self.verify()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn(f"Отчёт гейта действителен для {self.gate_sha}", res.stdout)
+
+    def test_doc_commit_keeps_report_valid(self):
+        self.write("docs/заметка.md", "документация\n")
+        self.write("openspec/changes/задача/tasks.md", "- [x] сделано\n")
+        self.commit("документация")
+        head = self.git("rev-parse", "HEAD").strip()
+        calls = len(self.calls("CheckModules"))
+        res = self.verify()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn(f"Отчёт гейта действителен для {head}", res.stdout)
+        self.assertIn(f"Гейт шёл на {self.gate_sha}; после него коммитов: 1", res.stdout)
+        self.assertEqual(len(self.calls("CheckModules")), calls, "сверка ничего не запускает")
+
+    def test_module_change_invalidates_report(self):
+        self.write(self.MODULE, "Процедура Тест() Экспорт\n\tА = 1;\nКонецПроцедуры\n")
+        self.commit("правка модуля после гейта")
+        res = self.verify()
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertIn("НЕДЕЙСТВИТЕЛЕН", res.stdout)
+        self.assertIn("каталог src/cfe/Расш1 менялся после гейта", res.stdout)
+        self.assertIn("изменён: " + self.MODULE, res.stdout)
+        # Сверка с коммитом гейта (--head) по-прежнему проходит: отчёт привязан к нему.
+        self.assertEqual(self.verify("--head", self.gate_sha).returncode, 0)
+
+    def test_uncommitted_module_change_invalidates_report(self):
+        self.write(self.MODULE, "// не закоммичено\n")
+        res = self.verify()
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertIn("незакоммиченные правки", res.stdout)
+
+    def test_failed_report_is_rejected(self):
+        res, _ = self.gate("--force", "--timeout", "1", FAKE_MODE="sleep")
+        self.assertEqual(res.returncode, 1)
+        res = self.verify()
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertIn("итог гейта — FAIL", res.stdout)
+
+    def test_missing_report_is_launch_error(self):
+        res = self.verify(str(self.tmp / "нет.json"))
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("Нет отчёта гейта", res.stderr)
+
+    def test_report_file_and_head_given_explicitly(self):
+        """Архитектор сверяет копию отчёта агента с головой PR в своём клоне."""
+        copy = self.tmp / "evidence.json"
+        shutil.copy(self.repo / "out" / "release-gate.json", copy)
+        shutil.rmtree(self.repo / "out")
+        self.write("README.md", "документация\n")
+        self.commit("документация")
+        res = self.verify(str(copy), "--head", "HEAD")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+
+class SkipUnchangedExtension(GateCase):
+    """#196: check-modules расширения не запускается, когда расширение к базе не менялось, — и это не PASS шага."""
+
+    dev_env_extra = ExtensionTimeout.dev_env_extra
+
+    def seed(self):
+        ExtensionTimeout.seed(self)
+        self.write("src/cf/Configuration.xml", "<Configuration><Version>1.0.0.1</Version></Configuration>\n")
+        self.write(OBJECT_MODULE, "// объект\n")
+
+    def main_config_only_change(self):
+        self.git("checkout", "-q", "-b", "task")
+        self.write(OBJECT_MODULE, "// объект, правка основной конфигурации\n")
+        self.commit("правка основной конфигурации")
+
+    def test_skipped_with_project_setting(self):
+        self.main_config_only_change()
+        res, data = self.gate(RELEASE_GATE_SKIP_UNCHANGED_EXTENSION="1")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        step = self.step(data, "check-modules")
+        self.assertEqual((step["status"], step["skip_ok"]), ("SKIPPED", True))
+        self.assertIn("расширение не менялось", step["skip_reason"])
+        self.assertEqual(data["result"], "PASS")
+        self.assertEqual([s["name"] for s in data["skipped_steps"]], ["check-modules"])
+        self.assertTrue(data["skip_unchanged_extension"])
+        self.assertEqual(self.calls("CheckModules"), [])
+        self.assertEqual(len(self.calls("CheckCanApply")), 1, "остальные шаги полного гейта выполняются")
+        text = (self.repo / "out" / "release-gate.txt").read_text(encoding="utf-8")
+        self.assertIn("[SKIPPED] check-modules", text)
+        self.assertIn("пропущен: расширение не менялось", text)
+        res = self.run_tool("release-gate.sh", "--verify-report")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("Шаг check-modules не выполнялся: расширение не менялось", res.stdout)
+
+    def test_key_is_same_as_setting(self):
+        self.main_config_only_change()
+        _, data = self.gate("--skip-unchanged-extension")
+        self.assertEqual(self.step(data, "check-modules")["status"], "SKIPPED")
+
+    def test_not_skipped_by_default(self):
+        self.main_config_only_change()
+        res, data = self.gate()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.step(data, "check-modules")["status"], "PASS")
+        self.assertEqual(len(self.calls("CheckModules")), 1)
+        self.assertEqual(data["skipped_steps"], [])
+
+    def test_not_skipped_when_extension_changed(self):
+        self.main_config_only_change()
+        self.write("src/cfe/Расш1/CommonModules/Расш1_Общий/Ext/Module.bsl", "Процедура Тест() Экспорт\n\tКод = Ссылка.Код;\nКонецПроцедуры\n")
+        self.commit("правка расширения")
+        _, data = self.gate(RELEASE_GATE_SKIP_UNCHANGED_EXTENSION="1")
+        self.assertEqual(self.step(data, "check-modules")["status"], "PASS")
+        self.assertEqual(len(self.calls("CheckModules")), 1)
+
+    def test_not_skipped_without_base(self):
+        """Основной ветки нет и --base не задан: сравнивать не с чем — шаг выполняется."""
+        self.git("branch", "-q", "-m", "master", "work")
+        res, data = self.gate("--keep-going", RELEASE_GATE_SKIP_UNCHANGED_EXTENSION="1")
+        self.assertEqual(self.step(data, "check-modules")["status"], "PASS")
+        self.assertEqual(len(self.calls("CheckModules")), 1)
+
+    def test_quick_skips_without_setting(self):
+        self.main_config_only_change()
+        res = self.run_tool("release-gate.sh", "--quick")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        data = json.loads((self.repo / "out" / "release-gate-quick.json").read_text(encoding="utf-8"))
+        self.assertEqual(self.step(data, "check-modules")["status"], "SKIPPED")
+        self.assertEqual(self.calls("CheckModules"), [])
 
 
 class DesignerBatch(GateCase):
