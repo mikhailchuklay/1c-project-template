@@ -110,10 +110,26 @@
 # не обесценивают; изменился хоть один файл каталога — отчёт недействителен. База 1С и .dev.env сверке не нужны.
 # Код возврата: 0 — PASS (сверка: отчёт действителен); 1 — FAIL (отчёт недействителен); 2 — ошибка запуска.
 #
+# gate_version 9 (#198): гейт по изменению (--delta) и строгая сверка для релиза (--verify-report --release).
+# В корне — delta: null у обычного прогона; у прогона по изменению — reduced (состав режимов сокращён), full_gate
+# (коммит, дерево каталога продукта и время последнего ПОЛНОГО гейта), previous (отчёт, на который прогон опирался),
+# changed (изменённые файлы с определённым видом и режимами), check_modes, full_check_modes, reason, table_version.
+#
+# Гейт по изменению (--delta, режим extension) — повторная проверка после пройденного полного гейта. Вход — отчёт
+# out/release-gate.json: полный гейт PASS либо предыдущий прогон по изменению. Скрипт считает изменения каталога
+# продукта от коммита последнего ПОЛНОГО гейта до головы (объединение всех правок после него) и по таблице
+# tools/lib/gate_delta.py выбирает режимы /CheckModules: изменены только модули, которые в тонком и веб-клиенте
+# не компилируются, — режимы -ThinClient и -WebClient не запускаются; изменён модуль с клиентским контекстом или вид
+# не подтверждён — все пять режимов, и это обычный полный гейт; изменены метаданные, добавлен или удалён файл —
+# отказ «нужен полный гейт» (код 2). Остальные шаги — как в полном гейте, на итоговой голове. Состав режимов вручную
+# не задаётся. Для релиза отчёт с сокращённым составом не принимается: --verify-report --release.
+#
 # Архитектор шаги не перезапускает, а сверяет отчёт (docs/headless-agent.md, «Приёмка по существу»).
 set -uo pipefail
 
-GATE_VERSION=8
+GATE_VERSION=9
+# Режимы /CheckModules полного гейта расширения. Состав не настраивается.
+EXT_FULL_MODES="-ThinClient -WebClient -Server -ExternalConnection -ThickClientManagedApplication"
 
 usage() {
 	cat <<'EOF'
@@ -141,11 +157,28 @@ usage() {
                        помечен как промежуточный; для сдачи в review, слияния и релиза не принимается.
                        Не совмещается с --baseline, --import-baseline, --full-check, --build-cf, --cf,
                        --cfe, --demo-bases, --thick-client-scenarios
+  --delta              гейт по изменению (режим extension): повторная проверка после пройденного полного
+                       гейта. Нужен out/release-gate.json — полный гейт PASS или предыдущий прогон
+                       по изменению. Состав режимов /CheckModules скрипт выбирает сам по изменениям
+                       каталога продукта от коммита последнего ПОЛНОГО гейта (tools/lib/gate_delta.py):
+                       изменены только серверные модули — без -ThinClient и -WebClient; модуль
+                       с клиентским контекстом или неподтверждённый вид — все пять режимов (обычный
+                       полный гейт); метаданные, добавленный или удалённый файл — отказ «нужен полный
+                       гейт», код 2. Остальные шаги — как в полном гейте. Вручную состав не задаётся.
+                       Для релиза такой отчёт не принимается. Не совмещается с --quick, --baseline,
+                       --import-baseline
   --verify-report [FILE]
                        ничего не запускать, а сверить готовый отчёт (по умолчанию out/release-gate.json):
-                       полный гейт, PASS, каталог продукта в голове — то же дерево, что в отчёте.
+                       PASS, каталог продукта в голове — то же дерево, что в отчёте.
                        Коммиты документации после гейта отчёт не обесценивают, правка исходников —
-                       обесценивает. Код 0 — отчёт действителен, 1 — нет, 2 — отчёт не прочитать
+                       обесценивает. Код 0 — отчёт действителен, 1 — нет, 2 — отчёт не прочитать.
+                       Отчёт прогона по изменению (--delta) принимается, только если проект объявил,
+                       что приёмка задачи — не релиз (RELEASE_GATE_ACCEPTANCE=task); состав режимов
+                       при этом пересчитывается по git и сверяется с отчётом
+  --release            с --verify-report: строгая сверка для релиза (сборка заказчику, сертификация) —
+                       только полный гейт во всех режимах на итоговом дереве; отчёт прогона
+                       по изменению и отчёт с пропущенным шагом (расширение не менялось) отклоняются
+                       при любой настройке проекта
   --head REV           с --verify-report: сверять с этим коммитом (например с головой PR), а не с HEAD;
                        незакоммиченные правки рабочего каталога тогда не проверяются
   --keep-going         выполнять тяжёлые шаги, даже если упали быстрые
@@ -239,6 +272,10 @@ usage() {
                                     пяти режимов полного гейта; по умолчанию «-ThinClient -Server»
   RELEASE_GATE_SKIP_UNCHANGED_EXTENSION
                                     extension: 1 — то же, что --skip-unchanged-extension
+  RELEASE_GATE_ACCEPTANCE           что проект считает приёмкой задачи для --verify-report: release (по умолчанию) —
+                                    каждая приёмка есть релиз, принимается только полный гейт; task — приёмка
+                                    задачи не релиз, принимается и прогон по изменению (--delta), а перед
+                                    релизом сверка идёт с ключом --release
   RELEASE_GATE_TIMEOUT              предел запуска Конфигуратора, с, если ключ --timeout не задан
                                     (настройка контура: большая типовая, медленный стенд)
   PLATFORM_PATH, PLATFORM_VERSION   main-config с --load: версия платформы (из пути, затем из
@@ -282,6 +319,8 @@ VERIFY=0
 VERIFY_FILE=""
 VERIFY_HEAD=""
 SKIP_UNCHANGED=0
+DELTA=0
+VERIFY_RELEASE=0
 THICK_FLAG_SET=0
 THICK_SCENARIOS=()
 need() { [[ $# -ge 2 && -n "$2" ]] || { echo "$1: нужно значение" >&2; exit 2; }; }
@@ -324,6 +363,8 @@ while [[ $# -gt 0 ]]; do
 		--keep-going) KEEP_GOING=1; shift ;;
 		--force) FORCE=1; shift ;;
 		--quick) QUICK=1; shift ;;
+		--delta) DELTA=1; shift ;;
+		--release) VERIFY_RELEASE=1; shift ;;
 		--verify-report)
 			VERIFY=1; shift
 			if [[ $# -gt 0 && "$1" != -* ]]; then VERIFY_FILE="$(realpath -m "$1")"; shift; fi ;;
@@ -356,6 +397,11 @@ cd "$ROOT" || exit 2
 TOOLS="$ROOT/tools"
 GIT=(git -c core.quotePath=false)
 
+dev_env_value() {
+	[[ -f .dev.env ]] || return 0
+	sed -n "s/^$1=//p" .dev.env | tail -n1 | tr -d '\r' | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/"
+}
+
 # ---------------------------------------------------------------------------
 # --verify-report: сверка готового отчёта с головой (#196). Ничего не запускает и не пишет; база 1С, .dev.env
 # и блокировка гейта не нужны — архитектор сверяет отчёт агента в своём клоне (--head <голова PR>).
@@ -372,9 +418,20 @@ if ((VERIFY)); then
 	fi
 	[[ -f "$VERIFY_FILE" ]] || { echo "Нет отчёта гейта: $VERIFY_FILE" >&2; exit 2; }
 	VERIFY_SHA="$(git rev-parse -q --verify "${VERIFY_HEAD:-HEAD}^{commit}")" || { echo "--head ${VERIFY_HEAD:-HEAD}: нет такого коммита" >&2; exit 2; }
-	python3 -I - "$VERIFY_FILE" "$VERIFY_SHA" "$( [[ -n "$VERIFY_HEAD" ]] && echo 0 || echo 1)" <<'PY'
-import json, subprocess, sys
+	# Уровень сверки (#198): release — только полный гейт; task — принимается и прогон по изменению. Строгий — по умолчанию
+	# и всегда с ключом --release; мягкий включает только проект настройкой RELEASE_GATE_ACCEPTANCE=task.
+	VERIFY_ACCEPTANCE="${RELEASE_GATE_ACCEPTANCE:-$(dev_env_value RELEASE_GATE_ACCEPTANCE)}"
+	case "$VERIFY_ACCEPTANCE" in
+		""|release) VERIFY_LEVEL=release; VERIFY_LEVEL_SOURCE="RELEASE_GATE_ACCEPTANCE=release (по умолчанию)" ;;
+		task) VERIFY_LEVEL=task; VERIFY_LEVEL_SOURCE="RELEASE_GATE_ACCEPTANCE=task" ;;
+		*) echo "RELEASE_GATE_ACCEPTANCE: release или task, а не «$VERIFY_ACCEPTANCE»" >&2; exit 2 ;;
+	esac
+	if ((VERIFY_RELEASE)); then VERIFY_LEVEL=release; VERIFY_LEVEL_SOURCE="--release"; fi
+	python3 -I - "$VERIFY_FILE" "$VERIFY_SHA" "$( [[ -n "$VERIFY_HEAD" ]] && echo 0 || echo 1)" \
+		"$VERIFY_LEVEL" "$VERIFY_LEVEL_SOURCE" "$TOOLS/lib/gate_delta.py" "$EXT_FULL_MODES" <<'PY'
+import json, os, subprocess, sys
 path, head, check_worktree = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
+level, level_source, helper, ext_full_modes = sys.argv[4], sys.argv[5], sys.argv[6], sys.argv[7].split()
 
 def git(*args):
     res = subprocess.run(["git", "-c", "core.quotePath=false", *args], capture_output=True, text=True, encoding="utf-8")
@@ -401,6 +458,9 @@ wrong = [s.get("name", "?") for s in steps if s.get("status") != "PASS" and not 
 if wrong:
     bad.append("шаги без PASS: " + ", ".join(wrong))
 pdir, tree, sha = r.get("product_dir") or "", r.get("product_tree") or "", r.get("sha_head") or ""
+delta = r.get("delta") if isinstance(r.get("delta"), dict) else None
+reduced = bool(delta and delta.get("reduced"))
+tree_ok = False
 if not pdir or not tree:
     bad.append("в отчёте нет отпечатка исходников (product_dir и product_tree, gate_version 7 и выше): перезапустите гейт")
 else:
@@ -413,18 +473,89 @@ else:
             bad.extend("  изменён: " + f for f in changed[:20])
             if len(changed) > 20:
                 bad.append(f"  … и ещё {len(changed) - 20}")
-    elif check_worktree:
-        dirty = git("status", "--porcelain", "--untracked-files=all", "--", pdir)[1]
-        if dirty:
-            bad.append(f"в каталоге {pdir} есть незакоммиченные правки — отчёт им не соответствует:")
-            bad.extend("  " + l for l in dirty.splitlines()[:20])
+    else:
+        tree_ok = True
+        if check_worktree:
+            dirty = git("status", "--porcelain", "--untracked-files=all", "--", pdir)[1]
+            if dirty:
+                bad.append(f"в каталоге {pdir} есть незакоммиченные правки — отчёт им не соответствует:")
+                bad.extend("  " + l for l in dirty.splitlines()[:20])
+
+check_modules = next((s for s in steps if s.get("name") == "check-modules"), None)
+
+def modes_in_command(step):
+    return (step or {}).get("command", "").split()
+
+# Гейт по изменению (#198). Строгая сверка его не принимает; мягкая пересчитывает состав режимов по git и сверяет.
+if reduced and level == "release":
+    bad.append("отчёт прогона по изменению (--delta): состав режимов /CheckModules сокращён до "
+               f"«{delta.get('check_modes') or '—'}». Сверка строгая ({level_source}): нужен полный гейт во всех режимах "
+               "на итоговой голове — tools/release-gate.sh без --delta")
+    if level_source.startswith("RELEASE_GATE_ACCEPTANCE"):
+        bad.append("  проект, где приёмка задачи — не релиз, объявляет это настройкой RELEASE_GATE_ACCEPTANCE=task; "
+                   "перед релизом сверка всё равно идёт с ключом --release")
+elif reduced and tree_ok:
+    fg = delta.get("full_gate") or {}
+    a_sha, a_tree = fg.get("sha_head") or "", fg.get("product_tree") or ""
+    if not a_sha or not a_tree:
+        bad.append("в отчёте прогона по изменению нет коммита и дерева полного гейта (delta.full_gate)")
+    elif git("cat-file", "-e", a_sha + "^{commit}")[0] != 0:
+        bad.append(f"коммита полного гейта {a_sha} в этом клоне нет: состав режимов не пересчитать")
+    elif git("rev-parse", "-q", "--verify", f"{a_sha}:{pdir}")[1] != a_tree:
+        bad.append(f"дерево каталога {pdir} в коммите полного гейта {a_sha} не совпадает с записанным в отчёте ({a_tree})")
+    elif git("merge-base", "--is-ancestor", a_sha, head)[0] != 0:
+        bad.append(f"коммит полного гейта {a_sha} — не предок {head}: история переписана, нужен полный гейт")
+    elif not os.path.isfile(helper):
+        bad.append(f"нет {helper}: состав режимов не пересчитать (обновите инструменты из шаблона)")
+    else:
+        res = subprocess.run([sys.executable, "-I", helper, "--dir", pdir, "--from", a_sha, "--to", head,
+                              "--modes", " ".join(ext_full_modes)], capture_output=True, text=True, encoding="utf-8")
+        try:
+            want = json.loads(res.stdout) if res.returncode == 0 else None
+        except ValueError:
+            want = None
+        if not want:
+            bad.append("состав режимов не пересчитать: " + (res.stderr.strip() or "tools/lib/gate_delta.py не ответил"))
+        elif want["decision"] != "reduced":
+            bad.append(f"по изменениям {a_sha[:12]}..{head[:12]} сокращённый состав режимов недопустим: {want['reason']}")
+            bad.extend(f"  {x['path']}" for x in (want["refusals"] or want["changed"])[:20])
+        else:
+            have = modes_in_command(check_modules)
+            missing = [m for m in want["modes"] if m not in have or m not in (delta.get("check_modes") or "").split()]
+            if not check_modules or check_modules.get("status") != "PASS":
+                bad.append("шаг check-modules в отчёте прогона по изменению не выполнен")
+            elif missing:
+                bad.append("по изменениям после полного гейта нужны режимы " + " ".join(want["modes"])
+                           + ", а в отчёте нет: " + " ".join(missing))
+# Ключ --release строже настройки проекта: гейт, в котором выполнены все шаги и все режимы. Без ключа отчёт полного
+# гейта сверяется как раньше (пропущенный по правилу шаг — «не выполнялся», а не отказ).
+if level_source == "--release":
+    skipped = [s.get("name", "?") for s in steps if s.get("skip_ok")]
+    if skipped:
+        bad.append(f"строгая сверка ({level_source}): шаги не выполнялись — " + ", ".join(skipped)
+                   + "; для релиза нужен гейт, в котором выполнены все шаги")
+    if r.get("mode") == "extension" and check_modules and check_modules.get("status") == "PASS" and not reduced:
+        lost = [m for m in ext_full_modes if m not in modes_in_command(check_modules)]
+        if lost:
+            bad.append("шаг check-modules шёл не во всех режимах полного гейта: нет " + " ".join(lost))
 
 print(f"release-gate --verify-report: {path}")
 if bad:
     print("Отчёт гейта НЕДЕЙСТВИТЕЛЕН для " + head + ":")
     print("\n".join("- " + b if not b.startswith("  ") else b for b in bad))
     sys.exit(1)
-print(f"Отчёт гейта действителен для {head}: полный гейт, PASS, каталог {pdir} (дерево {tree}) с прогона не менялся")
+if reduced:
+    fg = delta.get("full_gate") or {}
+    print(f"Отчёт гейта действителен для {head}: прогон по изменению (--delta), PASS, каталог {pdir} (дерево {tree}) "
+          "с прогона не менялся")
+    print(f"Полный гейт шёл на {fg.get('sha_head')}; после него изменены только модули, которые в остальных режимах "
+          f"не компилируются; /CheckModules повторён в режимах {delta.get('check_modes')} — состав пересчитан по git и совпал")
+    print(f"Принят для приёмки задачи ({level_source}). Для релиза НЕ годится: перед релизом — полный гейт "
+          "на итоговой голове и tools/release-gate.sh --verify-report --release")
+else:
+    print(f"Отчёт гейта действителен для {head}: полный гейт, PASS, каталог {pdir} (дерево {tree}) с прогона не менялся")
+    if level_source == "--release":
+        print("Сверка строгая (--release): отчёт годится для релиза — все шаги выполнены, /CheckModules во всех режимах")
 if sha and sha != head:
     rc, count = git("rev-list", "--count", f"{sha}..{head}")
     after = f"после него коммитов: {count}" if rc == 0 else "его коммита в этом клоне нет"
@@ -436,6 +567,14 @@ PY
 	exit $?
 fi
 [[ -z "$VERIFY_HEAD" ]] || { echo "--head действует только с --verify-report" >&2; exit 2; }
+((VERIFY_RELEASE == 0)) || { echo "--release действует только с --verify-report" >&2; exit 2; }
+if ((DELTA)); then
+	for pair in "--quick:$QUICK" "--baseline:$BASELINE_RUN" "--import-baseline:${IMPORT_CM:+1}"; do
+		[[ "${pair##*:}" == 1 ]] || continue
+		echo "--delta не совмещается с ${pair%:*}: гейт по изменению — повторная проверка после полного гейта" >&2
+		exit 2
+	done
+fi
 if ((QUICK)); then
 	for pair in "--baseline:$BASELINE_RUN" "--import-baseline:${IMPORT_CM:+1}" "--full-check:$FULL_CHECK" "--build-cf (--cf):$BUILD_CF" \
 		"--cfe:${CFE_GIVEN:+1}" "--demo-bases:${DEMO_BASES:+1}" "--thick-client-scenarios:$THICK_FLAG_SET"; do
@@ -444,11 +583,6 @@ if ((QUICK)); then
 		exit 2
 	done
 fi
-
-dev_env_value() {
-	[[ -f .dev.env ]] || return 0
-	sed -n "s/^$1=//p" .dev.env | tail -n1 | tr -d '\r' | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/"
-}
 
 EXT="${EXTENSION_NAME:-$(dev_env_value EXTENSION_NAME)}"
 REPO="${REPOSITORY_PATH:-$(dev_env_value REPOSITORY_PATH)}"
@@ -467,6 +601,13 @@ case "$MODE" in
 	extension|main-config) ;;
 	*) echo "--mode: extension или main-config, а не «$MODE»" >&2; exit 2 ;;
 esac
+if ((DELTA)) && [[ "$MODE" != extension ]]; then
+	# В main-config /CheckModules идёт только с --full-check, в режимах проекта и вместе с /CheckConfig против базовой
+	# линии, снятой той же командой: сокращать там нечего, а без --full-check проверки модулей нет вовсе.
+	echo "--delta — ключ режима extension. В режиме main-config правило не действует: проверка модулей типовой" \
+		"включается только --full-check и идёт в режимах RELEASE_GATE_CHECK_MODES — запускайте гейт как обычно" >&2
+	exit 2
+fi
 if [[ "$MODE" == extension ]]; then
 	for opt in "$FILES_ARG" "$FILES_FROM" "$PATCH_GIVEN" "$CF_GIVEN"; do
 		[[ -z "$opt" ]] || { echo "--files/--files-from/--patch/--cf — ключи режима main-config" >&2; exit 2; }
@@ -599,6 +740,8 @@ step_conflict_markers() {
 # --accepted совпадают, в каталоге продукта нет незакоммиченных правок. Сборка переносится, только если файл на месте и его sha256 прежний.
 PRODUCT_DIR=""
 PRODUCT_TREE=""
+DELTA_REDUCED=0   # 1 — гейт по изменению с сокращённым составом режимов (#198)
+DELTA_JSON=""
 REUSE=0
 REUSE_BUILD=0
 PRIOR_REPORT=""
@@ -612,7 +755,7 @@ gate_reuse_init() {
 	[[ -z "$(git status --porcelain --untracked-files=all -- "$PRODUCT_DIR")" ]] || return 0
 	cp "$REPORT_JSON" "$PRIOR_REPORT" || return 0
 	case "$(GATE_VERSION="$GATE_VERSION" MODE="$MODE" LOAD="$LOAD" PRODUCT_TREE="$PRODUCT_TREE" BASE_SHA="${BASE_SHA:-}" QUICK="$QUICK" \
-		ACCEPTED_SHA="$( [[ -n "$ACCEPTED" ]] && sha256sum "$ACCEPTED" | cut -d' ' -f1)" python3 -I - "$PRIOR_REPORT" <<'PY'
+		DELTA_REDUCED="$DELTA_REDUCED" ACCEPTED_SHA="$( [[ -n "$ACCEPTED" ]] && sha256sum "$ACCEPTED" | cut -d' ' -f1)" python3 -I - "$PRIOR_REPORT" <<'PY'
 import hashlib, json, os, sys
 e = os.environ
 try:
@@ -624,8 +767,11 @@ if not isinstance(r, dict) or r.get("baseline_run"):
 if (r.get("result"), r.get("mode"), r.get("product_tree"), r.get("loaded_by_gate")) != (
         "PASS", e["MODE"], e["PRODUCT_TREE"], e["LOAD"] == "1"):
     sys.exit(0)
-# gate_version 8 только дополнил формат полями: отчёт версии 7 остаётся источником переноса.
-if r.get("gate_version") not in (7, int(e["GATE_VERSION"])):
+# gate_version 8 и 9 только дополнили формат полями: отчёты версий 7 и 8 остаются источником переноса.
+if r.get("gate_version") not in (7, 8, int(e["GATE_VERSION"])):
+    sys.exit(0)
+# Отчёт прогона по изменению (сокращённый состав режимов) — источник только для такого же прогона.
+if bool((r.get("delta") or {}).get("reduced")) != (e["DELTA_REDUCED"] == "1"):
     sys.exit(0)
 # Промежуточный отчёт — источник только для промежуточного прогона, полный — только для полного.
 if bool(r.get("quick")) != (e["QUICK"] == "1"):
@@ -841,6 +987,7 @@ import collections, json, os, re, sys
 name, rc, wrapper, out, baseline_dir, base_sha, command, accepted_path = sys.argv[1:9]
 # Промежуточный прогон (--quick): режимов меньше, чем в базовой линии, поэтому мультимножества не сравнить —
 # новой считается строка, которой в базовой линии нет вовсе. Рост числа повторов ловит полный гейт.
+# Так же сравнивает гейт по изменению (--delta) с сокращённым составом режимов.
 subset = len(sys.argv) > 9 and sys.argv[9] == "subset"
 rc = int(rc)
 
@@ -894,7 +1041,7 @@ before, after = findings(base_log), findings(out)
 new, gone = after - before, before - after
 if subset:
     new, gone = collections.Counter({k: v for k, v in after.items() if k not in before}), collections.Counter()
-    print("Промежуточный прогон: состав режимов сокращён, базовая линия — полного состава; новая строка — та, которой в ней нет")
+    print("Состав режимов сокращён, базовая линия — полного состава; новая строка — та, которой в ней нет")
 print(f"Базовая линия ({src}, {meta.get('created_at')}): {sum(before.values())} строк; сейчас: {sum(after.values())}")
 print(f"Новых строк: {sum(new.values())}; ушедших: {sum(gone.values())}")
 if gone:
@@ -1131,7 +1278,7 @@ run_extension() {
 	CFE="${CFE_GIVEN:-$OUT/$EXT-$VERSION.cfe}"
 	CFE_SHA=""
 	DB=("$TOOLS/designer-batch.sh" --timeout "$TIMEOUT")
-	CM_MODES=(-ThinClient -WebClient -Server -ExternalConnection -ThickClientManagedApplication)
+	read -r -a CM_MODES <<<"$EXT_FULL_MODES"
 	CM=(/CheckModules "${CM_MODES[@]}" -Extension "$EXT")
 	CA=(/CheckCanApplyConfigurationExtensions -Extension "$EXT")
 	CM_SHOWN="$(q "${CM[@]}")"; CM_SHOWN="${CM_SHOWN% }"
@@ -1219,6 +1366,109 @@ run_extension() {
 		return
 	fi
 
+	# --- Гейт по изменению (#198): состав режимов /CheckModules — по изменениям от последнего ПОЛНОГО гейта.
+	# Решение принимает tools/lib/gate_delta.py по git; отказ и ошибки — до любых шагов, прежний отчёт остаётся на месте.
+	if ((DELTA)); then
+		DELTA_JSON="$LOGS/delta.json"
+		rm -f "$DELTA_JSON"
+		delta_out="$(GATE_EXT="$EXT" BASE_SHA="$BASE_SHA" \
+			ACCEPTED_SHA="$( [[ -n "$ACCEPTED" ]] && sha256sum "$ACCEPTED" | cut -d' ' -f1)" \
+			python3 -I - "$REPORT_JSON" "$TOOLS/lib/gate_delta.py" "$EXT_DIR" "$HEAD_SHA" "$EXT_FULL_MODES" "$DELTA_JSON" <<'PY'
+import json, os, subprocess, sys
+report, helper, pdir, head, full_modes, out = sys.argv[1:7]
+full = full_modes.split()
+e = os.environ
+
+def stop(text):
+    print("--delta: " + text, file=sys.stderr)
+    print("Нужен полный гейт: tools/release-gate.sh без --delta (с теми же остальными ключами).", file=sys.stderr)
+    sys.exit(2)
+
+def git(*args):
+    res = subprocess.run(["git", "-c", "core.quotePath=false", *args], capture_output=True, text=True, encoding="utf-8")
+    return res.returncode, res.stdout.strip()
+
+if not os.path.isfile(report):
+    stop("нет отчёта out/release-gate.json — гейт по изменению идёт только после пройденного полного гейта")
+try:
+    r = json.load(open(report, encoding="utf-8"))
+    if not isinstance(r, dict):
+        raise ValueError("не объект JSON")
+except (OSError, ValueError) as err:
+    stop(f"отчёт {report} не прочитать: {err}")
+if r.get("baseline_run") or r.get("quick"):
+    stop("out/release-gate.json — не отчёт гейта (базовая линия или промежуточный прогон)")
+if r.get("result") != "PASS":
+    stop(f"итог прежнего гейта — {r.get('result') or 'нет'}, а не PASS")
+if r.get("mode") != "extension" or r.get("extension") != e["GATE_EXT"]:
+    stop(f"прежний отчёт — другого режима или расширения ({r.get('mode')}, {r.get('extension')})")
+if r.get("gate_version") not in (7, 8, 9):
+    stop(f"прежний отчёт версии {r.get('gate_version')}: в нём нет отпечатка каталога продукта")
+if (r.get("base_sha") or "") != e["BASE_SHA"] or (r.get("accepted_findings_sha256") or "") != e["ACCEPTED_SHA"]:
+    stop("база сравнения или файл --accepted отличаются от прежнего гейта")
+prev_delta = r.get("delta") if isinstance(r.get("delta"), dict) else None
+if prev_delta and prev_delta.get("reduced"):
+    anchor = prev_delta.get("full_gate") or {}
+else:
+    step = next((s for s in r.get("steps") or [] if s.get("name") == "check-modules"), None)
+    if not step or step.get("status") != "PASS":
+        stop("в прежнем полном гейте шаг check-modules не выполнялся (пропущен или отсутствует)")
+    lost = [m for m in full if m not in step.get("command", "").split()]
+    if lost:
+        stop("прежний гейт проверял модули не во всех режимах: нет " + " ".join(lost))
+    anchor = {"sha_head": r.get("sha_head"), "product_tree": r.get("product_tree"),
+              "finished_at": r.get("finished_at"), "check_modes": full_modes}
+a_sha, a_tree = anchor.get("sha_head") or "", anchor.get("product_tree") or ""
+if not a_sha or not a_tree:
+    stop("в прежнем отчёте нет коммита и дерева каталога продукта полного гейта")
+if git("cat-file", "-e", a_sha + "^{commit}")[0] != 0:
+    stop(f"коммита полного гейта {a_sha} в репозитории нет")
+if git("rev-parse", "-q", "--verify", f"{a_sha}:{pdir}")[1] != a_tree:
+    stop(f"каталог {pdir} в коммите полного гейта {a_sha} не совпадает с отпечатком отчёта")
+if git("merge-base", "--is-ancestor", a_sha, head)[0] != 0:
+    stop(f"коммит полного гейта {a_sha} — не предок головы {head}: история переписана")
+res = subprocess.run([sys.executable, "-I", helper, "--dir", pdir, "--from", a_sha, "--to", head, "--modes", full_modes],
+                     capture_output=True, text=True, encoding="utf-8")
+if res.returncode != 0:
+    stop("состав режимов не определить: " + (res.stderr.strip() or "tools/lib/gate_delta.py завершился с ошибкой"))
+d = json.loads(res.stdout)
+if d["decision"] == "refuse":
+    print(f"--delta: нужен полный гейт: {d['reason']}.", file=sys.stderr)
+    print(f"Изменения каталога {pdir} после полного гейта на {a_sha}:", file=sys.stderr)
+    for x in d["refusals"][:50]:
+        print(f"  {x['status']} {x['path']} — {x['why']}", file=sys.stderr)
+    if len(d["refusals"]) > 50:
+        print(f"  … и ещё {len(d['refusals']) - 50}", file=sys.stderr)
+    print("Запустите tools/release-gate.sh без --delta (с теми же остальными ключами).", file=sys.stderr)
+    sys.exit(2)
+if d["decision"] == "unchanged":
+    print("unchanged")
+    sys.exit(0)
+json.dump({"reduced": d["decision"] == "reduced", "full_gate": anchor,
+           "previous": {"sha_head": r.get("sha_head"), "finished_at": r.get("finished_at"),
+                        "delta": bool(prev_delta and prev_delta.get("reduced"))},
+           "changed": d["changed"], "check_modes": " ".join(d["modes"]), "full_check_modes": full_modes,
+           "reason": d["reason"], "table_version": d["table_version"]},
+          open(out, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+print(d["decision"] + " " + " ".join(d["modes"]))
+PY
+		)" || exit 2
+		case "$delta_out" in
+			unchanged)
+				DELTA=0
+				echo "--delta: каталог $EXT_DIR после полного гейта не менялся — обычный прогон (тяжёлые шаги берутся из прежнего отчёта)" ;;
+			"full "*)
+				echo "--delta: изменения требуют всех режимов /CheckModules — выполняется полный гейт (причина — в отчёте, delta.reason)" ;;
+			"reduced "*)
+				DELTA_REDUCED=1
+				read -r -a DELTA_MODES <<<"${delta_out#reduced }"
+				CM=(/CheckModules "${DELTA_MODES[@]}" -Extension "$EXT")
+				CM_SHOWN="$(q "${CM[@]}")"; CM_SHOWN="${CM_SHOWN% }"
+				echo "--delta: /CheckModules в режимах ${DELTA_MODES[*]} (изменения от полного гейта — $LOGS_REL/delta.json)" ;;
+			*) echo "--delta: состав режимов не определён" >&2; exit 2 ;;
+		esac
+	fi
+
 	gate_reuse_init "$EXT_DIR"
 	# При переносе тяжёлых шагов их логи остаются на месте: записи шагов ссылаются на них.
 	((REUSE)) || rm -f "$LOGS"/*.log "$LOGS"/*.result "$LOGS"/*.extra.json
@@ -1280,7 +1530,7 @@ run_extension() {
 		bash -c "$cmd"
 	}
 
-	echo "release-gate$( ((QUICK)) && echo " --quick"): $BRANCH $HEAD_SHA, расширение $EXT $VERSION${BASE_SHA:+, база $BASE_SHA}${REPO:+, хранилище $REPO}"
+	echo "release-gate$( ((QUICK)) && echo " --quick")$( ((DELTA_REDUCED)) && echo " --delta"): $BRANCH $HEAD_SHA, расширение $EXT $VERSION${BASE_SHA:+, база $BASE_SHA}${REPO:+, хранилище $REPO}"
 	run_step clean-tree 0 "git status --porcelain -- $EXT_DIR" -- step_clean_tree
 	((QUICK)) || run_step contains-main 0 "git merge-base --is-ancestor ${MAIN_REF:-origin/main} HEAD || tools/merge-slot.sh significant-diff HEAD ${MAIN_REF:-origin/main}" -- step_contains_main
 	run_step conflict-markers 0 "git grep -I -n -E '^(<<<<<<<|>>>>>>>)( |$)|^=======$' HEAD" -- step_conflict_markers
@@ -1356,7 +1606,7 @@ run_extension() {
 			if ((have_base)); then
 				echo "--- сравнение с базовой линией"
 				python3 -I -c "$COMPARE_PY" "$name" "$rc" "$wrap" "$out" "$BASELINE_DIR" "$BASE_SHA" "$shown" "$ACCEPTED" \
-					"$( ((QUICK)) && echo subset || echo exact)"
+					"$( ((QUICK || DELTA_REDUCED)) && echo subset || echo exact)"
 			elif [[ -n "$ACCEPTED" ]]; then
 				echo "--- базовой линии нет: сверка с принятыми замечаниями ($ACCEPTED)"
 				python3 -I -c "$ACCEPTED_ONLY_PY" "$rc" "$wrap" "$out" "$ACCEPTED"
@@ -1762,6 +2012,7 @@ if [[ "$MODE" == extension ]]; then run_extension; else run_main_config; fi
 
 [[ -n "$PRODUCT_DIR" ]] || { PRODUCT_DIR="${EXT_DIR:-${SRC:-}}"; PRODUCT_TREE="$(git rev-parse -q --verify "HEAD:$PRODUCT_DIR" 2>/dev/null || true)"; }
 export R_PRODUCT_DIR="$PRODUCT_DIR" R_PRODUCT_TREE="$PRODUCT_TREE"
+export R_DELTA_JSON="$( ((DELTA)) && echo "$DELTA_JSON")"
 export R_TIMEOUT="$TIMEOUT" R_TIMEOUT_SOURCE="$TIMEOUT_SOURCE" R_BIN_EXPORTED="$BIN_EXPORTED" \
 	R_BIN_EXPORTED_SHA="$( [[ -n "$BIN_EXPORTED" ]] && sha256sum "$BIN_EXPORTED" | cut -d' ' -f1)"
 GATE_VERSION="$GATE_VERSION" MODE="$MODE" HEAD_SHA="$HEAD_SHA" BRANCH="$BRANCH" LOAD="$LOAD" STARTED="$STARTED" QUICK="$QUICK" \
@@ -1783,6 +2034,7 @@ report = {
     "product_dir": g("R_PRODUCT_DIR"),
     "product_tree": g("R_PRODUCT_TREE"),
     "reused_from": None,
+    "delta": None,
     "quick": quick,
     "quick_check_modes": g("R_QUICK_MODES"),
     "not_run": [n for n in g("R_NOT_RUN").split(",") if n] if quick else [],
@@ -1840,6 +2092,10 @@ elif g("R_EXT_BASELINE") == "1":
         "baseline_dir": g("R_BASELINE_DIR"),
         "baseline": meta,
     })
+# Гейт по изменению (#198): что менялось после последнего полного гейта и какой состав режимов из этого следует.
+if g("R_DELTA_JSON") and os.path.exists(g("R_DELTA_JSON")):
+    report["delta"] = json.load(open(g("R_DELTA_JSON"), encoding="utf-8"))
+delta = report["delta"] or {}
 reused = [s for s in steps if s.get("reused")]
 if reused:
     report["reused_from"] = {"sha_head": reused[0].get("reused_from_sha"),
@@ -1853,8 +2109,20 @@ report.update({
 with open(sys.argv[2], "w", encoding="utf-8") as f:
     json.dump(report, f, ensure_ascii=False, indent=2)
 with open(sys.argv[3], "w", encoding="utf-8") as f:
-    title = "release-gate --baseline" if report.get("baseline_run") else "release-gate --quick" if quick else "release-gate"
+    title = ("release-gate --baseline" if report.get("baseline_run") else "release-gate --quick" if quick
+             else "release-gate --delta" if delta.get("reduced") else "release-gate")
     f.write(f"{title}: {result}\n")
+    if delta.get("reduced"):
+        fg = delta["full_gate"]
+        f.write("ПРОГОН ПО ИЗМЕНЕНИЮ: /CheckModules повторён не во всех режимах. Для релиза не принимается — перед релизом "
+                "нужен полный гейт на итоговой голове (tools/release-gate.sh --verify-report --release)\n")
+        f.write(f"Полный гейт: {fg.get('sha_head')} ({fg.get('finished_at')}), дерево {fg.get('product_tree')}\n")
+        f.write(f"Режимы /CheckModules: {delta['check_modes']} из {delta['full_check_modes']}\n")
+        f.write(f"Причина: {delta['reason']}\n")
+        f.write("Изменено после полного гейта:\n")
+        f.write("".join(f"  {c['status']} {c['path']} — {c['kind']}\n" for c in delta["changed"]))
+    elif delta:
+        f.write(f"Запрошен прогон по изменению (--delta), выполнен полный гейт: {delta['reason']}\n")
     if quick:
         f.write("ПРОМЕЖУТОЧНЫЙ ПРОГОН: для сдачи в review, слияния и релиза не принимается — перед сдачей нужен полный гейт "
                 "без --quick на итоговой голове (tools/release-gate.sh --verify-report сверяет его отчёт)\n")

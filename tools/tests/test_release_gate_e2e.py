@@ -9,7 +9,9 @@
   #170 — хвост /Out при отказе загрузки; main-config без перечня файлов — код 2;
   #171 — шаг bin-files отклоняет добавленные и изменённые Ext/Form.bin и Ext/Interface.bin без --bin-exported;
   #158 — результат привязан к дереву каталога продукта: тяжёлые шаги не повторяются после документального коммита;
-  #196 — промежуточный прогон --quick, сверка отчёта --verify-report, пропуск проверки модулей неизменённого расширения.
+  #196 — промежуточный прогон --quick, сверка отчёта --verify-report, пропуск проверки модулей неизменённого расширения;
+  #198 — гейт по изменению --delta: состав режимов /CheckModules по изменениям от последнего полного гейта,
+         отказ на изменении метаданных, строгая сверка для релиза --verify-report --release.
 """
 import json
 import os
@@ -177,7 +179,7 @@ class MainConfigLoad(GateCase):
         res, data = self.gate("--load", "--base", self.base, "--files", "src/cf/*", FAKE_MODE="strict")
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         self.assertEqual(data["result"], "PASS")
-        self.assertEqual(data["gate_version"], 8)
+        self.assertEqual(data["gate_version"], 9)
         self.assertEqual(self.calls("Load"), [
             ["CommonForms/Общая.xml", "Documents/Заказ/Forms/ФормаДокумента.xml"],
             ["Documents/Заказ/Ext/ObjectModule.bsl"],
@@ -456,7 +458,7 @@ class QuickRun(GateCase):
     def test_quick_runs_fast_steps_and_reduced_modes(self):
         res, data = self.quick("--load")
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-        self.assertEqual((data["result"], data["quick"], data["gate_version"]), ("PASS", True, 8))
+        self.assertEqual((data["result"], data["quick"], data["gate_version"]), ("PASS", True, 9))
         self.assertEqual([s["name"] for s in data["steps"]],
                          ["clean-tree", "conflict-markers", "check-bsl-calls", "bin-files", "check-1c-standards",
                           "load", "check-modules"])
@@ -495,6 +497,7 @@ class QuickRun(GateCase):
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         self.assertEqual(self.calls("CheckModulesModes"), [self.FULL_MODES])
         self.assertEqual((data["quick"], data["not_run"], data["skipped_steps"]), (False, [], []))
+        self.assertIsNone(data["delta"], "без --delta отчёт — обычный полный гейт")
         self.assertEqual([s["name"] for s in data["steps"]],
                          ["clean-tree", "contains-main", "conflict-markers", "version", "check-bsl-calls", "bin-files",
                           "check-1c-standards", "check-modules", "check-can-apply", "build-cfe", "sha256"])
@@ -676,6 +679,10 @@ class SkipUnchangedExtension(GateCase):
         res = self.run_tool("release-gate.sh", "--verify-report")
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         self.assertIn("Шаг check-modules не выполнялся: расширение не менялось", res.stdout)
+        # #198: строгая сверка для релиза отчёт с невыполненным шагом не принимает.
+        res = self.run_tool("release-gate.sh", "--verify-report", "--release")
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertIn("шаги не выполнялись — check-modules", res.stdout)
 
     def test_key_is_same_as_setting(self):
         self.main_config_only_change()
@@ -712,6 +719,313 @@ class SkipUnchangedExtension(GateCase):
         data = json.loads((self.repo / "out" / "release-gate-quick.json").read_text(encoding="utf-8"))
         self.assertEqual(self.step(data, "check-modules")["status"], "SKIPPED")
         self.assertEqual(self.calls("CheckModules"), [])
+
+
+def common_module_xml(name, client=False, server=True, server_call=False):
+    flag = lambda value: "true" if value else "false"
+    return (f"<MetaDataObject><CommonModule><Properties><Name>{name}</Name><Synonym><v8:item>{name}</v8:item></Synonym>"
+            f"<Global>false</Global><ClientManagedApplication>{flag(client)}</ClientManagedApplication>"
+            f"<Server>{flag(server)}</Server><ExternalConnection>true</ExternalConnection>"
+            f"<ClientOrdinaryApplication>true</ClientOrdinaryApplication><ServerCall>{flag(server_call)}</ServerCall>"
+            "<Privileged>false</Privileged></Properties></CommonModule></MetaDataObject>\n")
+
+
+class DeltaRun(GateCase):
+    # #198: гейт по изменению — после полного гейта /CheckModules повторяется только там, где изменённые модули компилируются.
+
+    dev_env_extra = ExtensionTimeout.dev_env_extra
+    EXT = "src/cfe/Расш1"
+    SERVER = f"{EXT}/CommonModules/Расш1_Общий/Ext/Module.bsl"
+    SERVER_XML = f"{EXT}/CommonModules/Расш1_Общий.xml"
+    CLIENT = f"{EXT}/CommonModules/Расш1_ОбщийКлиент/Ext/Module.bsl"
+    SERVER_CALL = f"{EXT}/CommonModules/Расш1_ОбщийВызовСервера/Ext/Module.bsl"
+    FORM = f"{EXT}/CommonForms/Расш1_Форма/Ext/Form/Module.bsl"
+    FORM_XML = f"{EXT}/CommonForms/Расш1_Форма/Ext/Form.xml"
+    OBJECT = f"{EXT}/DataProcessors/Расш1_Обработка/Ext/ObjectModule.bsl"
+    HTTP = f"{EXT}/HTTPServices/Расш1_Сервис/Ext/Module.bsl"
+    FULL_MODES = ["-ThinClient", "-WebClient", "-Server", "-ExternalConnection", "-ThickClientManagedApplication"]
+    SERVER_MODES = ["-Server", "-ExternalConnection", "-ThickClientManagedApplication"]
+    FULL_STEPS = ["clean-tree", "contains-main", "conflict-markers", "version", "check-bsl-calls", "bin-files",
+                  "check-1c-standards", "check-modules", "check-can-apply", "build-cfe", "sha256"]
+
+    def seed(self):
+        self.write(f"{self.EXT}/Configuration.xml", "<Configuration><Version>1.0.0.1</Version></Configuration>\n")
+        self.write(self.SERVER_XML, common_module_xml("Расш1_Общий"))
+        self.write(f"{self.EXT}/CommonModules/Расш1_ОбщийКлиент.xml", common_module_xml("Расш1_ОбщийКлиент", client=True, server=False))
+        self.write(f"{self.EXT}/CommonModules/Расш1_ОбщийВызовСервера.xml",
+                   common_module_xml("Расш1_ОбщийВызовСервера", server_call=True))
+        for path in (self.SERVER, self.CLIENT, self.SERVER_CALL, self.OBJECT, self.HTTP):
+            self.write(path, self.body())
+        self.write(self.FORM, "&НаКлиенте\n" + self.body())
+        self.write(self.FORM_XML, "<Form/>\n")
+
+    @staticmethod
+    def body(lines=0):
+        return "Процедура Тест()\n" + "".join(f"\tА = {n};\n" for n in range(lines)) + "КонецПроцедуры\n"
+
+    def setUp(self):
+        super().setUp()
+        self.git("checkout", "-q", "-b", "task")
+        res, self.full = self.gate()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.calls("CheckModulesModes"), [self.FULL_MODES])
+        self.full_sha = self.full["sha_head"]
+        self.edits = 0
+
+    def edit(self, *paths):
+        self.edits += 1
+        for path in paths:
+            prefix = "&НаКлиенте\n" if path == self.FORM else ""
+            self.write(path, prefix + self.body(self.edits))
+        self.commit(f"правка {self.edits}")
+        return self.git("rev-parse", "HEAD").strip()
+
+    def delta(self, *args, **env):
+        return self.gate("--delta", *args, **env)
+
+    def verify(self, *args, **env):
+        return self.run_tool("release-gate.sh", "--verify-report", *args, **env)
+
+    def assert_reduced(self, res, data, head):
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual((data["result"], data["gate_version"], data["sha_head"]), ("PASS", 9, head))
+        self.assertTrue(data["delta"]["reduced"])
+        self.assertEqual(data["delta"]["check_modes"], " ".join(self.SERVER_MODES))
+        self.assertEqual(data["delta"]["full_check_modes"], " ".join(self.FULL_MODES))
+        self.assertEqual(self.calls("CheckModulesModes")[-1], self.SERVER_MODES)
+        self.assertEqual([s["name"] for s in data["steps"]], self.FULL_STEPS, "остальные шаги — как в полном гейте")
+
+    def test_server_common_module_skips_thin_and_web_client(self):
+        head = self.edit(self.SERVER)
+        res, data = self.delta()
+        self.assert_reduced(res, data, head)
+        delta = data["delta"]
+        self.assertEqual((delta["full_gate"]["sha_head"], delta["full_gate"]["product_tree"]),
+                         (self.full_sha, self.full["product_tree"]))
+        self.assertEqual(delta["previous"], {"sha_head": self.full_sha, "finished_at": self.full["finished_at"], "delta": False})
+        self.assertEqual([(c["path"], c["status"], c["kind"], c["modes"]) for c in delta["changed"]],
+                         [(self.SERVER, "M", "общий модуль, серверный", self.SERVER_MODES)])
+        self.assertIn("-ThinClient -WebClient", delta["reason"])
+        self.assertTrue(data["cfe_sha256"], "сборка и контрольная сумма выполняются")
+        self.assertEqual(len(self.calls("CheckCanApply")), 2)
+        text = (self.repo / "out" / "release-gate.txt").read_text(encoding="utf-8")
+        self.assertTrue(text.startswith("release-gate --delta: PASS\nПРОГОН ПО ИЗМЕНЕНИЮ"), text)
+        self.assertIn(f"Полный гейт: {self.full_sha}", text)
+        self.assertIn(f"M {self.SERVER} — общий модуль, серверный", text)
+
+    def test_object_module_keeps_thick_client(self):
+        head = self.edit(self.OBJECT)
+        res, data = self.delta()
+        self.assert_reduced(res, data, head)
+        self.assertEqual(data["delta"]["changed"][0]["kind"], "модуль объекта")
+
+    def test_client_flag_module_runs_all_modes_as_full_gate(self):
+        self.edit(self.SERVER, self.CLIENT)
+        res, data = self.delta()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.calls("CheckModulesModes")[-1], self.FULL_MODES)
+        self.assertFalse(data["delta"]["reduced"])
+        self.assertIn("клиент управляемого приложения", data["delta"]["reason"])
+        text = (self.repo / "out" / "release-gate.txt").read_text(encoding="utf-8")
+        self.assertTrue(text.startswith("release-gate: PASS\nЗапрошен прогон по изменению (--delta), выполнен полный гейт"), text)
+        # Это полный гейт: строгая сверка для релиза его принимает.
+        res = self.verify("--release")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+    def test_form_module_runs_all_modes(self):
+        self.edit(self.FORM)
+        res, data = self.delta()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.calls("CheckModulesModes")[-1], self.FULL_MODES)
+        self.assertEqual((data["delta"]["reduced"], data["delta"]["changed"][0]["kind"]), (False, "модуль формы"))
+
+    def test_unconfirmed_kinds_run_all_modes(self):
+        for path, kind in ((self.SERVER_CALL, "общий модуль, вызов сервера"), (self.HTTP, "модуль HTTP- или веб-сервиса")):
+            self.edit(path)
+            res, data = self.delta()
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertEqual(self.calls("CheckModulesModes")[-1], self.FULL_MODES, kind)
+            self.assertEqual((data["delta"]["reduced"], data["delta"]["changed"][0]["kind"]), (False, kind))
+
+    def assert_refused(self, res, *expected):
+        self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+        self.assertIn("--delta: нужен полный гейт", res.stderr)
+        for text in expected:
+            self.assertIn(text, res.stderr)
+        self.assertEqual(len(self.calls("CheckModules")), 1, "отказ — до любых шагов")
+        report = json.loads((self.repo / "out" / "release-gate.json").read_text(encoding="utf-8"))
+        self.assertEqual(report, self.full, "прежний отчёт остаётся на месте")
+
+    def test_metadata_change_is_refused(self):
+        self.write(self.FORM_XML, "<Form><Item/></Form>\n")
+        self.write(self.SERVER, self.body(1))
+        self.commit("форма")
+        res, _ = self.delta()
+        self.assert_refused(res, f"M {self.FORM_XML} — изменены метаданные")
+        self.assertNotIn(self.SERVER + " —", res.stderr)
+
+    def test_added_and_deleted_module_is_refused(self):
+        added = f"{self.EXT}/DataProcessors/Расш1_Обработка/Ext/ManagerModule.bsl"
+        self.write(added, self.body())
+        self.commit("новый модуль")
+        res, _ = self.delta()
+        self.assert_refused(res, f"A {added} — файл модуля добавлен")
+        self.git("rm", "-q", added, self.OBJECT)
+        self.commit("удалён модуль")
+        res, _ = self.delta()
+        self.assert_refused(res, f"D {self.OBJECT} — файл модуля удалён")
+
+    def test_module_flags_change_is_refused(self):
+        self.write(self.SERVER_XML, common_module_xml("Расш1_Общий", client=True))
+        self.write(self.SERVER, self.body(1))
+        self.commit("флаги модуля")
+        res, _ = self.delta()
+        self.assert_refused(res, f"M {self.SERVER_XML} — изменены метаданные")
+
+    def test_modes_are_union_of_changes_since_last_full_gate(self):
+        # Серия мелких правок не накапливает непроверенное: режимы считаются от последнего ПОЛНОГО гейта.
+        second = self.edit(self.SERVER)
+        res, data = self.delta()
+        self.assert_reduced(res, data, second)
+        third = self.edit(self.OBJECT)
+        res, data = self.delta()
+        self.assert_reduced(res, data, third)
+        self.assertEqual(data["delta"]["full_gate"]["sha_head"], self.full_sha, "опора — полный гейт, не прошлый прогон")
+        self.assertEqual(data["delta"]["previous"]["sha_head"], second)
+        self.assertTrue(data["delta"]["previous"]["delta"])
+        self.assertEqual(sorted(c["path"] for c in data["delta"]["changed"]), sorted([self.SERVER, self.OBJECT]))
+        # Клиентский модуль после двух серверных правок: полный состав на объединении, новый отчёт — полный гейт.
+        fourth = self.edit(self.CLIENT)
+        res, data = self.delta()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.calls("CheckModulesModes")[-1], self.FULL_MODES)
+        self.assertFalse(data["delta"]["reduced"])
+        self.assertEqual(len(data["delta"]["changed"]), 3)
+        # Следующий прогон по изменению опирается уже на него.
+        fifth = self.edit(self.SERVER)
+        res, data = self.delta()
+        self.assert_reduced(res, data, fifth)
+        self.assertEqual(data["delta"]["full_gate"]["sha_head"], fourth)
+        self.assertEqual([c["path"] for c in data["delta"]["changed"]], [self.SERVER])
+
+    def test_metadata_change_after_delta_is_refused_from_full_gate(self):
+        self.edit(self.SERVER)
+        res, _ = self.delta()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.write(self.SERVER_XML, common_module_xml("Расш1_Общий", client=True))
+        self.commit("флаги модуля")
+        res, _ = self.delta()
+        self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+        self.assertIn(f"M {self.SERVER_XML} — изменены метаданные", res.stderr)
+        self.assertIn(f"после полного гейта на {self.full_sha}", res.stderr)
+
+    def test_doc_commit_after_delta_reuses_heavy_steps(self):
+        self.edit(self.SERVER)
+        res, first = self.delta()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        calls = len(self.calls("CheckModules"))
+        self.write("docs/заметка.md", "документация\n")
+        self.commit("документация")
+        res, data = self.delta()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(len(self.calls("CheckModules")), calls, "Конфигуратор повторно не запускался")
+        self.assertTrue(data["delta"]["reduced"])
+        self.assertEqual(data["reused_from"]["sha_head"], first["sha_head"])
+        # Без --delta после прогона по изменению — полный гейт во всех режимах, ничего не переносится.
+        res, data = self.gate()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.calls("CheckModulesModes")[-1], self.FULL_MODES)
+        self.assertIsNone(data["delta"])
+        self.assertIsNone(data["reused_from"])
+
+    def test_unchanged_product_is_plain_gate(self):
+        self.write("docs/заметка.md", "документация\n")
+        self.commit("документация")
+        res, data = self.delta()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("после полного гейта не менялся", res.stdout)
+        self.assertIsNone(data["delta"])
+        self.assertEqual(len(self.calls("CheckModules")), 1)
+
+    def test_release_verification_rejects_delta_report(self):
+        head = self.edit(self.SERVER)
+        res, _ = self.delta()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        # По умолчанию приёмка задачи — релиз: отчёт прогона по изменению не принимается.
+        res = self.verify()
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertIn("отчёт прогона по изменению (--delta)", res.stdout)
+        self.assertIn("RELEASE_GATE_ACCEPTANCE=task", res.stdout)
+        # Проект объявил, что приёмка задачи — не релиз: принимается, состав режимов пересчитан по git.
+        res = self.verify(RELEASE_GATE_ACCEPTANCE="task")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn(f"Отчёт гейта действителен для {head}: прогон по изменению (--delta)", res.stdout)
+        self.assertIn("Для релиза НЕ годится", res.stdout)
+        # Строгая сверка для релиза отклоняет его при любой настройке.
+        res = self.verify("--release", RELEASE_GATE_ACCEPTANCE="task")
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertIn("Сверка строгая (--release)", res.stdout)
+        res = self.verify(RELEASE_GATE_ACCEPTANCE="иногда")
+        self.assertEqual(res.returncode, 2)
+        # Полный гейт на той же голове — годится для релиза.
+        res, data = self.gate()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        res = self.verify("--release")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("отчёт годится для релиза", res.stdout)
+
+    def test_verification_recomputes_modes_from_git(self):
+        # Отчёт, в котором состав режимов уже, чем следует из изменений, сверку не проходит.
+        self.edit(self.SERVER)
+        res, data = self.delta()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        report = self.repo / "out" / "release-gate.json"
+        data["delta"]["check_modes"] = "-Server"
+        step = self.step(data, "check-modules")
+        step["command"] = step["command"].replace(" -ExternalConnection -ThickClientManagedApplication", "")
+        report.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        res = self.verify(RELEASE_GATE_ACCEPTANCE="task")
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertIn("а в отчёте нет: -ExternalConnection -ThickClientManagedApplication", res.stdout)
+        # Правка клиентского модуля после прогона: дерево другое — отчёт недействителен.
+        self.edit(self.CLIENT)
+        res = self.verify(RELEASE_GATE_ACCEPTANCE="task")
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertIn("менялся после гейта", res.stdout)
+
+    def test_delta_needs_valid_full_gate_report(self):
+        self.edit(self.SERVER)
+        report = self.repo / "out" / "release-gate.json"
+        report.unlink()
+        res, _ = self.delta()
+        self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+        self.assertIn("--delta: нет отчёта out/release-gate.json", res.stderr)
+        failed = dict(self.full, result="FAIL")
+        report.write_text(json.dumps(failed, ensure_ascii=False), encoding="utf-8")
+        res, _ = self.delta()
+        self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+        self.assertIn("итог прежнего гейта — FAIL", res.stderr)
+        self.assertEqual(len(self.calls("CheckModules")), 1)
+
+    def test_delta_rejects_other_run_kinds(self):
+        for key in ("--quick", "--baseline"):
+            res, _ = self.delta(key)
+            self.assertEqual(res.returncode, 2, key)
+            self.assertIn("--delta не совмещается", res.stderr)
+        res = self.run_tool("release-gate.sh", "--release")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("--release действует только с --verify-report", res.stderr)
+
+
+class DeltaRunMainConfig(GateCase):
+    # #198: в режиме main-config правило не действует — проверка модулей типовой включается только --full-check.
+
+    def test_delta_is_extension_only(self):
+        self.change_form_and_object()
+        res, data = self.gate("--delta", "--base", self.base, "--files", "src/cf/*")
+        self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+        self.assertIn("--delta — ключ режима extension", res.stderr)
+        self.assertIsNone(data)
 
 
 class DesignerBatch(GateCase):
