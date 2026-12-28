@@ -310,6 +310,27 @@ http://{PROD_HOST}/{PROJECT_SLUG}/hs/mcp
 
 Если публикация не анонимная, канал один и тот же — и для автономного сервера, и для IIS, которую так не опубликовали. У `ibsrv` нет `default.vrd`: анонимный `GET /hs/mcp` отвечает **503**, на IIS без анонимного доступа обычно **401**. Тот же запрос с Basic (`IB_USER` / `IB_PASSWORD` из `.dev.env`, логин в UTF-8) отвечает **200**. Пароль — пароль пользователя информационной базы; его читают из `.dev.env` и не считают пустым по умолчанию. Cursor заголовок `Authorization` не шлёт, нативные инструменты не появляются. Агент вызывает `tools/dev-standalone/Invoke-DataMcp.ps1`. Не подключаться через COM и не вызывать `mcp_auth`. Автономный сервер поднимают и останавливают только `start.ps1` / `stop.ps1`.
 
+### 7.2. Devbox MCP: личный токен
+
+Через Devbox агент узнаёт базы, кластеры, хранилища и публикации, поэтому подключите его до раздела 4. Сервер прописывается не в проекте, а в личных настройках Cursor — `~/.cursor/mcp.json` (Windows: `%USERPROFILE%\.cursor\mcp.json`).
+
+Devbox принимает только личный токен, входа через OAuth у него нет: кнопка «Sign In» не поможет.
+
+1. Попросите токен у администратора Devbox. Он выпускает его в панели Devbox на странице «Токены доступа»; токен показывается один раз. Если записи `devbox` в вашем файле нет, спросите и адрес сервера (на рабочих местах 1commerce она уже есть).
+2. Напишите агенту «подключи Devbox» и вставьте токен в чат. Агент сам пропишет его в `~/.cursor/mcp.json`, не меняя остальные серверы.
+3. Выключите и включите `devbox` в Settings → MCP.
+
+Запись после настройки:
+
+```json
+"devbox": {
+  "url": "https://<адрес Devbox>/mcp",
+  "headers": { "Authorization": "Bearer <личный токен>" }
+}
+```
+
+В `.cursor/mcp.json` проекта токен не записывайте: этот файл хранится в Git.
+
 ## 8. Навыки AI-агента (skills)
 
 Навыки — инструкции для Cursor Agent: команды Platform Tools, MCP, работа с метаданными 1С.
@@ -396,6 +417,7 @@ git config --global user.email "ваш_email@example.com"
 | vrunner | `.\oscript_modules\bin\vrunner.bat version` | `2.6.1` |
 | Платформа | `Test-Path "{PLATFORM_PATH}\bin\1cv8.exe"` | `True` |
 | MCP IPC | Reload Window, Settings → MCP | `mcp-1c-platform-tools` connected |
+| Devbox MCP | Settings → MCP; попросить агента показать список баз | `devbox` connected, список получен (токен — [раздел 7.2](#72-devbox-mcp-личный-токен)) |
 | 1c-rules | `Test-Path .ai-rules.json, memory.md` | оба `True` |
 | Rules | `(Get-ChildItem .cursor\rules\*.mdc).Count` | ~29 |
 | Skills 1c-rules | `(Get-ChildItem .cursor\skills\*\SKILL.md).Count` | ~26 |
@@ -420,6 +442,10 @@ OneScript установлен, но не в PATH. См. [раздел 3.2](#32-
 
 - **IIS, HTTP 401.** Правильная публикация — анонимный доступ, см. `deploy/mcp-publish/README.md`. Пока его нет, запрос с Basic (`IB_USER` / `IB_PASSWORD` из `.dev.env`) работает так же, как к автономному серверу: `tools/dev-standalone/Invoke-DataMcp.ps1`.
 - **Автономный сервер, HTTP 503 без Authorization.** Это обычный анонимный ответ `ibsrv`, а не «сервер лежит». Повторите запрос с Basic (`IB_USER` / `IB_PASSWORD`). Если с Basic тоже 503, а корень публикации отвечает 200 — в `config.yml` не перечислен HTTP-сервис `APA_MCP` (`root: mcp`). Если соединение отклонено — сервер не запущен: `tools/dev-standalone/start.ps1`. Не останавливайте `ibsrv` через диспетчер задач: `stop.ps1` снимает `lock.pid`.
+
+### MCP `devbox`: «HTTP 404: Invalid OAuth error response … {"detail":"Not Found"}»
+
+В `~/.cursor/mcp.json` нет личного токена либо он отозван, просрочен или вписан с ошибкой. Devbox отвечает 401, Cursor пробует вход через OAuth, которого у Devbox нет, и показывает 404. Адрес менять не нужно: получите токен и передайте его агенту, см. [раздел 7.2](#72-devbox-mcp-личный-токен).
 
 ### Расширение не видит проект
 

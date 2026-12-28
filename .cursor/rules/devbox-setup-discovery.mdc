@@ -34,12 +34,40 @@ Only run targeted rac diagnostics when registry/local settings cannot answer the
 question; select the matching client version, inspect its help and use timeouts.
 Do not mistake rac help text for an infobase listing.
 
-Check the MCP connection before claiming that Devbox is unavailable. If OAuth or
-a personal token is needed, request the user's own sign-in; do not extract secrets
-from other applications or developers. Do not repeat authentication attempts when
-the user must intervene. Never print tokens or entire local secret config files.
+Check the MCP connection before claiming that Devbox is unavailable. Do not extract
+secrets from other applications or developers. Do not repeat authentication attempts
+when the user must intervene. Never print tokens or entire local secret config files.
 
-Preflight the project root before Git commands or template setup. A directory
+## Devbox token
+
+Devbox accepts only a personal Bearer token; it has no OAuth. Without the header it
+answers 401, the client then tries OAuth and shows `HTTP 404: Invalid OAuth error
+response … {"detail":"Not Found"}`. That text means "no valid token", not a wrong URL
+or a server outage. Do not send the user to Sign In and do not call `mcp_auth`.
+
+At initial setup, and whenever Devbox tools are missing or answer 401:
+
+1. Check whether the `devbox` entry of the user-level MCP config (Cursor:
+   `~/.cursor/mcp.json`; Windows: `%USERPROFILE%\.cursor\mcp.json`) has a non-empty
+   `headers.Authorization`. Report only present/absent, never the value. Header
+   present but still 401 → the token is revoked, expired or mistyped: ask for a new one.
+2. Token needed → ask the user in chat: "Для Devbox нужен личный токен. Его выпускает
+   администратор Devbox. Вставьте токен сюда — я пропишу его в настройки." No `devbox`
+   entry at all → ask for the server address as well, do not guess it. Continue setup work that does not need Devbox; a user
+   who does not need Devbox may decline: do not ask again in this session.
+3. Write the token yourself with a JSON-aware edit of that one entry: keep its `url`,
+   set `headers.Authorization` = `Bearer <token>`, remove the `disabled` flag. Keep every other entry and the file permissions; if the JSON does
+   not parse, stop and say so. Do not print the file: other entries hold secrets too.
+4. Ask the user to switch `devbox` off and on in Cursor Settings → MCP, then confirm
+   with a read call (`infobase_list`).
+
+The token goes only into the user-level config: never into the project
+`.cursor/mcp.json`, `.dev.env`, Git (the Devbox address neither), memory, reports or your replies. A headless
+agent does not ask; it reports the missing token to the coordinator.
+
+## Preflight
+
+Check the project root before Git commands or template setup. A directory
 containing only src is an existing dump, not a configured template repository.
 Preserve that dump; propose applying the template around it without overwriting
 sources. Do not clone over the directory, run a destructive reset, or scan all of
