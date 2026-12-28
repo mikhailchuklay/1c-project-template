@@ -57,3 +57,7 @@ steps:
     image: python:3.12-bookworm
     commands:
       - python3 tools/tests/test_agent_monitor_report.py
+  - name: task-board
+    image: python:3.12-bookworm
+    commands:
+      - python3 tools/tests/test_task_board.py
