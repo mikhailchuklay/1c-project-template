@@ -1,5 +1,6 @@
-﻿# meta-edit v1.73 — Edit existing 1C metadata object XML
+﻿# meta-edit v1.81 — Edit existing 1C metadata object XML
 # Source: https://github.com/Nikolay-Shirokov/cc-1c-skills
+# Local (2026-11-25): the nested validator / batch child starts with -ExecutionPolicy Bypass.
 # Local: add-form / add-template are refused before any mutation, for every key
 # spelling and across the whole definition, and point at form-add / add-template
 # (Section 9.7); the auto-validator is resolved under the downstream dirs
@@ -7,6 +8,11 @@
 # raised before the write, -NoValidate is the one opt-out and the validator's
 # exit code is ours; the support guard reads .dev.env SUPPORT_GUARD first and
 # fails closed on an unreadable Ext/ParentConfigurations.bin.
+# Local (2026-11-08): import-attribute (-SourceFile + -Value) copies a native
+# <Attribute> with its own uuid from the same object of a previous dump
+# (Section 9.6); every refusal comes before the write, a repeated import of an
+# identical attribute writes nothing, and a failed auto-validation restores the
+# target's original bytes. Not ported to meta-edit.py.
 [CmdletBinding(PositionalBinding=$false)]
 param(
 	[string]$DefinitionFile,
@@ -30,15 +36,54 @@ param(
 		"modify-enumValue", "modify-column",
 		"modify-property",
 		"set-owners", "set-registerRecords", "set-basedOn", "set-inputByString",
-		"set-dataLockFields", "set-registeredDocuments"
+		"set-dataLockFields", "set-registeredDocuments", "set-documents", "set-use",
+		"import-attribute"
 	)]
 	[string]$Operation,
 	[string]$Value,
+
+	# Local: import-attribute only — XML of the same object from the previous dump
+	[string]$SourceFile,
 
 	[switch]$NoValidate
 )
 
 $ErrorActionPreference = "Stop"
+
+# --- Булевы флаги DSL: прощающий ввод ---
+# Флаг строкой или числом — однозначная ошибка автора JSON: true|да|истина|1 / false|нет|ложь|0 (без
+# регистра; 1/0 — и числом) приводим к bool молча. Иное — ошибка без записи: молчаливое «false» из «yes»
+# хуже отказа. Без общего читателя порты расходились: PS (-eq) принимал "false", py (is) — нет.
+function ConvertTo-DslBool {
+	param($Value, [string]$Key, [bool]$Default)
+	if ($null -eq $Value) { return $Default }
+	if ($Value -is [bool]) { return $Value }
+	if ($Value -is [string]) {
+		$t = $Value.Trim().ToLowerInvariant()
+		if (@('true', 'да', 'истина', '1') -ccontains $t) { return $true }
+		if (@('false', 'нет', 'ложь', '0') -ccontains $t) { return $false }
+	} elseif ($Value -is [int] -or $Value -is [long] -or $Value -is [double] -or $Value -is [decimal]) {
+		if ($Value -eq 1) { return $true }
+		if ($Value -eq 0) { return $false }
+	}
+	$shown = if ($Value -is [string]) { '"' + $Value + '"' } else { "$Value" }
+	[Console]::Error.WriteLine("[ERROR] $Key = ${shown}: expected true or false")
+	exit 1
+}
+
+# Первый найденный ключ из $Keys (синонимы, без регистра) → ConvertTo-DslBool; не объект / нет ключа → $Default.
+function Get-DslBool {
+	param($Obj, [string[]]$Keys, [bool]$Default)
+	if ($null -eq $Obj -or $Obj -is [string] -or $Obj -is [ValueType]) { return $Default }
+	foreach ($k in $Keys) {
+		if ($Obj -is [System.Collections.IDictionary]) {
+			if ($Obj.Contains($k)) { return (ConvertTo-DslBool $Obj[$k] $k $Default) }
+		} elseif ($Obj.PSObject.Properties[$k]) {
+			return (ConvertTo-DslBool $Obj.PSObject.Properties[$k].Value $k $Default)
+		}
+	}
+	return $Default
+}
 
 # --- Разбор пользовательского JSON ---
 # Одна строка в stderr вместо дампа исключения ConvertFrom-Json (issue #80): агент по стектрейсу
@@ -48,6 +93,7 @@ $ErrorActionPreference = "Stop"
 # Возврат через запятую: без неё одноэлементный JSON-массив разворачивался бы в скаляр
 # вторым анруллингом. Не Write-Output -NoEnumerate: pwsh 7.6 заворачивает им в List
 # и одиночный объект (issue #136).
+
 function ConvertFrom-JsonInput([string]$text, [string]$source, [string]$expected, [switch]$Inline) {
 	try {
 		# PS 5.1 на пустой строке отдаёт $null, а не ошибку — навык уходил дальше с $null,
@@ -125,6 +171,15 @@ if ($DefinitionFile -and $Operation) {
 }
 if (-not $DefinitionFile -and -not $Operation) {
 	Write-Error "Either -DefinitionFile or -Operation is required"
+	exit 1
+}
+# Local: -SourceFile belongs to import-attribute only — elsewhere it would be ignored silently.
+if ($SourceFile -and $Operation -ne 'import-attribute') {
+	[Console]::Error.WriteLine("[ERROR] -SourceFile is only valid with -Operation import-attribute. Nothing changed.")
+	exit 1
+}
+if ($Operation -eq 'import-attribute' -and -not $SourceFile) {
+	[Console]::Error.WriteLine("[ERROR] -Operation import-attribute requires -SourceFile <XML of the same object from the previous dump>. Nothing changed.")
 	exit 1
 }
 
@@ -507,6 +562,7 @@ $root = $script:xmlDoc.DocumentElement
 $script:formatVersion = $root.GetAttribute("version")
 if (-not $script:formatVersion) { $script:formatVersion = "2.17" }
 $script:isFormat221 = ($script:formatVersion -match '^(\d+)\.(\d+)$') -and ([int]$Matches[1] * 100 + [int]$Matches[2]) -ge 221
+$script:formatRank = if ($script:formatVersion -match '^(\d+)\.(\d+)$') { [int]$Matches[1] * 100 + [int]$Matches[2] } else { 217 }
 
 $script:cfgUri = 'http://v8.1c.ru/8.1/data/enterprise/current-config'
 $script:cfgPrefix = $null
@@ -670,7 +726,7 @@ $script:v8PlatformTypes = @("ValueTable","ValueTree","ValueList","ValueListType"
 # который является авторитетом. Расхождение держит tests/skills/check-type-synonyms.mjs.
 $script:typeSynonyms["время"] = "Time"
 $script:typeSynonyms["time"] = "Time"
-$script:typeSynonyms["base64binary"] = "ValueStorage"
+$script:typeSynonyms["base64binary"] = "BinaryData"
 $script:typeSynonyms["binarydata"] = "BinaryData"
 $script:typeSynonyms["двоичныеданные"] = "BinaryData"
 $script:typeSynonyms["хранилищезначений"] = "ValueStorage"
@@ -769,6 +825,61 @@ function Resolve-TypeStr {
 	return $typeStr
 }
 
+# Разбор примитивного типа DSL: Number / String / Date / DateTime / Time — с синонимами
+# (decimal, numeric, Число, Строка, Дата …), в любом регистре, с пробелами в скобках.
+# Тело общее у всех навыков-компиляторов (семья в check-inline-drift); умолчание для голого типа
+# зависит от места (хранимый реквизит — 10,0 и 10, СКД — без ограничения) и приходит аргументами.
+# Возврат: $null — не примитив (ссылки, Boolean, …); @{ Error } — база примитива узнана, а
+# параметры нет (вызывающий сообщает ошибку своим способом); иначе описание квалификаторов.
+function Parse-PrimitiveType {
+	param([string]$typeStr, [int]$defDigits, [int]$defFraction, [int]$defLength)
+	if ($typeStr -notmatch '^\s*([^\s(]+)\s*(\(.*)?$') { return $null }
+	$rest = if ($Matches.ContainsKey(2)) { $Matches[2] } else { '' }
+	$kind = switch -exact ($Matches[1].ToLowerInvariant()) {
+		'number' { 'Number' } 'decimal' { 'Number' } 'numeric' { 'Number' } 'число' { 'Number' }
+		'string' { 'String' } 'строка' { 'String' }
+		'date' { 'Date' } 'дата' { 'Date' } 'datetime' { 'DateTime' } 'датавремя' { 'DateTime' }
+		'time' { 'Time' } 'время' { 'Time' }
+		default { $null }
+	}
+	if (-not $kind) { return $null }
+	$bad = @{ Error = ("Invalid type '$typeStr'. Expected Number, Number(D), Number(D,F), Number(D,F,nonneg), " +
+		"String, String(N), String(N,fixed), Date, DateTime, Time") }
+	$parts = @()
+	if ($rest) {
+		if ($rest -notmatch '^\((.*)\)\s*$') { return $bad }
+		$parts = @($Matches[1] -split ',' | ForEach-Object { $_.Trim().ToLowerInvariant() })
+	}
+	if ($kind -eq 'Number') {
+		$sign = 'Any'
+		if ($parts.Count -gt 0 -and ($parts[-1] -eq 'nonneg' -or $parts[-1] -eq 'any')) {
+			if ($parts[-1] -eq 'nonneg') { $sign = 'Nonnegative' }
+			$parts = @(if ($parts.Count -gt 1) { $parts[0..($parts.Count - 2)] })
+		}
+		if ($parts.Count -gt 2) { return $bad }
+		foreach ($p in $parts) { if ($p -notmatch '^[0-9]{1,9}$') { return $bad } }
+		$d = if ($parts.Count -ge 1) { [int]$parts[0] } else { $defDigits }
+		$f = if ($parts.Count -ge 2) { [int]$parts[1] } elseif ($parts.Count -eq 1) { 0 } else { $defFraction }
+		# Дробная часть у числа без ограничения (0,F) платформа молча обнуляет — это ошибка ввода
+		if ($d -gt 38 -or $f -gt $d) { return $bad }
+		return @{ Kind = 'Number'; Digits = $d; Fraction = $f; Sign = $sign }
+	}
+	if ($kind -eq 'String') {
+		$allowed = 'Variable'
+		if ($parts.Count -eq 2) {
+			if ($parts[1] -eq 'fixed' -or $parts[1] -eq 'fix') { $allowed = 'Fixed' }
+			elseif ($parts[1] -ne 'variable') { return $bad }
+		}
+		if ($parts.Count -gt 2 -or ($parts.Count -ge 1 -and $parts[0] -notmatch '^[0-9]{1,9}$')) { return $bad }
+		$len = if ($parts.Count -ge 1) { [int]$parts[0] } else { $defLength }
+		# Фиксированную длину у неограниченной строки платформа молча снимает — это ошибка ввода
+		if ($allowed -eq 'Fixed' -and $len -eq 0) { return $bad }
+		return @{ Kind = 'String'; Length = $len; Allowed = $allowed }
+	}
+	if ($parts.Count -gt 0) { return $bad }
+	return @{ Kind = 'Date'; Fractions = $kind }
+}
+
 function Build-TypeContentXml {
 	param([string]$indent, [string]$typeStr)
 	if (-not $typeStr) { return "" }
@@ -793,69 +904,36 @@ function Build-TypeContentXml {
 		return $sb.ToString().TrimEnd("`r","`n")
 	}
 
-	# ValueStorage
+	# ValueStorage (ХранилищеЗначения) — v8:ValueStorage. xs:base64Binary платформа читает как ДвоичныеДанные.
 	if ($typeStr -eq "ValueStorage") {
-		$sb.AppendLine("$indent<v8:Type>xs:base64Binary</v8:Type>") | Out-Null
+		$sb.AppendLine("$indent<v8:Type>v8:ValueStorage</v8:Type>") | Out-Null
 		return $sb.ToString().TrimEnd("`r","`n")
 	}
 
-	# String or String(N)
-	if ($typeStr -match '^String(\((\d+)\))?$') {
-		$len = if ($Matches[2]) { $Matches[2] } else { "10" }
-		$sb.AppendLine("$indent<v8:Type>xs:string</v8:Type>") | Out-Null
-		$sb.AppendLine("$indent<v8:StringQualifiers>") | Out-Null
-		$sb.AppendLine("$indent`t<v8:Length>$len</v8:Length>") | Out-Null
-		$sb.AppendLine("$indent`t<v8:AllowedLength>Variable</v8:AllowedLength>") | Out-Null
-		$sb.AppendLine("$indent</v8:StringQualifiers>") | Out-Null
-		return $sb.ToString().TrimEnd("`r","`n")
-	}
-
-	# Number(D,F) or Number(D,F,nonneg)
-	if ($typeStr -match '^Number\((\d+),(\d+)(,nonneg)?\)$') {
-		$digits = $Matches[1]; $fraction = $Matches[2]
-		$sign = if ($Matches[3]) { "Nonnegative" } else { "Any" }
-		$sb.AppendLine("$indent<v8:Type>xs:decimal</v8:Type>") | Out-Null
-		$sb.AppendLine("$indent<v8:NumberQualifiers>") | Out-Null
-		$sb.AppendLine("$indent`t<v8:Digits>$digits</v8:Digits>") | Out-Null
-		$sb.AppendLine("$indent`t<v8:FractionDigits>$fraction</v8:FractionDigits>") | Out-Null
-		$sb.AppendLine("$indent`t<v8:AllowedSign>$sign</v8:AllowedSign>") | Out-Null
-		$sb.AppendLine("$indent</v8:NumberQualifiers>") | Out-Null
-		return $sb.ToString().TrimEnd("`r","`n")
-	}
-
-	# Number without params → Number(10,0)
-	if ($typeStr -eq "Number") {
-		$sb.AppendLine("$indent<v8:Type>xs:decimal</v8:Type>") | Out-Null
-		$sb.AppendLine("$indent<v8:NumberQualifiers>") | Out-Null
-		$sb.AppendLine("$indent`t<v8:Digits>10</v8:Digits>") | Out-Null
-		$sb.AppendLine("$indent`t<v8:FractionDigits>0</v8:FractionDigits>") | Out-Null
-		$sb.AppendLine("$indent`t<v8:AllowedSign>Any</v8:AllowedSign>") | Out-Null
-		$sb.AppendLine("$indent</v8:NumberQualifiers>") | Out-Null
-		return $sb.ToString().TrimEnd("`r","`n")
-	}
-
-	# Date / DateTime
-	if ($typeStr -eq "Date") {
-		$sb.AppendLine("$indent<v8:Type>xs:dateTime</v8:Type>") | Out-Null
-		$sb.AppendLine("$indent<v8:DateQualifiers>") | Out-Null
-		$sb.AppendLine("$indent`t<v8:DateFractions>Date</v8:DateFractions>") | Out-Null
-		$sb.AppendLine("$indent</v8:DateQualifiers>") | Out-Null
-		return $sb.ToString().TrimEnd("`r","`n")
-	}
-	if ($typeStr -eq "DateTime") {
-		$sb.AppendLine("$indent<v8:Type>xs:dateTime</v8:Type>") | Out-Null
-		$sb.AppendLine("$indent<v8:DateQualifiers>") | Out-Null
-		$sb.AppendLine("$indent`t<v8:DateFractions>DateTime</v8:DateFractions>") | Out-Null
-		$sb.AppendLine("$indent</v8:DateQualifiers>") | Out-Null
-		return $sb.ToString().TrimEnd("`r","`n")
-	}
-
-	# Time — третья доля даты, наравне с Date/DateTime.
-	if ($typeStr -eq "Time") {
-		$sb.AppendLine("$indent<v8:Type>xs:dateTime</v8:Type>") | Out-Null
-		$sb.AppendLine("$indent<v8:DateQualifiers>") | Out-Null
-		$sb.AppendLine("$indent`t<v8:DateFractions>Time</v8:DateFractions>") | Out-Null
-		$sb.AppendLine("$indent</v8:DateQualifiers>") | Out-Null
+	# Примитивы: String / Number / Date / DateTime / Time. Голый тип хранимого реквизита — String(10)
+	# и Number(10,0), как в meta-compile.
+	$prim = Parse-PrimitiveType $typeStr 10 0 10
+	if ($prim) {
+		if ($prim.Error) { Write-Error $prim.Error; exit 1 }
+		if ($prim.Kind -eq 'String') {
+			$sb.AppendLine("$indent<v8:Type>xs:string</v8:Type>") | Out-Null
+			$sb.AppendLine("$indent<v8:StringQualifiers>") | Out-Null
+			$sb.AppendLine("$indent`t<v8:Length>$($prim.Length)</v8:Length>") | Out-Null
+			$sb.AppendLine("$indent`t<v8:AllowedLength>$($prim.Allowed)</v8:AllowedLength>") | Out-Null
+			$sb.AppendLine("$indent</v8:StringQualifiers>") | Out-Null
+		} elseif ($prim.Kind -eq 'Number') {
+			$sb.AppendLine("$indent<v8:Type>xs:decimal</v8:Type>") | Out-Null
+			$sb.AppendLine("$indent<v8:NumberQualifiers>") | Out-Null
+			$sb.AppendLine("$indent`t<v8:Digits>$($prim.Digits)</v8:Digits>") | Out-Null
+			$sb.AppendLine("$indent`t<v8:FractionDigits>$($prim.Fraction)</v8:FractionDigits>") | Out-Null
+			$sb.AppendLine("$indent`t<v8:AllowedSign>$($prim.Sign)</v8:AllowedSign>") | Out-Null
+			$sb.AppendLine("$indent</v8:NumberQualifiers>") | Out-Null
+		} else {
+			$sb.AppendLine("$indent<v8:Type>xs:dateTime</v8:Type>") | Out-Null
+			$sb.AppendLine("$indent<v8:DateQualifiers>") | Out-Null
+			$sb.AppendLine("$indent`t<v8:DateFractions>$($prim.Fractions)</v8:DateFractions>") | Out-Null
+			$sb.AppendLine("$indent</v8:DateQualifiers>") | Out-Null
+		}
 		return $sb.ToString().TrimEnd("`r","`n")
 	}
 
@@ -1176,6 +1254,15 @@ function Collapse-ChildObjectsIfEmpty {
 # Section 6: Fragment builders
 # ============================================================
 
+# Флаг nonneg — то же, что хвост ,nonneg у числового типа; к нечисловому типу не применяется.
+function Add-NonnegFlag {
+	param([string]$typeStr, $flags)
+	if (-not $typeStr -or -not (@($flags) -contains 'nonneg')) { return $typeStr }
+	$prim = Parse-PrimitiveType (Resolve-TypeStr $typeStr) 10 0 10
+	if ($prim -and $prim.Kind -eq 'Number') { return "Number($($prim.Digits),$($prim.Fraction),nonneg)" }
+	return $typeStr
+}
+
 function Parse-AttributeShorthand {
 	param($val)
 
@@ -1207,6 +1294,7 @@ function Parse-AttributeShorthand {
 		if ($colonParts.Count -gt 1) {
 			$parsed.type = $colonParts[1].Trim()
 		}
+		$parsed.type = Add-NonnegFlag $parsed.type $parsed.flags
 		$parsed.synonym = Split-CamelCase $parsed.name
 		return $parsed
 	}
@@ -1225,10 +1313,11 @@ function Parse-AttributeShorthand {
 		before      = if ($val.before) { "$($val.before)" } else { "" }
 		# Поле таблицы внешнего источника (контекст eds-field).
 		nameInDataSource = if ($val.nameInDataSource) { "$($val.nameInDataSource)" } else { "" }
-		readOnly    = if ($val.readOnly -eq $true) { $true } else { $false }
-		allowNull   = if ($val.allowNull -eq $true) { $true } else { $false }
+		readOnly    = if ((Get-DslBool $val @('readOnly') $false)) { $true } else { $false }
+		allowNull   = if ((Get-DslBool $val @('allowNull') $false)) { $true } else { $false }
 	}
 	# Map flags to properties
+	$result.type = Add-NonnegFlag $result.type $result.flags
 	if ($result.flags -contains "req" -and -not $result.fillChecking) {
 		$result.fillChecking = "ShowError"
 	}
@@ -1404,9 +1493,9 @@ function Build-AttributeFragment {
 		$sb.AppendLine("$indent`t`t<ChoiceForm/>") | Out-Null
 		$nids = if ($parsed.nameInDataSource) { "$($parsed.nameInDataSource)" } else { $parsed.name }
 		$sb.AppendLine("$indent`t`t<NameInDataSource>$(Esc-XmlText $nids)</NameInDataSource>") | Out-Null
-		$ro = if ($parsed.readOnly -eq $true -or $parsed.flags -contains "readonly") { "true" } else { "false" }
+		$ro = if ((Get-DslBool $parsed @('readOnly') $false) -or $parsed.flags -contains "readonly") { "true" } else { "false" }
 		$sb.AppendLine("$indent`t`t<ReadOnly>$ro</ReadOnly>") | Out-Null
-		$an = if ($parsed.allowNull -eq $true -or $parsed.flags -contains "nullable") { "true" } else { "false" }
+		$an = if ((Get-DslBool $parsed @('allowNull') $false) -or $parsed.flags -contains "nullable") { "true" } else { "false" }
 		$sb.AppendLine("$indent`t`t<AllowNull>$an</AllowNull>") | Out-Null
 	}
 
@@ -2053,7 +2142,7 @@ function Emit-EdsFunction {
 	} else {
 		$expr = if ($val.expression) { "$($val.expression)" } elseif ($val.expressionInDataSource) { "$($val.expressionInDataSource)" } else { "" }
 		$returns = if ($val.returns) { "$($val.returns)" } elseif ($val.returnType) { "$($val.returnType)" } else { "" }
-		if ($null -ne $val.returnValue) { $returnValue = ($val.returnValue -eq $true) }
+		if ($null -ne $val.returnValue) { $returnValue = ((Get-DslBool $val @('returnValue') $false)) }
 		$fnSynonym = $val.synonym
 		$fnComment = if ($val.comment) { "$($val.comment)" } else { "" }
 	}
@@ -2111,8 +2200,8 @@ function Emit-EdsTableProperties {
 	else { X "$i<UnfilledParentValue xsi:nil=`"true`"/>" }
 	if ($charXml) { X $charXml.TrimEnd("`r", "`n") } else { X "$i<Characteristics/>" }
 
-	X "$i<UseStandardCommands>$(if ($t -and $t.useStandardCommands -eq $false) { 'false' } else { 'true' })</UseStandardCommands>"
-	X "$i<QuickChoice>$(if ($t -and $t.quickChoice -eq $true) { 'true' } else { 'false' })</QuickChoice>"
+	X "$i<UseStandardCommands>$(if ($t -and (-not (Get-DslBool $t @('useStandardCommands') $true))) { 'false' } else { 'true' })</UseStandardCommands>"
+	X "$i<QuickChoice>$(if ($t -and (Get-DslBool $t @('quickChoice') $false)) { 'true' } else { 'false' })</QuickChoice>"
 	# Ввод по строке: ключа нет → выводим из поля представления (так делает платформа при загрузке).
 	# Явный список, в том числе пустой, уважаем как есть — отсюда presence-aware проверка.
 	$ibsGiven = ($t -and $t.PSObject -and $t.PSObject.Properties -and ($t.PSObject.Properties.Name -contains 'inputByString'))
@@ -2131,8 +2220,8 @@ function Emit-EdsTableProperties {
 		$key = $presTag.Substring(0,1).ToLower() + $presTag.Substring(1)
 		Emit-MLText $i $presTag $(if ($t) { $t.$key } else { $null })
 	}
-	X "$i<IncludeHelpInContents>$(if ($t -and $t.includeHelpInContents -eq $true) { 'true' } else { 'false' })</IncludeHelpInContents>"
-	X "$i<ReadOnly>$(if ($t -and $t.readOnly -eq $true) { 'true' } else { 'false' })</ReadOnly>"
+	X "$i<IncludeHelpInContents>$(if ($t -and (Get-DslBool $t @('includeHelpInContents') $false)) { 'true' } else { 'false' })</IncludeHelpInContents>"
+	X "$i<ReadOnly>$(if ($t -and (Get-DslBool $t @('readOnly') $false)) { 'true' } else { 'false' })</ReadOnly>"
 	X "$i<TransactionsIsolationLevel>$(if ($t -and $t.transactionsIsolationLevel) { Normalize-EnumValue "TransactionsIsolationLevel" "$($t.transactionsIsolationLevel)" } else { 'Auto' })</TransactionsIsolationLevel>"
 	Emit-EdsFieldRefScalar $i "DataVersionField" $(if ($t) { $t.dataVersionField } else { $null }) $srcName $tableName
 	X "$i<EditType>$(if ($x = Get-EnumField $t 'editType' 'EditType') { $x } else { 'InDialog' })</EditType>"
@@ -2245,6 +2334,7 @@ function Convert-InlineToDefinition([string]$operation, [string]$value) {
 		"inputByString" = "InputByString"
 		"dataLockField" = "DataLockFields"; "dataLockFields" = "DataLockFields"
 		"registeredDocument" = "RegisteredDocuments"; "registeredDocuments" = "RegisteredDocuments"
+		"documents" = "Documents"; "use" = "Use"
 	}
 
 	if ($complexTargetMap.ContainsKey($target)) {
@@ -2828,11 +2918,15 @@ function Process-Remove($removeDef) {
 
 function Modify-Properties($propsDef) {
 	$propsDef.PSObject.Properties | ForEach-Object {
-		$propName = Get-CanonicalName $_.Name ($script:knownObjectProps + @($script:complexPropertyMap.Keys))
+		$rawPropName = $_.Name
+		$isTypeAdd = ("$rawPropName" -match '^type\s*\+$')
+		$propName = if ($isTypeAdd) { 'Type' } else { Get-CanonicalName $rawPropName ($script:knownObjectProps + @($script:complexPropertyMap.Keys)) }
 		$propValue = $_.Value
 
 		# Свойство-список: наличие элемента решает Get-ListPropertyElement (тип объекта, заимствование)
-		if ($script:complexPropertyMap.ContainsKey($propName)) {
+		# Use is a scalar on other objects (e.g. ScheduledJob).
+		if ($script:complexPropertyMap.ContainsKey($propName) -and
+			($propName -ne 'Use' -or $script:objType -eq 'FunctionalOptionsParameter')) {
 			$valuesList = @()
 			if ($propValue -is [array]) {
 				$valuesList = @($propValue | ForEach-Object { "$_" })
@@ -2893,6 +2987,16 @@ function Modify-Properties($propsDef) {
 		# Structural value-type property (корневой <Type> у Константы, ПВХ) —
 		# перестроить дескриптор типа через Build-ValueTypeXml (не расплющивать в скаляр)
 		if ($propName -ceq "Type") {
+			if ($isTypeAdd) {
+				$isAdopted = Test-ObjectAdopted
+				if (Add-TypeToTarget $script:objElement $script:propertiesEl $propValue $isAdopted "Type of $($script:objType).$($script:objName)") {
+					$script:modifyCount++
+				}
+				return
+			}
+			if (Test-ObjectAdopted) {
+				Die "type= replaces the type of an own property only; the type of borrowed $($script:objType).$($script:objName) is inherited from the main configuration — use type+= to add types"
+			}
 			$typeIndent = Get-ChildIndent $script:propertiesEl
 			$newTypeXml = Build-ValueTypeXml $typeIndent $valueStr
 			$newTypeNodes = Import-Fragment $newTypeXml
@@ -3147,7 +3251,16 @@ function Modify-ChildElements($modifyDef, [string]$childType) {
 						$script:modifyCount++
 					}
 				}
+				"type+" {
+					$isAdopted = Test-PropsAdopted $propsEl
+					if (Add-TypeToTarget $el $propsEl $changeValue $isAdopted "$xmlTag '$elemName'") {
+						$script:modifyCount++
+					}
+				}
 				"type" {
+					if (Test-PropsAdopted $propsEl) {
+						Die "type= replaces the type of an own property only; the type of borrowed $xmlTag '$elemName' is inherited from the main configuration — use type+= to add types"
+					}
 					# Change type
 					$typeEl = $null
 					foreach ($gc in $propsEl.ChildNodes) {
@@ -3369,6 +3482,8 @@ $script:complexPropertyMap = @{
 	"BasedOn"         = @{ tag = "xr:Item"; attr = 'xsi:type="xr:MDObjectRef"'; mdref = $true; types = $script:refObjectTypes }
 	"InputByString"   = @{ tag = "xr:Field"; attr = $null; types = $script:refObjectTypes }
 	"DataLockFields"      = @{ tag = "xr:Field"; attr = $null; expand = $true; types = $script:refObjectTypes }
+	"Documents"       = @{ tag = "xr:Item"; attr = 'xsi:type="xr:MDObjectRef"'; mdref = $true; root = 'Document'; types = @('Sequence') }
+	"Use"             = @{ tag = "xr:Item"; attr = 'xsi:type="xr:MDObjectRef"'; mdref = $true; types = @('FunctionalOptionsParameter') }
 	"RegisteredDocuments" = @{ tag = "xr:Item"; attr = 'xsi:type="xr:MDObjectRef"'; mdref = $true; types = @('DocumentJournal') }
 }
 
@@ -3423,7 +3538,7 @@ $script:knownChildProps = @(
 # Ключи веток modify дочернего элемента в их написании. Стоят перед knownChildProps: при канонизации
 # первый выигрывает, и Name уходит в ветку переименования name, а не в скалярную.
 $script:childModifyKeys = @(
-	'add','remove','modify','name','type','synonym','Format','EditFormat','ToolTip','ChoiceForm','MinValue','MaxValue',
+	'add','remove','modify','name','type','type+','synonym','Format','EditFormat','ToolTip','ChoiceForm','MinValue','MaxValue',
 	'LinkByType','ChoiceParameterLinks','ChoiceParameters','FillValue'
 )
 
@@ -3732,15 +3847,18 @@ function Esc-XmlText {
 	return $s.Replace('&','&amp;').Replace('<','&lt;').Replace('>','&gt;')
 }
 
-function Get-FillTypeCategory([string]$typeStr) {
-	if (-not $typeStr) { return 'String' }
-	if ($typeStr -match '\+') { return 'Other' }
+function Get-FillTypeCategory {
+	param([string]$typeStr)
+	if (-not $typeStr) { return 'String' }        # реквизит без типа → неквалифиц. строка
+	if ($typeStr -match '\+') { return 'Other' }  # составной тип → nil-дефолт
 	$t = Resolve-TypeStr $typeStr
 	if ($t -match '^Boolean$')          { return 'Boolean' }
-	if ($t -match '^String(\(|$)')      { return 'String' }
-	if ($t -match '^Number(\(|$)')      { return 'Number' }
-	if ($t -match '^(Date|DateTime)$')  { return 'Date' }
-	return 'Other'
+	$prim = Parse-PrimitiveType $t 10 0 10
+	if ($prim -and -not $prim.Error) {
+		if ($prim.Kind -ne 'Date') { return $prim.Kind }
+		if ($prim.Fractions -ne 'Time') { return 'Date' }
+	}
+	return 'Other'                                 # ссылки, TypeSet, ValueStorage, … → nil-дефолт
 }
 
 function Expand-FillShortRef([string]$s, [string]$typeStr) {
@@ -3805,8 +3923,8 @@ function Build-FillValueExplicitXml([string]$typeStr, $spec) {
 	if ($null -eq $spec) { return "<FillValue xsi:nil=`"true`"/>" }
 	if ($spec -is [bool]) { return "<FillValue xsi:type=`"xs:boolean`">$(if ($spec) { 'true' } else { 'false' })</FillValue>" }
 	if ($spec -is [int] -or $spec -is [long] -or $spec -is [double] -or $spec -is [decimal]) { return "<FillValue xsi:type=`"xs:decimal`">$(Format-FillNum $spec)</FillValue>" }
-	if ((Get-ChElProp $spec @('nil')) -eq $true) { return "<FillValue xsi:nil=`"true`"/>" }
-	if ((Get-ChElProp $spec @('emptyRef','пустаяссылка')) -eq $true) { return "<FillValue xsi:type=`"xr:DesignTimeRef`"/>" }
+	if (ConvertTo-DslBool (Get-ChElProp $spec @('nil')) 'nil' $false) { return "<FillValue xsi:nil=`"true`"/>" }
+	if (ConvertTo-DslBool (Get-ChElProp $spec @('emptyRef','пустаяссылка')) 'emptyRef' $false) { return "<FillValue xsi:type=`"xr:DesignTimeRef`"/>" }
 	$r = Resolve-FillValueSpec "$spec" $typeStr
 	if ($r.Text -eq '' -and $r.XsiType -eq 'xs:string') { return "<FillValue xsi:type=`"xs:string`"/>" }
 	return "<FillValue xsi:type=`"$($r.XsiType)`">$(Esc-XmlText $r.Text)</FillValue>"
@@ -3827,6 +3945,395 @@ function Find-PropertyElement([string]$propName) {
 		}
 	}
 	return $null
+}
+
+# Объект заимствован в расширение.
+function Test-ObjectAdopted {
+	$bel = Find-PropertyElement 'ObjectBelonging'
+	return [bool]($bel -and $bel.InnerText.Trim() -ceq 'Adopted')
+}
+
+# Для заимствованного объекта с собственными предопределёнными платформа требует
+# PropertyState Predefined=Extended в InternalInfo (формат 2.19+).
+function Ensure-PredefinedPropertyState {
+	$ii = $null
+	foreach ($ch in $script:objElement.ChildNodes) {
+		if ($ch.NodeType -eq 'Element' -and $ch.LocalName -eq 'InternalInfo') { $ii = $ch; break }
+	}
+	$objIndent = Get-ChildIndent $script:objElement
+	$iiIndent = "$objIndent`t"
+	if (-not $ii) {
+		$fragXml = "$objIndent<InternalInfo>`r`n$iiIndent<xr:PropertyState>`r`n$iiIndent`t<xr:Property>Predefined</xr:Property>`r`n$iiIndent`t<xr:State>Extended</xr:State>`r`n$iiIndent</xr:PropertyState>`r`n$objIndent</InternalInfo>"
+		$nodes = Import-Fragment $fragXml
+		Insert-BeforeElement $script:objElement $nodes[0] $script:propertiesEl $objIndent
+		return
+	}
+
+	$existing = $null
+	$firstState = $null
+	foreach ($ch in $ii.ChildNodes) {
+		if ($ch.NodeType -ne 'Element' -or $ch.LocalName -ne 'PropertyState') { continue }
+		if (-not $firstState) { $firstState = $ch }
+		$pn = $null
+		foreach ($gc in $ch.ChildNodes) {
+			if ($gc.NodeType -eq 'Element' -and $gc.LocalName -eq 'Property') { $pn = $gc.InnerText.Trim(); break }
+		}
+		if ($pn -ceq 'Predefined') { $existing = $ch; break }
+	}
+	if ($existing) {
+		$state = $null
+		foreach ($gc in $existing.ChildNodes) {
+			if ($gc.NodeType -eq 'Element' -and $gc.LocalName -eq 'State') { $state = $gc; break }
+		}
+		if ($state) { $state.InnerText = 'Extended' }
+		else {
+			$stIndent = Get-ChildIndent $existing
+			$stNodes = Import-Fragment "$stIndent<xr:State>Extended</xr:State>"
+			Insert-BeforeElement $existing $stNodes[0] $null $stIndent
+		}
+		return
+	}
+
+	$hasElements = $false
+	foreach ($ch in $ii.ChildNodes) {
+		if ($ch.NodeType -eq 'Element') { $hasElements = $true; break }
+	}
+	if (-not $hasElements) {
+		$closeWs = $script:xmlDoc.CreateWhitespace("`r`n$objIndent")
+		$ii.AppendChild($closeWs) | Out-Null
+	}
+	$fragXml = "$iiIndent<xr:PropertyState>`r`n$iiIndent`t<xr:Property>Predefined</xr:Property>`r`n$iiIndent`t<xr:State>Extended</xr:State>`r`n$iiIndent</xr:PropertyState>"
+	$nodes = Import-Fragment $fragXml
+	Insert-BeforeElement $ii $nodes[0] $firstState $iiIndent
+}
+
+# --- Расширение типа (type+=) -------------------------------------------------------------
+
+function Test-PropsAdopted($propsEl) {
+	foreach ($ch in $propsEl.ChildNodes) {
+		if ($ch.NodeType -eq 'Element' -and $ch.LocalName -eq 'ObjectBelonging') {
+			return ($ch.InnerText.Trim() -ceq 'Adopted')
+		}
+	}
+	return $false
+}
+
+function Get-XmlSig($node) {
+	if ($node -isnot [System.Xml.XmlElement]) {
+		if ($null -eq $node.Value) { return "" }
+		$t = $node.Value.Trim()
+		if ($node.ParentNode -and $node.ParentNode.LocalName -in @('Type', 'TypeSet') -and $t -match '^(?!xs:|v8:)([A-Za-z_][\w.-]*):(.+)$') {
+			return 'cfg:' + $Matches[2]
+		}
+		return $t
+	}
+	$parts = New-Object System.Collections.Generic.List[string]
+	$parts.Add($node.LocalName)
+	foreach ($ch in $node.ChildNodes) {
+		if ($ch.NodeType -eq 'Element') { $parts.Add((Get-XmlSig $ch)) }
+		elseif ($ch.NodeType -eq 'Text' -or $ch.NodeType -eq 'CDATA') {
+			$t = $ch.Value.Trim()
+			if ($t) { $parts.Add($t) }
+		}
+	}
+	return ($parts -join '(') + ')'
+}
+
+function Get-TypeComponentSigsFromNodes($nodes) {
+	$comps = New-Object System.Collections.Generic.List[string]
+	$cur = $null
+	foreach ($n in $nodes) {
+		if (-not $n -or $n.NodeType -ne 'Element') { continue }
+		$ln = $n.LocalName
+		if ($ln -eq 'Type' -or $ln -eq 'TypeSet') {
+			if ($null -ne $cur) { $comps.Add($cur) }
+			$cur = Get-XmlSig $n
+		} elseif (($ln -like '*Qualifiers') -and ($null -ne $cur)) {
+			$cur = $cur + '|' + (Get-XmlSig $n)
+		}
+	}
+	if ($null -ne $cur) { $comps.Add($cur) }
+	return $comps.ToArray()
+}
+
+function Get-TypePartNodes([string]$part, [string]$indent) {
+	$inner = Build-TypeContentXml $indent $part
+	if (-not $inner) { return @() }
+	$nodes = Import-Fragment $inner
+	$out = @()
+	foreach ($n in $nodes) { $out += $n }
+	return $out
+}
+
+function Get-TypePartSig([string]$part) {
+	$nodes = @(Get-TypePartNodes $part "")
+	$sigs = @(Get-TypeComponentSigsFromNodes $nodes)
+	return ($sigs -join '|')
+}
+
+function Split-TypeAddValue($value) {
+	$parts = New-Object System.Collections.Generic.List[string]
+	if ($value -is [System.Collections.IEnumerable] -and -not ($value -is [string])) {
+		foreach ($v in $value) {
+			$s = "$v".Trim()
+			if (-not $s) { continue }
+			foreach ($p in ($s -split '\s*\+\s*')) {
+				$p = $p.Trim()
+				if ($p) { $parts.Add($p) }
+			}
+		}
+	} else {
+		foreach ($p in ("$value" -split '\s*\+\s*')) {
+			$p = $p.Trim()
+			if ($p) { $parts.Add($p) }
+		}
+	}
+	return $parts.ToArray()
+}
+
+function Get-NewTypeParts($parts, $existingSigs, [string]$label, [bool]$allowExistingBase = $false) {
+	$seen = New-Object System.Collections.Generic.List[string]
+	$existingBase = New-Object System.Collections.Generic.List[string]
+	foreach ($s in @($existingSigs)) {
+		$seen.Add($s)
+		$bk = ($s -split '\|', 2)[0]
+		if (-not $existingBase.Contains($bk)) { $existingBase.Add($bk) }
+	}
+	$newBase = New-Object System.Collections.Generic.List[string]
+	$result = New-Object System.Collections.Generic.List[string]
+	foreach ($p in @($parts)) {
+		$sig = Get-TypePartSig $p
+		if ($seen.Contains($sig)) {
+			Warn "Type '$p' is already present in $label, skipping"
+			continue
+		}
+		$bk = ($sig -split '\|', 2)[0]
+		if ((-not $allowExistingBase) -and $existingBase.Contains($bk)) {
+			Die "Type '$p': base type is already present in $label with different qualifiers — a TypeDescription allows one qualifier set per base type"
+		}
+		if ($newBase.Contains($bk)) {
+			Die "Type '$p': base type is listed twice in type+ for $label with different qualifiers — specify it once"
+		}
+		$seen.Add($sig)
+		$newBase.Add($bk)
+		$result.Add($p)
+	}
+	return $result.ToArray()
+}
+
+function Ensure-TypeMultiState($ownerElement) {
+	if ($script:formatRank -lt 219) {
+		Die "Borrowed type extension requires format 2.19+ (file is $($script:formatVersion))"
+	}
+	$ii = $null
+	foreach ($ch in $ownerElement.ChildNodes) {
+		if ($ch.NodeType -eq 'Element' -and $ch.LocalName -eq 'InternalInfo') { $ii = $ch; break }
+	}
+	$ownerIndent = Get-ChildIndent $ownerElement
+	if (-not $ii) {
+		$iiIndent = $ownerIndent
+		$frag = "$iiIndent<InternalInfo>`r`n$iiIndent`t<xr:PropertyState>`r`n$iiIndent`t`t<xr:Property>Type</xr:Property>`r`n$iiIndent`t`t<xr:State>MultiState</xr:State>`r`n$iiIndent`t</xr:PropertyState>`r`n$iiIndent</InternalInfo>"
+		$nodes = Import-Fragment $frag
+		$propsRef = $null
+		foreach ($ch in $ownerElement.ChildNodes) {
+			if ($ch.NodeType -eq 'Element' -and $ch.LocalName -eq 'Properties') { $propsRef = $ch; break }
+		}
+		Insert-BeforeElement $ownerElement $nodes[0] $propsRef $iiIndent
+		return
+	}
+	$existing = $null
+	foreach ($ch in $ii.ChildNodes) {
+		if ($ch.NodeType -ne 'Element' -or $ch.LocalName -ne 'PropertyState') { continue }
+		$pn = $null
+		foreach ($gc in $ch.ChildNodes) {
+			if ($gc.NodeType -eq 'Element' -and $gc.LocalName -eq 'Property') { $pn = $gc.InnerText.Trim(); break }
+		}
+		if ($pn -ceq 'Type') { $existing = $ch; break }
+	}
+	if ($existing) {
+		$state = $null
+		foreach ($gc in $existing.ChildNodes) {
+			if ($gc.NodeType -eq 'Element' -and $gc.LocalName -eq 'State') { $state = $gc; break }
+		}
+		if ($state) {
+			$oldState = $state.InnerText.Trim()
+			if ($oldState -cne 'MultiState') {
+				Warn "PropertyState Type was '$oldState' — changed to MultiState for type extension; review xr:CheckValue/xr:NotifyValue parts"
+			}
+			$state.InnerText = 'MultiState'
+		}
+		else {
+			$stIndent = Get-ChildIndent $existing
+			$stNodes = Import-Fragment "$stIndent<xr:State>MultiState</xr:State>"
+			Insert-BeforeElement $existing $stNodes[0] $null $stIndent
+		}
+		return
+	}
+	$hasElements = $false
+	foreach ($ch in $ii.ChildNodes) {
+		if ($ch.NodeType -eq 'Element') { $hasElements = $true; break }
+	}
+	$iiIndent = if ($hasElements) { Get-ChildIndent $ii } else { "$ownerIndent`t" }
+	$frag = "$iiIndent<xr:PropertyState>`r`n$iiIndent`t<xr:Property>Type</xr:Property>`r`n$iiIndent`t<xr:State>MultiState</xr:State>`r`n$iiIndent</xr:PropertyState>"
+	$nodes = Import-Fragment $frag
+	Insert-BeforeElement $ii $nodes[0] $null $iiIndent
+}
+
+function Test-ExtensionRootDir([string]$dir) {
+	$cfg = Join-Path $dir 'Configuration.xml'
+	if (-not (Test-Path -LiteralPath $cfg)) { return $false }
+	try {
+		$doc = New-Object System.Xml.XmlDocument
+		$doc.Load($cfg)
+		$cfgEl = $null
+		foreach ($ch in $doc.DocumentElement.ChildNodes) {
+			if ($ch.NodeType -eq 'Element' -and $ch.LocalName -eq 'Configuration') { $cfgEl = $ch; break }
+		}
+		if (-not $cfgEl) { return $false }
+		foreach ($ch in $cfgEl.ChildNodes) {
+			if ($ch.NodeType -ne 'Element' -or $ch.LocalName -ne 'Properties') { continue }
+			foreach ($p in $ch.ChildNodes) {
+				if ($p.NodeType -eq 'Element' -and ($p.LocalName -eq 'ObjectBelonging' -or $p.LocalName -eq 'ConfigurationExtensionPurpose')) { return $true }
+			}
+		}
+	} catch { }
+	return $false
+}
+
+function Get-ExtensionRoot([string]$path) {
+	$dir = Split-Path -Parent $path
+	for ($i = 0; $i -lt 12 -and $dir; $i++) {
+		if (Test-ExtensionRootDir $dir) { return $dir }
+		$parent = Split-Path -Parent $dir
+		if (-not $parent -or $parent -eq $dir) { break }
+		$dir = $parent
+	}
+	return $null
+}
+
+function Show-MissingRefTypeHints([string[]]$parts) {
+	$root = Get-ExtensionRoot $resolvedPath
+	if (-not $root) { return }
+	$refMap = @{
+		'CatalogRef' = @('Catalog', 'Catalogs')
+		'DocumentRef' = @('Document', 'Documents')
+		'EnumRef' = @('Enum', 'Enums')
+		'ChartOfAccountsRef' = @('ChartOfAccounts', 'ChartsOfAccounts')
+		'ChartOfCharacteristicTypesRef' = @('ChartOfCharacteristicTypes', 'ChartsOfCharacteristicTypes')
+		'ChartOfCalculationTypesRef' = @('ChartOfCalculationTypes', 'ChartsOfCalculationTypes')
+		'ExchangePlanRef' = @('ExchangePlan', 'ExchangePlans')
+		'BusinessProcessRef' = @('BusinessProcess', 'BusinessProcesses')
+		'BusinessProcessRoutePointRef' = @('BusinessProcess', 'BusinessProcesses')
+		'TaskRef' = @('Task', 'Tasks')
+		'DefinedType' = @('DefinedType', 'DefinedTypes')
+		'Characteristic' = @('ChartOfCharacteristicTypes', 'ChartsOfCharacteristicTypes')
+	}
+	$seen = @{}
+	foreach ($p in @($parts)) {
+		$inner = Build-TypeContentXml "" $p
+		if (-not $inner) { continue }
+		foreach ($m in [regex]::Matches($inner, '<v8:(?:Type|TypeSet)\b[^>]*>(?:\w+:)?([A-Za-z]+)\.([^<\s]+)</v8:(?:Type|TypeSet)>')) {
+			$kindRef = $m.Groups[1].Value
+			$name = $m.Groups[2].Value
+			if (-not $refMap.ContainsKey($kindRef)) { continue }
+			$kind = $refMap[$kindRef][0]
+			$dir = $refMap[$kindRef][1]
+			$key = "$kind.$name"
+			if ($seen.ContainsKey($key)) { continue }
+			$seen[$key] = $true
+			$file = Join-Path (Join-Path $root $dir) "$name.xml"
+			if (-not (Test-Path -LiteralPath $file)) {
+				Warn "Type $kindRef.$name requires $key in the extension — borrow it: cfe-borrow -Object $key -ConfigPath <source config>"
+			}
+		}
+	}
+}
+
+function Add-TypeToTarget($ownerElement, $propsEl, $value, [bool]$isAdopted, [string]$label) {
+	$parts = @(Split-TypeAddValue $value)
+	if ($parts.Count -eq 0) { Die "type+: no types specified for $label" }
+	$typeEl = $null
+	foreach ($ch in $propsEl.ChildNodes) {
+		if ($ch.NodeType -eq 'Element' -and $ch.LocalName -eq 'Type') { $typeEl = $ch; break }
+	}
+	$typeIndent = Get-ChildIndent $propsEl
+
+	if (-not $isAdopted) {
+		$existingSigs = @()
+		if ($typeEl) { $existingSigs = @(Get-TypeComponentSigsFromNodes $typeEl.ChildNodes) }
+		$toAdd = @(Get-NewTypeParts $parts $existingSigs $label)
+		if ($toAdd.Count -eq 0) { return $false }
+		if (-not $typeEl) {
+			$newNodes = Import-Fragment (Build-ValueTypeXml $typeIndent ($toAdd -join ' + '))
+			if ($newNodes.Count -gt 0) { Insert-PropertyInOrder $propsEl $newNodes[0] $script:attrPropOrder 'Type' }
+		} else {
+			$hasChildren = @($typeEl.ChildNodes | Where-Object { $_.NodeType -eq 'Element' }).Count -gt 0
+			$childIndent = if ($hasChildren) { Get-ChildIndent $typeEl } else { "$typeIndent`t" }
+			foreach ($p in $toAdd) {
+				foreach ($node in @(Get-TypePartNodes $p $childIndent)) {
+					Insert-BeforeElement $typeEl $node $null $childIndent
+				}
+			}
+		}
+		Info "Added type(s) to ${label}: $($toAdd -join ', ')"
+		Show-MissingRefTypeHints $toAdd
+		return $true
+	}
+
+	$xsiNs = 'http://www.w3.org/2001/XMLSchema-instance'
+	$isExtended = $typeEl -and ($typeEl.GetAttribute('type', $xsiNs) -match 'ExtendedProperty')
+	if ($isExtended) {
+		$extendEl = $null
+		foreach ($ch in $typeEl.ChildNodes) {
+			if ($ch.NodeType -eq 'Element' -and $ch.LocalName -eq 'ExtendValue') { $extendEl = $ch; break }
+		}
+		$existingSigs = @()
+		if ($extendEl) { $existingSigs = @(Get-TypeComponentSigsFromNodes $extendEl.ChildNodes) }
+		$toAdd = @(Get-NewTypeParts $parts $existingSigs $label)
+		if ($toAdd.Count -eq 0) { return $false }
+		if ($extendEl) {
+			$hasChildren = @($extendEl.ChildNodes | Where-Object { $_.NodeType -eq 'Element' }).Count -gt 0
+			$evChildIndent = if ($hasChildren) { Get-ChildIndent $extendEl } else { "$typeIndent`t`t" }
+			foreach ($p in $toAdd) {
+				foreach ($node in @(Get-TypePartNodes $p $evChildIndent)) {
+					Insert-BeforeElement $extendEl $node $null $evChildIndent
+				}
+			}
+		} else {
+			$hasTypeChildren = @($typeEl.ChildNodes | Where-Object { $_.NodeType -eq 'Element' }).Count -gt 0
+			$evIndent = if ($hasTypeChildren) { Get-ChildIndent $typeEl } else { "$typeIndent`t" }
+			$innerIndent = "$evIndent`t"
+			$innerLines = @()
+			foreach ($p in $toAdd) { $innerLines += (Build-TypeContentXml $innerIndent $p) }
+			$frag = "$evIndent<xr:ExtendValue xsi:type=`"v8:TypeDescription`">`r`n" + ($innerLines -join "`r`n") + "`r`n$evIndent</xr:ExtendValue>"
+			$evNodes = Import-Fragment $frag
+			$ref = $null
+			foreach ($ch in $typeEl.ChildNodes) {
+				if ($ch.NodeType -eq 'Element' -and $ch.LocalName -eq 'NotifyValue') { $ref = $ch; break }
+			}
+			Insert-BeforeElement $typeEl $evNodes[0] $ref $evIndent
+		}
+	} else {
+		$existingSigs = @()
+		if ($typeEl) { $existingSigs = @(Get-TypeComponentSigsFromNodes $typeEl.ChildNodes) }
+		$toAdd = @(Get-NewTypeParts $parts $existingSigs $label $true)
+		if ($toAdd.Count -eq 0) { return $false }
+		$innerIndent = "$typeIndent`t`t"
+		$innerLines = @()
+		foreach ($p in $toAdd) { $innerLines += (Build-TypeContentXml $innerIndent $p) }
+		$frag = "$typeIndent<Type xsi:type=`"xr:ExtendedProperty`">`r`n$typeIndent`t<xr:ExtendValue xsi:type=`"v8:TypeDescription`">`r`n" + ($innerLines -join "`r`n") + "`r`n$typeIndent`t</xr:ExtendValue>`r`n$typeIndent</Type>"
+		$nodes = Import-Fragment $frag
+		if ($typeEl) {
+			$propsEl.InsertBefore($nodes[0], $typeEl) | Out-Null
+			$propsEl.RemoveChild($typeEl) | Out-Null
+		} else {
+			Insert-PropertyInOrder $propsEl $nodes[0] $script:attrPropOrder 'Type'
+		}
+	}
+	Ensure-TypeMultiState $ownerElement
+	Info "Extended type of ${label}: +$($toAdd -join ', ')"
+	Show-MissingRefTypeHints $toAdd
+	return $true
 }
 
 # Элемент свойства-списка. Свойство, которого у типа объекта нет, — ошибка (раньше на справочнике
@@ -4043,12 +4550,12 @@ function Resolve-PredefItem($val) {
 	$hasDesc = $val.PSObject.Properties['description'] -or $val.PSObject.Properties['наименование']
 	$descV = & $gv $val @('description','наименование')
 	$desc = if ($hasDesc) { "$descV" } else { Split-CamelCase $name }
-	$isFolder = ((& $gv $val @('isFolder','группа')) -eq $true)
+	$isFolder = (ConvertTo-DslBool (& $gv $val @('isFolder','группа')) 'isFolder' $false)
 	$subs = & $gv $val @('childItems','подчиненные')
 	return @{ name = $name; code = $code; desc = $desc; isFolder = $isFolder; children = @(if ($subs) { @($subs) } else { @() }) }
 }
 
-function Build-PredefItemXml([string]$indent, $val, [string]$codeType) {
+function Build-PredefItemXml([string]$indent, $val, [string]$codeType, [bool]$isExtension) {
 	$r = Resolve-PredefItem $val
 	$sb = New-Object System.Text.StringBuilder
 	[void]$sb.Append("$indent<Item id=`"$(New-Guid-String)`">`r`n")
@@ -4059,9 +4566,10 @@ function Build-PredefItemXml([string]$indent, $val, [string]$codeType) {
 	if ($r.desc -eq '') { [void]$sb.Append("$indent`t<Description/>`r`n") }
 	else { [void]$sb.Append("$indent`t<Description>$(Esc-XmlText $r.desc)</Description>`r`n") }
 	[void]$sb.Append("$indent`t<IsFolder>$(if ($r.isFolder) { 'true' } else { 'false' })</IsFolder>`r`n")
+	if ($isExtension) { [void]$sb.Append("$indent`t<ExtensionState>Native</ExtensionState>`r`n") }
 	if ($r.children.Count -gt 0) {
 		[void]$sb.Append("$indent`t<ChildItems>`r`n")
-		foreach ($c in $r.children) { [void]$sb.Append((Build-PredefItemXml "$indent`t`t" $c $codeType)) }
+		foreach ($c in $r.children) { [void]$sb.Append((Build-PredefItemXml "$indent`t`t" $c $codeType $isExtension)) }
 		[void]$sb.Append("$indent`t</ChildItems>`r`n")
 	}
 	[void]$sb.Append("$indent</Item>`r`n")
@@ -4071,11 +4579,19 @@ function Build-PredefItemXml([string]$indent, $val, [string]$codeType) {
 function Add-PredefinedItems($items) {
 	$xsiType = $script:predefXsiTypeByObj[$script:objType]
 	if (-not $xsiType) { Write-Error "add-predefined: тип объекта '$($script:objType)' не поддержан (только Catalog, ChartOfCharacteristicTypes)"; exit 1 }
+	$isExtension = Test-ObjectAdopted
+	if ($isExtension) {
+		if ($script:formatRank -lt 219) {
+			Write-Error "add-predefined: adopted object with own predefined items requires format 2.19+ (file is $($script:formatVersion))"
+			exit 1
+		}
+		Ensure-PredefinedPropertyState
+	}
 	$codeType = Get-ObjectCodeType
 	$version = $script:xmlDoc.DocumentElement.GetAttribute("version")
 	$path = Get-PredefinedPath
 	$itemsXml = ""
-	foreach ($it in @($items)) { $itemsXml += (Build-PredefItemXml "`t" $it $codeType) }
+	foreach ($it in @($items)) { $itemsXml += (Build-PredefItemXml "`t" $it $codeType $isExtension) }
 	$utf8Bom = New-Object System.Text.UTF8Encoding($true)
 	if (Test-PendingOrFile $path) {
 		$text = if ($script:pendingWrites.Contains($path)) { $script:pendingWrites[$path] } else { [System.IO.File]::ReadAllText($path, $utf8Bom) }
@@ -4091,8 +4607,127 @@ function Add-PredefinedItems($items) {
 	$script:addCount += $n
 }
 
+# ============================================================
+# Section 9.6 (local): import-attribute — готовый реквизит из прошлой выгрузки
+# ============================================================
+#
+# Перенос доработок на новую выгрузку поставщика: реквизит уже есть в прошлой версии того же
+# объекта, и его uuid менять нельзя — по нему платформа сопоставляет реквизит с данными базы.
+# add-attribute выдал бы новый uuid, поэтому элемент <Attribute> копируется целиком, как есть.
+# Все проверки — до записи; реквизит, который в цели уже совпадает побайтно, не пишется вовсе.
+# Общей проверки uuid по всей конфигурации у meta-edit нет: коллизия ищется в файле цели,
+# по выгрузке целиком — uuid-check.
+
+$script:importOriginalBytes = $null
+
+function Get-DocumentUuids($doc) {
+	# Носители те же, что у uuid-check: атрибут uuid и xr:TypeId / xr:ValueId.
+	$set = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+	foreach ($a in $doc.SelectNodes('//@uuid')) { [void]$set.Add($a.Value.Trim()) }
+	foreach ($e in $doc.SelectNodes("//*[local-name()='TypeId' or local-name()='ValueId']")) { [void]$set.Add($e.InnerText.Trim()) }
+	return ,$set
+}
+
+function Import-NativeAttributes([string]$sourcePath, [string]$valueList) {
+	$names = @(("$valueList" -split ';;') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+	if ($names.Count -eq 0) { Die "[ERROR] import-attribute: укажите имя реквизита в -Value (несколько — через ;;). Ничего не изменено." }
+	if (-not (Test-Path -LiteralPath $sourcePath -PathType Leaf)) { Die "[ERROR] import-attribute: файл-источник не найден: $sourcePath. Ничего не изменено." }
+	$srcFull = (Resolve-Path -LiteralPath $sourcePath).ProviderPath
+	if ([string]::Equals([System.IO.Path]::GetFullPath($srcFull), [System.IO.Path]::GetFullPath($resolvedPath), [System.StringComparison]::OrdinalIgnoreCase)) {
+		Die "[ERROR] import-attribute: источник и цель — один и тот же файл ($resolvedPath). В -SourceFile нужен XML объекта из прошлой выгрузки. Ничего не изменено."
+	}
+	$srcDoc = New-Object System.Xml.XmlDocument
+	$srcDoc.PreserveWhitespace = $true
+	try { $srcDoc.Load($srcFull) } catch { Die "[ERROR] import-attribute: источник не разбирается как XML ($srcFull): $($_.Exception.Message). Ничего не изменено." }
+	$srcObj = $null
+	if ($srcDoc.DocumentElement -and $srcDoc.DocumentElement.LocalName -eq 'MetaDataObject') {
+		foreach ($ch in $srcDoc.DocumentElement.ChildNodes) { if ($ch.NodeType -eq 'Element') { $srcObj = $ch; break } }
+	}
+	if (-not $srcObj) { Die "[ERROR] import-attribute: источник — не выгрузка объекта метаданных (нет MetaDataObject): $srcFull. Ничего не изменено." }
+	$srcProps = $null; $srcCo = $null; $srcName = ''
+	foreach ($ch in $srcObj.ChildNodes) {
+		if ($ch.NodeType -ne 'Element') { continue }
+		if ($ch.LocalName -eq 'Properties') { $srcProps = $ch }
+		if ($ch.LocalName -eq 'ChildObjects') { $srcCo = $ch }
+	}
+	if ($srcProps) {
+		foreach ($ch in $srcProps.ChildNodes) { if ($ch.NodeType -eq 'Element' -and $ch.LocalName -eq 'Name') { $srcName = $ch.InnerText.Trim(); break } }
+	}
+	# Владелец — тот же объект: тот же вид и то же имя (имена 1С регистронезависимы). uuid самого
+	# объекта не сравнивается: в новой выгрузке и после повторного заимствования он бывает другим.
+	if ($srcObj.LocalName -cne $script:objType -or $srcObj.NamespaceURI -ne $script:mdNs -or $srcName -ne $script:objName) {
+		Die "[ERROR] import-attribute: источник — $($srcObj.LocalName).$srcName, цель — $($script:objType).$($script:objName). Реквизит переносится только между версиями одного и того же объекта. Ничего не изменено."
+	}
+	if ($script:validChildTypes.ContainsKey($script:objType) -and ($script:validChildTypes[$script:objType] -notcontains 'attributes')) {
+		Die "[ERROR] import-attribute: у $($script:objType) нет реквизитов. Ничего не изменено."
+	}
+	$srcVersion = $srcDoc.DocumentElement.GetAttribute('version')
+	if ($srcVersion -and $srcVersion -ne $script:formatVersion) {
+		Warn "import-attribute: формат источника $srcVersion, цели $($script:formatVersion) — свойства реквизита копируются как есть, совместимость с форматом цели проверит meta-validate"
+	}
+	# Текстовые QName (xs:string, cfg:CatalogRef.X) импорт не переименовывает: каждый префикс, которым
+	# пользуется реквизит, цель должна объявлять с тем же пространством имён.
+	$srcNs = @{}; $tgtNs = @{}
+	foreach ($a in $srcDoc.DocumentElement.Attributes) { if ($a.Prefix -eq 'xmlns') { $srcNs[$a.LocalName] = $a.Value } }
+	foreach ($a in $script:xmlDoc.DocumentElement.Attributes) { if ($a.Prefix -eq 'xmlns') { $tgtNs[$a.LocalName] = $a.Value } }
+
+	$targetUuids = Get-DocumentUuids $script:xmlDoc
+	$existingNames = Get-AllChildNames
+	$script:importOriginalBytes = [System.IO.File]::ReadAllBytes($resolvedPath)
+	$identical = 0
+	foreach ($name in $names) {
+		$srcAttr = if ($srcCo) { Find-ElementByName $srcCo 'Attribute' $name } else { $null }
+		if (-not $srcAttr) { Die "[ERROR] import-attribute: в источнике нет реквизита '$name' ($srcFull). Ничего не изменено." }
+		$uuid = $srcAttr.GetAttribute('uuid')
+		if ($uuid -cnotmatch '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\z' -or $uuid -eq '00000000-0000-0000-0000-000000000000') {
+			Die "[ERROR] import-attribute: у реквизита '$name' в источнике некорректный uuid '$uuid'. Ничего не изменено."
+		}
+		$existing = if ($script:childObjectsEl) { Find-ElementByName $script:childObjectsEl 'Attribute' $name } else { $null }
+		if ($existing) {
+			# Повторный импорт: совпадение побайтно (с точностью до перевода строки) — ничего не делать.
+			if (($existing.OuterXml -replace "`r`n", "`n") -ceq ($srcAttr.OuterXml -replace "`r`n", "`n")) {
+				Info "Attribute '$name' is already identical in the target — skipped"
+				$identical++
+				continue
+			}
+			Die "[ERROR] import-attribute: в цели уже есть реквизит '$name' (uuid $($existing.GetAttribute('uuid'))), и он отличается от реквизита источника (uuid $uuid). Существующий реквизит не перезаписывается — сравните их вручную. Ничего не изменено."
+		}
+		if ($existingNames.ContainsKey($name)) {
+			Die "[ERROR] import-attribute: имя '$name' в цели уже занято элементом <$($existingNames[$name])>. Ничего не изменено."
+		}
+		if ($targetUuids.Contains($uuid)) {
+			Die "[ERROR] import-attribute: uuid $uuid реквизита '$name' в цели уже занят другим элементом ($resolvedPath). Ничего не изменено."
+		}
+		$outer = $srcAttr.OuterXml
+		foreach ($p in @($srcNs.Keys)) {
+			if ($outer -cmatch ('(?<![\w.:-])' + [regex]::Escape($p) + ':\w') -and $tgtNs[$p] -cne $srcNs[$p]) {
+				Die "[ERROR] import-attribute: реквизит '$name' использует префикс '${p}:' ($($srcNs[$p])), а корень цели объявляет его $(if ($tgtNs[$p]) { "как $($tgtNs[$p])" } else { 'не объявляет' }). Ничего не изменено."
+			}
+		}
+		Ensure-ChildObjectsOpen
+		$indent = Get-ChildIndent $script:childObjectsEl
+		$node = $script:xmlDoc.ImportNode($srcAttr, $true)
+		$refNode = Find-InsertionPoint "Attribute" @{}
+		Insert-BeforeElement $script:childObjectsEl $node $refNode $indent
+		[void]$targetUuids.Add($uuid)
+		$existingNames[$name] = 'Attribute'
+		Info "Imported attribute: $name (uuid $uuid)"
+		$script:addCount++
+	}
+	if ($script:addCount -eq 0) {
+		Write-Host ""
+		Write-Host "=== meta-edit summary ===" -ForegroundColor Green
+		Write-Host "  Object:   $($script:objType).$($script:objName)"
+		Write-Host "  Imported: 0, already identical: $identical — the target file is not written" -ForegroundColor Yellow
+		exit 0
+	}
+}
+
 # --- Inline mode conversion ---
-if ($Operation) {
+if ($Operation -eq 'import-attribute') {
+	Import-NativeAttributes $SourceFile $Value
+	$def = [pscustomobject]@{}
+} elseif ($Operation) {
 	$def = Convert-InlineToDefinition $Operation $Value
 }
 if (-not $def) {
@@ -4142,7 +4777,7 @@ if (Test-DefinitionAddsForm $def) {
 	$formAddPy = Join-Path $scaffoldDir 'form-add.py'
 	[Console]::Error.WriteLine("[ERROR] Операция add-form в meta-edit не поддерживается — она зарегистрировала бы форму вложенным дескриптором ChildObjects/Form с FormType=Ordinary и не создала бы файл формы. Такую выгрузку Конфигуратор не загружает.")
 	[Console]::Error.WriteLine("        Используйте штатный form-add (создаёт управляемую форму: скалярную регистрацию, дескриптор, Ext/Form.xml и модуль):")
-	[Console]::Error.WriteLine("          Windows:     powershell -NoProfile -File `"$formAddPs1`" -ObjectPath `"$resolvedPath`" -FormName ИмяФормы -Purpose Object -SetDefault")
+	[Console]::Error.WriteLine("          Windows:     powershell -NoProfile -ExecutionPolicy Bypass -File `"$formAddPs1`" -ObjectPath `"$resolvedPath`" -FormName ИмяФормы -Purpose Object -SetDefault")
 	[Console]::Error.WriteLine("          Linux/macOS: python3 `"$formAddPy`" -ObjectPath `"$resolvedPath`" -FormName ИмяФормы -Purpose Object -SetDefault")
 	[Console]::Error.WriteLine("        -Purpose выбирается по слоту формы (Object/List/Choice/Record); -SetDefault перезапишет уже назначенную форму по умолчанию — проверьте её перед запуском.")
 	[Console]::Error.WriteLine("        Ничего не изменено.")
@@ -4155,7 +4790,7 @@ if (Test-DefinitionAddsForm $def) {
 if (Test-DefinitionAddsForm $def 'templates') {
 	$templateAdd = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\1c-template-manage\scripts\add-template.ps1'))
 	[Console]::Error.WriteLine("[ERROR] Операция add-template в meta-edit не поддерживается: генератор не создаёт дескриптор и содержимое макета. Ничего не изменено.")
-	[Console]::Error.WriteLine("        Используйте: powershell -NoProfile -File `"$templateAdd`" -ObjectName `"$resolvedPath`" -TemplateName ИмяМакета -TemplateType ТипМакета")
+	[Console]::Error.WriteLine("        Используйте: powershell -NoProfile -ExecutionPolicy Bypass -File `"$templateAdd`" -ObjectName `"$resolvedPath`" -TemplateName ИмяМакета -TemplateType ТипМакета")
 	[Console]::Error.WriteLine("        TemplateType: HTML, Text, SpreadsheetDocument, BinaryData, DataCompositionSchema.")
 	exit 2
 }
@@ -4268,11 +4903,14 @@ $script:validateExitCode = 0
 if (-not $NoValidate) {
 	Write-Host ""
 	Write-Host "--- Running $($script:validateSkill) ---" -ForegroundColor DarkGray
-	# Тот же хост, что и у этого скрипта: на Linux нет powershell.exe, валидатор запускается через pwsh.
-	$psHost = if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh' } else { 'powershell.exe' }
-	& $psHost -NoProfile -File $script:validateScript -ObjectPath $resolvedPath
+	$psExe = if ($PSVersionTable.PSEdition -eq 'Core' -and -not $IsWindows) { Join-Path $PSHOME 'pwsh' } else { 'powershell.exe' }
+	& $psExe -NoProfile -ExecutionPolicy Bypass -File $script:validateScript -ObjectPath $resolvedPath
 	$script:validateExitCode = $LASTEXITCODE
-	if ($script:validateExitCode -ne 0) {
+	if ($script:validateExitCode -ne 0 -and $null -ne $script:importOriginalBytes) {
+		# Local: import-attribute не оставляет непроходящий проверку объект — исходные байты возвращаются.
+		[System.IO.File]::WriteAllBytes($resolvedPath, $script:importOriginalBytes)
+		[Console]::Error.WriteLine("[ERROR] $($script:validateSkill) завершился с кодом $($script:validateExitCode): import-attribute отменён, файл цели восстановлен побайтно. Разберите вывод выше.")
+	} elseif ($script:validateExitCode -ne 0) {
 		[Console]::Error.WriteLine("[ERROR] $($script:validateSkill) завершился с кодом $($script:validateExitCode): изменение записано, но объект не проходит проверку. Разберите вывод выше перед загрузкой в базу.")
 	}
 }

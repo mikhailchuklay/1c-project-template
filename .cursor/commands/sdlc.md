@@ -5,7 +5,7 @@ argumentHint: "[lite|standard|full|status]"
 
 # /sdlc — named SDLC QA profiles
 
-Select the project's verification profile through `VERIFICATION_DEPTH` in `.dev.env`. Load `.cursor/rules/verification-policy.mdc` before acting; it owns gate selection and retry budgets. Parameters and defaults — `.cursor/rules/dev-standards-env.mdc`.
+Select the project's verification profile through `VERIFICATION_DEPTH` in `.dev.env`. Load `.cursor/rules/verification-policy.mdc` before acting; it owns gate selection and retry budgets. Parameters and defaults — `.cursor/rules/dev-standards-env-process.mdc`.
 
 ## Profiles and task paths
 
@@ -13,7 +13,7 @@ Use these names in Russian confirmations:
 
 - `lite` — **Облегчённый**: reduced checks for eligible low-risk edits.
 - `standard` — **Стандартный**: the default verification depth.
-- `full` — **Полный**: all three static validators for touched BSL, with the full retry budget.
+- `full` — **Полный**: all three static validators for touched BSL.
 
 The task path is selected separately by triage: `docs-fix` (правка документации), `spec-authoring` (подготовка спецификации), `quick-fix` (локальная правка), `full-cycle` (полный цикл разработки). A profile does not force a task path, enable delegation, create an OpenSpec change, deploy, or turn the SDLC off. In particular, `full` is a verification profile; `full-cycle` is a task path.
 
@@ -27,8 +27,8 @@ Trim whitespace and compare case-insensitively:
 
 ## Apply a profile
 
-1. Read the current `VERIFICATION_DEPTH` and `UI_TESTING`. Missing / empty / invalid values use their defaults from `dev-standards-env.md`.
-2. Set `VERIFICATION_DEPTH` to the selected profile. Preserve `UI_TESTING` for every profile; explicit UI control is `/uitests on|manual|off|status` (`.cursor/commands/uitests.md`).
+1. Read the current `VERIFICATION_DEPTH` and `UI_TESTING`. Missing / empty / invalid values use their defaults (`VERIFICATION_DEPTH` — `dev-standards-env-process.md`, `UI_TESTING` — `dev-standards-env.md`).
+2. Set `VERIFICATION_DEPTH` to the selected profile. Preserve `UI_TESTING` for every profile; explicit UI control is `/uitests essential|on|manual|off|status` (`.cursor/commands/uitests.md`).
 3. Edit only `VERIFICATION_DEPTH` in `.dev.env`, replacing the existing line or appending a missing key. Preserve all other content. If the file is missing, apply the choice to the current session only, say it is not persisted, and point to `install.ps1 init` for project setup; do not create a partial file or start installation as part of this command.
 4. Apply the effective profile immediately. No re-render, `install.ps1 update`, or client restart is required.
 5. Confirm in Russian: the profile's name and slug, project persistence or session-only scope, the applicable verification depth, and the preserved effective `UI_TESTING` value.
@@ -39,4 +39,4 @@ Report the effective profile using its name and slug, its source (project settin
 
 ## Mandatory floor
 
-Every profile preserves the safety floor in `verification-policy.md`: syntax validation on every touched BSL module, full-cycle treatment with the full retry budget for promotion-trigger paths, and Gates 4 / 5 on their own triggers. Docs-fix remains structural verification only. `UI_TESTING=off` has the same meaning as a manually configured value; the profile does not change the UI-testing policy itself.
+Every profile preserves the safety floor in `verification-policy.md`: syntax validation on every touched BSL module, full-cycle treatment for promotion-trigger paths, and Gates 4 / 5 on their own triggers. Docs-fix remains structural verification only. `UI_TESTING=off` has the same meaning as a manually configured value; the profile does not change the UI-testing policy itself.

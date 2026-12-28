@@ -1,6 +1,6 @@
-﻿# form-remove v1.11 — Remove form from 1C object
+﻿# form-remove v1.12 — Remove form from 1C object
 # Source: https://github.com/Nikolay-Shirokov/cc-1c-skills, synced at
-#         2e75b0f483eb020e9f09562d1a7be1982bc5ac6e.
+#         e4589dd8eefc (v1.12).
 # Licence: MIT, Copyright (c) 2025-2026 Nick Shirokov. Full notice and permission
 #          text: ../../../NOTICE.md (installed as skills/1c-metadata-manage/NOTICE.md).
 # Local: hardening on top of upstream, kept in step with remove-form.py —
@@ -11,7 +11,9 @@
 #        "Form.<Name>" tail, scan of the rest of the configuration) and ProviderPath
 #        (d7a66b63). Upstream's -Force means "also clean foreign references"; here
 #        -Force stays the deletion gate and the cleaning is the separate
-#        -CleanReferences switch, inside the same transaction.
+#        -CleanReferences switch, inside the same transaction. From 1.12: the form's
+#        name in its canonical case, the full file list and the reference summary in
+#        the plan, English messages for the checks shared with upstream.
 param(
 	[Parameter(Mandatory)]
 	[Alias("ProcessorName")]
@@ -172,7 +174,7 @@ Assert-Identifier $FormName "формы (-FormName)"
 
 $rootXmlPath = Join-Path $SrcDir "$ObjectName.xml"
 if (-not (Test-Path $rootXmlPath)) {
-	Deny "Корневой файл обработки не найден: $rootXmlPath" 1
+	Deny "Root object XML not found: $rootXmlPath" 1
 }
 
 $processorDir = Join-Path $SrcDir $ObjectName
@@ -196,8 +198,19 @@ foreach ($pair in @(
 }
 
 if (-not (Test-Path $formMetaPath)) {
-	Deny "Метаданные формы не найдены: $formMetaPath" 1
+	Deny "Form metadata not found: $formMetaPath" 1
 }
+
+# The form's name in its canonical case, from its own metadata: on Windows the argument
+# may differ in case and still find the file, while the scan below compares references
+# case-sensitively and would report none.
+$formNameActual = $FormName
+try {
+	$formMetaDoc = New-Object System.Xml.XmlDocument
+	$formMetaDoc.Load((Resolve-Path -LiteralPath $formMetaPath).ProviderPath)
+	$formMetaName = $formMetaDoc.SelectSingleNode("/*[local-name()='MetaDataObject']/*[local-name()='Form']/*[local-name()='Properties']/*[local-name()='Name']")
+	if ($formMetaName -and $formMetaName.InnerText.Trim() -eq $FormName) { $formNameActual = $formMetaName.InnerText.Trim() }
+} catch { }
 
 # --- Preflight: parse and modify XML in memory before deleting anything ---
 
@@ -215,18 +228,18 @@ foreach ($c in $xmlDoc.DocumentElement.ChildNodes) {
 	if ($c.NodeType -eq [System.Xml.XmlNodeType]::Element) { $typeNode = $c; break }
 }
 if (-not $typeNode) {
-	Deny "Не удалось определить вид объекта в $rootXmlPath" 1
+	Deny "Cannot determine object kind in $rootXmlPath" 1
 }
 $mdType = $typeNode.LocalName
 $nameNode = $typeNode.SelectSingleNode("md:Properties/md:Name", $nsMgr)
 $objMetaName = if ($nameNode -and $nameNode.InnerText.Trim()) { $nameNode.InnerText.Trim() } else { $ObjectName }
-$formRef = "$mdType.$objMetaName.Form.$FormName"
+$formRef = "$mdType.$objMetaName.Form.$formNameActual"
 
 # Удалить <Form>FormName</Form> из ChildObjects
 $formNodes = $xmlDoc.SelectNodes("//md:ChildObjects/md:Form", $nsMgr)
 $formNodeFound = $false
 foreach ($node in $formNodes) {
-	if ($node.InnerText -eq $FormName) {
+	if ($node.InnerText -eq $formNameActual) {
 		$formNodeFound = $true
 		Remove-NodeWithIndent $node
 		break
@@ -296,12 +309,17 @@ if ($CleanReferences) {
 # --- Safety gate ---
 
 Write-Host "Planned changes:"
-Write-Host "  modify: $rootXmlPath (remove ChildObjects/Form '$FormName')"
+Write-Host "  modify: $rootXmlPath (remove ChildObjects/Form '$formNameActual')"
 foreach ($step in $ownTouched) {
 	Write-Host "  modify: $rootXmlPath ($step)"
 }
 Write-Host "  delete: $formMetaPath"
-if (Test-Path $formDir) { Write-Host "  delete: $formDir (recursive)" }
+if (Test-Path $formDir) {
+	$formFiles = [string[]]@(Get-ChildItem -LiteralPath $formDir -Recurse -File -Force | ForEach-Object { $_.FullName.Substring((Resolve-Full $formDir).Length + 1) })
+	[System.Array]::Sort($formFiles, [System.StringComparer]::Ordinal)
+	Write-Host "  delete: $formDir (recursive, $($formFiles.Count) file(s))"
+	foreach ($formFile in $formFiles) { Write-Host "    $formFile" }
+}
 if ($foreign.Count -gt 0) {
 	Write-Host "References to $formRef from other files: $($foreign.Count)"
 	foreach ($ref in $foreign) {
@@ -317,7 +335,10 @@ if ($foreign.Count -gt 0) {
 	if (-not $CleanReferences) {
 		Write-Host "  These references block the removal: clear them by hand, or add -CleanReferences to clear them in the same transaction."
 	}
+} elseif ($configFound) {
+	Write-Host "[OK] No references from other files."
 }
+Write-Host "[INFO] XML references only; BSL calls (e.g. ОткрытьФорму) are not scanned."
 if (-not $configFound) {
 	Write-Host "[WARN] Configuration.xml not found within three levels above -SrcDir: only $scanRoot was checked for references."
 }
@@ -368,8 +389,12 @@ $parkedMeta = Join-Path $quarantine "form-meta.xml"
 # outstanding for exactly as long as it is still there, which is read off the
 # filesystem rather than off a flag. The root backup is a copy, so its own restore
 # result decides.
+$__winFs = Join-Path $PSScriptRoot '../../_common/WindowsFs.ps1'
+$__hasWinFs = Test-Path -LiteralPath $__winFs
+if ($__hasWinFs) { . $__winFs }
+
 $undo = New-Object System.Collections.ArrayList
-New-Item -ItemType Directory -Path $quarantine -Force | Out-Null
+[void][System.IO.Directory]::CreateDirectory($quarantine)
 
 try {
 	Copy-Item -LiteralPath $rootTarget -Destination $backup -Force
@@ -378,22 +403,40 @@ try {
 		Action = { Copy-Item -LiteralPath $backup -Destination $rootTarget -Force } })
 
 	if ($formDirExisted) {
-		[System.IO.Directory]::Move($formDirTarget, $parkedDir)
-		[void]$undo.Add(@{ What = "put back $formDirTarget"; Parked = $true; Restored = $false
-			Recovery = [pscustomobject]@{ From = $parkedDir; To = $formDirTarget }
-			Action = { [System.IO.Directory]::Move($parkedDir, $formDirTarget) } })
+		if ($__hasWinFs) {
+			Move-1CPathWithLockDiag -Source $formDirTarget -Destination $parkedDir -IsDirectory -Operation 'переименование каталога формы в карантин'
+			[void]$undo.Add(@{ What = "put back $formDirTarget"; Parked = $true; Restored = $false
+				Recovery = [pscustomobject]@{ From = $parkedDir; To = $formDirTarget }
+				Action = { Move-1CPathWithLockDiag -Source $parkedDir -Destination $formDirTarget -IsDirectory -Operation 'восстановление каталога формы из карантина' } })
+		} else {
+			[System.IO.Directory]::Move($formDirTarget, $parkedDir)
+			[void]$undo.Add(@{ What = "put back $formDirTarget"; Parked = $true; Restored = $false
+				Recovery = [pscustomobject]@{ From = $parkedDir; To = $formDirTarget }
+				Action = { [System.IO.Directory]::Move($parkedDir, $formDirTarget) } })
+		}
 	}
 
-	[System.IO.File]::Move($metaTarget, $parkedMeta)
-	[void]$undo.Add(@{ What = "put back $metaTarget"; Parked = $true; Restored = $false
-		Recovery = [pscustomobject]@{ From = $parkedMeta; To = $metaTarget }
-		Action = { [System.IO.File]::Move($parkedMeta, $metaTarget) } })
+	if ($__hasWinFs) {
+		Move-1CPathWithLockDiag -Source $metaTarget -Destination $parkedMeta -Operation 'перемещение дескриптора формы в карантин'
+		[void]$undo.Add(@{ What = "put back $metaTarget"; Parked = $true; Restored = $false
+			Recovery = [pscustomobject]@{ From = $parkedMeta; To = $metaTarget }
+			Action = { Move-1CPathWithLockDiag -Source $parkedMeta -Destination $metaTarget -Operation 'восстановление дескриптора формы из карантина' } })
+	} else {
+		[System.IO.File]::Move($metaTarget, $parkedMeta)
+		[void]$undo.Add(@{ What = "put back $metaTarget"; Parked = $true; Restored = $false
+			Recovery = [pscustomobject]@{ From = $parkedMeta; To = $metaTarget }
+			Action = { [System.IO.File]::Move($parkedMeta, $metaTarget) } })
+	}
 
 	# Serialize into the quarantine first, then swap the file in atomically.
 	$encBom = New-Object System.Text.UTF8Encoding($true)
 	$staged = Join-Path $quarantine "root-new.xml"
 	[System.IO.File]::WriteAllText($staged, $rootPayload, $encBom)
-	Move-Item -LiteralPath $staged -Destination $rootTarget -Force
+	if ($__hasWinFs) {
+		Move-1CPathWithLockDiag -Source $staged -Destination $rootTarget -Force -Operation 'обновление корневого XML-файла объекта'
+	} else {
+		Move-Item -LiteralPath $staged -Destination $rootTarget -Force
+	}
 
 	# -CleanReferences: the other files, each backed up first so the rollback can put
 	# its original bytes back.
@@ -409,7 +452,11 @@ try {
 			Action = { Copy-Item -LiteralPath $refBackup -Destination $refTarget -Force }.GetNewClosure() })
 		$refStaged = Join-Path $quarantine "ref-new-$refIndex.xml"
 		[System.IO.File]::WriteAllText($refStaged, $ref.Payload, $encBom)
-		Move-Item -LiteralPath $refStaged -Destination $refTarget -Force
+		if ($__hasWinFs) {
+			Move-1CPathWithLockDiag -Source $refStaged -Destination $refTarget -Force -Operation 'очистка внешней ссылки в XML'
+		} else {
+			Move-Item -LiteralPath $refStaged -Destination $refTarget -Force
+		}
 	}
 }
 catch {
@@ -437,7 +484,10 @@ catch {
 	}
 	else {
 		$kept = $false
-		try { Remove-Item -LiteralPath $quarantine -Recurse -Force } catch { $kept = $true }
+		try {
+			if ($__hasWinFs) { Remove-1CPathWithLockDiag -Path $quarantine -Recurse -Operation 'удаление каталога карантина' }
+			else { Remove-Item -LiteralPath $quarantine -Recurse -Force }
+		} catch { $kept = $true }
 		if ($kept) {
 			[Console]::Error.WriteLine("[error] Откат (rollback) выполнен, дерево исходников не изменено, но каталог карантина остался — удалите вручную: $quarantine")
 		}
@@ -449,7 +499,8 @@ catch {
 }
 
 try {
-	Remove-Item -LiteralPath $quarantine -Recurse -Force
+	if ($__hasWinFs) { Remove-1CPathWithLockDiag -Path $quarantine -Recurse -Operation 'удаление каталога карантина' }
+	else { Remove-Item -LiteralPath $quarantine -Recurse -Force }
 }
 catch {
 	[Console]::Error.WriteLine("[error] Форма удалена, но каталог карантина не удалён ($($_.Exception.Message)). Удалите вручную: $quarantine")
@@ -460,7 +511,7 @@ if ($formDirExisted) {
 	Write-Host "[OK] Removed directory: $formDir"
 }
 Write-Host "[OK] Removed file: $formMetaPath"
-Write-Host "[OK] Form $FormName removed from $rootXmlPath"
+Write-Host "[OK] Form $formNameActual removed from $rootXmlPath"
 foreach ($ref in $foreign) {
 	if ($ref.Doc) { Write-Host "[OK] Cleared reference in $($ref.Rel): $(($ref.Touched | Sort-Object -Unique) -join ', ')" }
 }

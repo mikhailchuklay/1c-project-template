@@ -36,6 +36,24 @@
 { "name": "Значение", "type": ["Строка", "Число(15,2)", "Дата", "CatalogRef.Контрагенты"] }
 ```
 
+## Тип заимствованного реквизита
+
+Тип заимствованного реквизита наследуется из основной конфигурации. Чтобы добавить к нему свои
+типы, используй `type+=` — перечисли только новые типы (несколько через `+`):
+```powershell
+-Operation modify-attribute -Value "Валюта: type+=CatalogRef.НовыеВалюты"
+-Operation modify-attribute -Value "Значение: type+=CatalogRef.Новый + EnumRef.НовыеВиды"
+-Operation modify-ts-attribute -Value "Товары.Характеристика: type+=CatalogRef.Характеристики"
+```
+
+В JSON DSL — ключ `"type+"` (строка или массив), см. [json-dsl.md](json-dsl.md).
+
+Повторный вызов безопасен: уже добавленные типы пропускаются. `type=` у заимствованного
+реквизита не используют: он не заменяет унаследованный тип, команда завершится ошибкой с подсказкой.
+Объекты метаданных из добавленных типов должны быть заимствованы в расширение — для этого
+используй `cfe-borrow` ([cfe-manage.md](../../docs/cfe-manage.md)). Нужен формат исходников 2.19+
+(на более старом формате команда завершится ошибкой).
+
 ## add-attribute / add-dimension / add-resource / add-column
 
 ```powershell
@@ -109,6 +127,8 @@ JSON — строки и/или объекты (для групп с вложе�
 Ключи объекта: `name`, `code`, `description`, `isFolder`, `childItems` (дерево). Тип кода (строковый/числовой)
 берётся из объекта автоматически.
 
+For an adopted object (`ObjectBelonging=Adopted`) in format 2.19+, the operation also writes `PropertyState Predefined=Extended` into `InternalInfo` and marks every new item as `<ExtensionState>Native</ExtensionState>`. It does not change code properties: a borrowed catalog must already declare the source `CodeLength` / `CodeType` / `CodeAllowedLength`, and a chart of characteristic types `CodeLength` / `CodeAllowedLength` (a fresh `cfe-borrow` shell inherits them). An adopted object below format 2.19 is refused.
+
 ## add-enumValue / add-command
 
 Просто имена (batch через `;;`):
@@ -119,6 +139,35 @@ JSON — строки и/или объекты (для групп с вложе�
 
 Команда создаётся вместе с заготовкой модуля `Commands/<Имя>/Ext/CommandModule.bsl`. Имя, совпадающее
 со стандартной командой объекта, — отказ (то же правило проверяет meta-validate, проверка 15).
+
+## import-attribute
+
+Локальная операция, только PowerShell (`meta-edit.py` её пока не знает). Перенос доработки на новую
+выгрузку поставщика: реквизит уже есть в прошлой версии **того же объекта**, и его uuid должен
+сохраниться. `add-attribute` создал бы реквизит заново с новым uuid — для нового реквизита это верно,
+для перенесённого нет. `import-attribute` копирует элемент `<Attribute>` из `-SourceFile` целиком, как
+есть: uuid и все свойства. Реквизит встаёт за последним реквизитом цели; batch — через `;;`.
+
+```powershell
+-ObjectPath "new-dump/Catalogs/Товары.xml" -Operation import-attribute `
+  -SourceFile "old-dump/Catalogs/Товары.xml" -Value "ДопАртикул ;; ДопПризнак"
+```
+
+Отказ с кодом `1`, файл цели не меняется:
+- источник — не тот же объект (другой вид или имя; uuid самого объекта не сравнивается) или тот же файл;
+- реквизита нет в источнике, или его uuid некорректен;
+- в цели уже есть реквизит с этим именем, но другим содержимым (существующий не перезаписывается),
+  или имя занято другим элементом (ТЧ и т.п.);
+- uuid реквизита уже встречается в файле цели (атрибут `uuid`, `xr:TypeId` / `xr:ValueId`);
+- реквизит пользуется префиксом пространства имён, который корень цели объявляет иначе.
+
+Повтор — не ошибка: реквизит, совпадающий с источником побайтно (с точностью до перевода строки),
+пропускается, и если импортировать больше нечего, файл цели не пишется вовсе (код `0`). Запись — как у
+остальных операций (BOM, перевод строки цели, `<Tag/>`), гард поддержки и обязательный `meta-validate`
+действуют; если проверка после записи не прошла, файл цели восстанавливается побайтно, а код проверки
+становится кодом запуска. Проверки uuid по всей конфигурации у `meta-edit` нет — после переноса
+запустите `uuid-check` по выгрузке. Формат источника, отличный от формата цели, — предупреждение:
+свойства копируются как есть.
 
 ## add-template — use the template scaffold
 
@@ -142,7 +191,7 @@ scaffold: скалярную регистрацию `<Form>Имя</Form>`, от�
 
 ```powershell
 # Windows
-powershell -NoProfile -File skills/1c-metadata-manage/tools/1c-form-scaffold/scripts/form-add.ps1 `
+powershell -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-scaffold/scripts/form-add.ps1 `
   -ObjectPath "config-dump/Catalogs/Номенклатура.xml" -FormName "ФормаЭлемента" -Purpose Object -SetDefault
 ```
 ```bash

@@ -19,24 +19,25 @@ Return a compact status table with these statuses:
 | **FAIL** | The ruleset or current task environment is not ready. |
 | **SKIP** | Check is not applicable to this repository or current tool. |
 
-After the table, list only actionable fixes. Do not include secret values from `.dev.env`.
+After the table, list only actionable fixes. Secret values from `.dev.env` appear only as set / not set.
 
 ## Check 1. Current agent and rules loading
 
-1. Identify the current AI tool when possible: Cursor, Claude Code, Codex, OpenCode, Kilo Code, or `other`.
+1. Identify the current AI tool when possible: DSH (DeepSeek Harness, `dsh`), Cursor, Claude Code, Codex, OpenCode, Kilo Code, or `other`.
 2. Check that `AGENTS.md` exists at the project root and is readable.
 3. Check that `USER-RULES.md` and `memory.md` exist at the project root. Check `LLM-RULES.md` too, but report a missing `LLM-RULES.md` as **WARN**, not FAIL — older installs predate it; it is placed by `install.ps1 update` or created by the first `/evolve` write.
 4. If `.ai-rules.json` exists, read it and verify:
-   - `activeTools` contains the current tool, or explain why the current tool is still supported through `other`;
-   - managed files listed in the manifest still exist;
-   - the canonical rules directory referenced by the manifest exists.
+   - the `tools` array contains the current tool ID. In a project created from `1c-project-template` it lists `cursor`; DSH is connected separately by `tools/dsh-setup.py`, so its absence from the array is not a finding;
+   - every key in `files` points to an existing file relative to the project root;
+   - the rules directory referenced by the installed `AGENTS.md` exists.
 5. If `.ai-rules.json` is missing:
    - in an installed project, report **FAIL** and recommend `install.ps1 init`;
    - in the source repository of `1c-rules`, report **WARN** and continue with source-layout checks.
 6. Verify that the current tool has the files it can actually load:
+   - DSH (`dsh`): the template connects it through `tools/dsh-setup.py` (`docs/dev-environment.md`) — check the `.dsh/skills` link to `.cursor/skills`, the `dsh-setup` block in `.dev.env` and the generated `.mcp.json`. Something is missing → **WARN**, rerun the script. The vendor layout `.dsh/rules-1c/` is not used here;
    - Cursor: `.cursor/rules/`, `.cursor/commands/`, `.cursor/mcp.json` when installed;
    - Claude Code: `.claude/rules-1c/` (on-demand rules referenced through `AGENTS.md` — deliberately **not** `.claude/rules/`, which Claude Code v2.0.64+ auto-loads in full at session start), `.claude/agents/`, `.claude/commands/`, MCP config when installed; managed rule files left in `.claude/rules/` from older installs are **legacy** and the `update` flow removes them (user-authored files there are kept);
-   - Codex: `.codex/skills/`, `.codex/config.toml` when installed;
+   - Codex: `.agents/skills/` (skills and commands as skills; managed copies left in `.codex/skills/` or `~/.codex/prompts/` by older installs are **legacy**, removed by `update`), `.codex/config.toml` when installed;
    - OpenCode: `.opencode/command/`, `.opencode/agent/` (also accept `.opencode/agents/` if present), `.opencode/rules/`, and the user's actual JSON/JSONC config (top-level `mcp` key). Fresh installs default to root `opencode.json`; existing configs at the root or under `.opencode/` are preserved in place, never migrated or removed by rules updates. Check the active client's config sources before diagnosing a path as unused; a missing root config alone is not a failure;
    - **OpenCode agent frontmatter hard gate** (when `.opencode/agent/` or `.opencode/agents/` exists): every `*.md` agent file must **not** have a `tools` **array** in its YAML frontmatter (`tools: ["Read", …]`). OpenCode validates `tools` as object | undefined; a Cursor-style array makes it reject the whole config and refuse to start (`Configuration is invalid … Expected object | undefined, got […] tools`). Correct installed shape uses a `permission` object (`read`/`edit`/`grep`/`glob`/`bash`: `allow`|`deny`) and `mode: subagent`|`primary` — produced by `adapters/opencode.yaml → toolsToPermission`. Any file still carrying a `tools` array → **FAIL**. Repair: `install.ps1 update -Source <clone> -AssumeYes -ForcePaths .opencode/agent/*` (or re-apply the adapter transform on the agent channel). Do **not** confuse source `.cursor/agents/*.md` (arrays are correct there) with installed `.opencode/agent/*.md`. Quick check:
 
@@ -64,7 +65,7 @@ Pass criterion: the root always-on files exist, and either the installed tool la
 Frontmatter, `content/...` path references, Markdown links, `<file>.md → Section` anchors, routed-standards heading parity, and the `AGENTS.md` always-on byte budget are owned by the validator script — do **not** re-derive them by hand. In the `1c-rules` source repository run:
 
 ```powershell
-powershell -NoProfile -File tools\validate-rules.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\validate-rules.ps1
 ```
 
 and report its output: every `ERRORS` line → **FAIL**, every `WARNINGS` line → **WARN**, with the file and line exactly as printed; `OK` → **OK**. In an installed project the script is not shipped — report **SKIP**; file presence there is covered by the manifest check in Check 1.
@@ -81,12 +82,12 @@ and report its output: every `ERRORS` line → **FAIL**, every `WARNINGS` line �
 
    Advisory and Defaulted keys are never critical — report an empty one as "uses default" (naming the default from `dev-standards-env.md §1`), not as a missing value.
 4. Verify that `PLATFORM_PATH` contains `bin\1cv8.exe`.
-5. For every key with an enumerated value set (`INFOBASE_KIND`, `UI_TESTING`, `VERIFICATION_DEPTH`, `CAVEMAN`, `DEBUG_FAST_PATH`, `ORCHESTRATION`, `SUPPORT_GUARD`), a non-empty value outside the set listed in `dev-standards-env.md §1` is **WARN** — the default applies.
-6. `AGENT_MODEL`: a recognised non-empty value must have its rule file (`model-<slug>.md`, or `.mdc` on Cursor) in the rules directory — missing = **FAIL** (the install is incomplete — run `/updaterules`). An unrecognised value is **WARN** with the fix `/rulesmodel <модель>`. When the value names a model different from the one you are running, report **WARN**, say which profile you actually apply per `model-adaptation.md §2`, and suggest `/rulesmodel auto`. Empty is **OK** ("uses default"), never a WARN.
-7. **Optional UI tooling (non-blocking).** When `UI_TESTING=auto` or the user is about to run web UI tests: if `agent-browser` is not on `PATH` and no `agent-browser` MCP entry is in the active client config — report **WARN** and suggest `/install-agent-browser` (token-efficient default per `ui-testing-tools.md`). Absence of `windows-mcp` is not a WARN (desktop CV is last resort only).
-8. **EDT flag (non-blocking).** Report `USE_EDT` as `true` / `false` / `unknown` (missing or invalid). When `true`: check that `edt-workflow.md` exists in the rules directory (missing = **FAIL**, the install is incomplete — run `/updaterules`), and report whether EDT-MCP tools are exposed in this session (not exposed = **WARN** with the fix `/install-edt-mcp`; a closed EDT is a valid reason, not a broken install). Also report a **WARN** when `USE_EDT=true` but the working tree looks like a Designer XML dump only, or when it holds an EDT workspace (`.project`, `DT-INF/`, `src/Configuration.mdo`) while `USE_EDT` is `false` / `unknown` — the flag and the tree disagree, and the fix is one line in `.dev.env`. When `USE_EDT=false` and no EDT workspace is present, say nothing about EDT.
+5. For every key with an enumerated value set (`INFOBASE_KIND`, `UI_TESTING`, `VERIFICATION_DEPTH`, `CAVEMAN`, `DEBUG_FAST_PATH`, `ORCHESTRATION`, `SUPPORT_GUARD`), a non-empty value outside the set listed in `dev-standards-env.md §1` / `dev-standards-env-process.md` is **WARN** — the default applies.
+6. Resolve the configured and active profiles per `model-adaptation.md §2`. `off` is **OK** and requires no profile file. Check each resolved slug for `model-<slug>.md` (Cursor `.mdc`) without loading its body. A missing file is **FAIL** (`/updaterules`). Empty is valid. An unknown setting or a slug mismatched with a known model is **WARN** (`/rulesmodel`).
+7. **Optional UI tooling (non-blocking).** When `UI_TESTING=auto` or the user is about to run web UI tests: if `agent-browser` is not on `PATH` and no `agent-browser` MCP entry is in the active client config — report **WARN** and suggest `/install-agent-browser` (token-efficient default per `ui-testing-tools.md`). Absence of `agent-desktop` is not a WARN (desktop automation is optional for native windows).
+8. **EDT flag (non-blocking).** Report `USE_EDT` as `true` / `false` / `unknown` (missing or invalid). When `true`: check that `edt-workflow.md` exists in the rules directory (missing = **FAIL**, the install is incomplete — run `/updaterules`), and report whether EDT-MCP tools are exposed in this session (not exposed = **WARN** with the fix `/install-edt-mcp`; a closed EDT is a valid reason, not a broken install). Also report a **WARN** when `USE_EDT=true` but the working tree looks like a Designer XML dump only, or when it holds an EDT project (`.project` with `DT-INF/` or `src/Configuration/Configuration.mdo`, at the root or in a subdirectory) while `USE_EDT` is `false` / `unknown` — the flag and the tree disagree, and the fix is one line in `.dev.env`. When `USE_EDT=false` and no EDT workspace is present, say nothing about EDT.
 9. **Support channel (non-blocking).** Report whether `SUPPORT_KEY` and `SUPPORT_EMAIL` are set — never their values. Both set = **OK**. Both empty = **OK** ("канал поддержки не настроен"), not a WARN: the channel is optional and blocks no development task. Exactly one of the two set = **WARN**, because `/support` needs both — the fix is one line in `.dev.env` (`SUPPORT_KEY` — раздел 6 `config.env` дистрибутива MCP, `SUPPORT_EMAIL` — рабочий e-mail пользователя). A non-empty `SUPPORT_API_URL` that is not an `https://` URL is a **WARN**, except the current default `http://104.249.10.238:18082`, which is **OK**. Empty is **OK** (default endpoint).
-10. Never print `IB_PASSWORD`, `SUPPORT_KEY`, tokens, license keys, or full connection strings. Report only whether they are set.
+10. `IB_PASSWORD`, `SUPPORT_KEY`, tokens, license keys and full connection strings appear in the report as set / not set.
 
 Pass criterion: `.dev.env` exists, has the critical operational fields needed for load/dump/deploy/test commands, and does not require guessing.
 
@@ -119,8 +120,8 @@ Evaluate whether the installed rules match the current repository and current ag
 2. If the repository is only the `1c-rules` source repository, report that BSL validators are not applicable to docs-only edits unless BSL examples are changed.
 3. Confirm that `AGENTS.md` points to source or installed on-demand rules that the current agent can read.
 4. Confirm that command names in `.cursor/commands/` are available in the active tool's command location after installation.
-5. Confirm that the `caveman` behaviour in force matches the `.dev.env` `CAVEMAN` value (semantics — `dev-standards-env.md → "CAVEMAN — caveman auto-activation"`).
-6. Confirm the active-model layer: report which profile is in force (`AGENT_MODEL` from `.dev.env`, or none) and whether it matches the model you are running. State in one line the 2–3 behaviour deltas currently applied. If no profile is set and the model you run has one (`opus5` / `sonnet5` / `fable5` / `gpt56` / `gpt6`), report **WARN** — not FAIL — and suggest `/rulesmodel auto`; the base ruleset is fully functional without it. Never report a profile as weakening a gate: if a profile file appears to relax a hard gate, that is a **FAIL** on the ruleset, per `model-adaptation.md §4`.
+5. Confirm that the `caveman` behaviour in force matches the `.dev.env` `CAVEMAN` value (semantics — `dev-standards-env-process.md → "CAVEMAN — caveman auto-activation"`).
+6. Report the stored fallback, the active profile or base rules and the selection reason from the check above. A profile relaxing a gate is **FAIL** per `model-adaptation.md §4`.
 
 Pass criterion: the current agent has the always-on rules, can reach on-demand rules or their source copies, and the rule triggers match the current task type.
 

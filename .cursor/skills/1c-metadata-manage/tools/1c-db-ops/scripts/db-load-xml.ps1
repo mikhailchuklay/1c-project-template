@@ -1,4 +1,4 @@
-﻿# db-load-xml v1.38 — Load 1C configuration from XML files
+﻿# db-load-xml v1.48 — Load 1C configuration from XML files
 # Source: https://github.com/Nikolay-Shirokov/cc-1c-skills
 # Local (1c-rules): .dev.env first — PLATFORM_PATH (an install dir resolves to bin\1cv8.exe) before
 #   the v8path of the .v8-project.json record / root, PLATFORM_ARGS / IBCMD_ARGS before v8args /
@@ -8,6 +8,7 @@
 #   Repository credentials: .dev.env REPOSITORY_* before the registry record (main configuration only).
 #   Extension applicability check is opt-in (-ApplyCheck): /update1cbase Step 2c is the gate.
 #   Repository hints point at 1c-repository-manage and .dev.env.
+#   Platform 8.5.4+: -Format is not passed and Plain is refused (Test-FormatKeyRemoved).
 <#
 .SYNOPSIS
     Загрузка конфигурации 1С из XML-файлов
@@ -181,7 +182,7 @@ function Find-ProjectDatabase {
     # Запись базы в реестре, соответствующая переданному соединению. $null, если не найдена.
     $pf = Find-V8Project (Get-Location).ProviderPath
     if (-not $pf) { return $null }
-    try { $proj = Get-Content $pf -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return $null }
+    try { $proj = Get-Content -LiteralPath $pf -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return $null }
     if (-not $proj.databases) { return $null }
     foreach ($db in $proj.databases) {
         if ($InfoBasePath -and $db.path) {
@@ -221,7 +222,7 @@ function Resolve-RepositorySettings {
     # both. An extension's own repository is described only by the registry (extensions[].repository).
     if (-not $Extension) {
         $__devEnvHelper = Join-Path $PSScriptRoot '../../_common/DevEnv.ps1'
-        if (Test-Path $__devEnvHelper) {
+        if (Test-Path -LiteralPath $__devEnvHelper) {
             . $__devEnvHelper
             $__devEnvRepo = Get-1CDevEnvValue 'REPOSITORY_PATH'
             if ($__devEnvRepo) {
@@ -238,7 +239,20 @@ function Resolve-RepositorySettings {
     # Пустой пароль = отсутствующий: 1С требует опускать ключ целиком, а не передавать пустое значение.
     $pwd  = if ($RepositoryPassword) { $RepositoryPassword } elseif ($rec -and $rec.password) { [string]$rec.password } else { $null }
     return @{
-        Path         = if ($path) { $path.Trim().Trim('"') } else { $null }
+        Path         = if ($path) {
+            $rp = $path.Trim()
+            if ($rp.Length -ge 2 -and $rp[0] -eq $rp[-1] -and ($rp[0] -eq '"' -or $rp[0] -eq "'")) {
+                $rp = $rp.Substring(1, $rp.Length - 2).Trim()
+            }
+            if ($rp -notmatch '^(?i)tcp://') {
+                while ($rp.Length -gt 3 -and ($rp[-1] -eq '\' -or $rp[-1] -eq '/')) { $rp = $rp.Substring(0, $rp.Length - 1) }
+            }
+            if ($rp.Contains('"')) {
+                Write-Host "Error: repository path contains a quote character: $path" -ForegroundColor Red
+                exit 1
+            }
+            $rp
+        } else { $null }
         User         = $user
         Password     = $pwd
         FromRegistry = [bool]($rec -and $rec.path)
@@ -252,8 +266,8 @@ function Get-RepositoryArgs {
     $a = @()
     if (-not $Repo -or -not $Repo.Path) { return $a }
     $a += "/ConfigurationRepositoryF`"$($Repo.Path)`""
-    if ($Repo.User) { $a += "/ConfigurationRepositoryN`"$($Repo.User)`"" }
-    if ($Repo.Password) { $a += "/ConfigurationRepositoryP`"$($Repo.Password)`"" }
+    if ($Repo.User) { $a += ("/ConfigurationRepositoryN" + (ConvertTo-QuotedText $Repo.User)) }
+    if ($Repo.Password) { $a += ("/ConfigurationRepositoryP" + (ConvertTo-QuotedText $Repo.Password)) }
     return $a
 }
 
@@ -286,7 +300,11 @@ function Write-RepositoryHints {
 function Protect-Secrets {
     # Redact literal secret values from a display string (String.Replace is literal, not regex).
     param([string]$Text, [string[]]$Secrets)
-    foreach ($s in $Secrets) { if ($s) { $Text = $Text.Replace($s, '***') } }
+    # A secret with a quote reaches the command line doubled (ConvertTo-QuotedText), so both
+    # forms are redacted. Longest first: a shorter form replaced earlier could break a longer
+    # one that contains it and leave part of that secret visible. (No -Unique: it ignores case.)
+    $forms = @(foreach ($s in $Secrets) { if ($s) { $s; $s.Replace('"', '""') } }) | Sort-Object -Property Length -Descending
+    foreach ($f in $forms) { $Text = $Text.Replace($f, '***') }
     return $Text
 }
 
@@ -314,6 +332,7 @@ $script:V8OwnedKeys = @(
     '/UseTemplate', '/AddToList', '/Execute', '/C', '/URL', '/UC',
     '/DumpIB', '/RestoreIB', '/DumpCfg', '/LoadCfg',
     '/DumpConfigToFiles', '/LoadConfigFromFiles', '/UpdateDBCfg',
+    '-Extension', '-AllExtensions',
     '/DumpExternalDataProcessorOrReportToFiles', '/LoadExternalDataProcessorOrReportFromFiles'
 )
 # Пакетные команды платформы. В одной командной строке DESIGNER выполняет ТОЛЬКО ПОСЛЕДНЮЮ,
@@ -330,7 +349,7 @@ $script:V8BatchKeys = @(
 $script:IbcmdOwnedKeys = @(
     '--db-path', '--data', '--out', '--file', '--load', '--restore',
     '--import', '--export', '--apply', '--force', '--create-database',
-    '--user', '--password'
+    '--user', '--password', '--extension'
 )
 $script:V8SecretKeys = @('/P', '/UC', '/WSP', '/AWSP', '/ConfigurationRepositoryP')
 $script:IbcmdSecretKeys = @('--password', '--token', '--db-pwd')
@@ -351,7 +370,7 @@ function Get-ProjectExtraArgs {
     param([string]$Name)
     # 1c-rules: .dev.env wins over .v8-project.json (single source of truth).
     $__devEnvHelper = Join-Path $PSScriptRoot '../../_common/DevEnv.ps1'
-    if (Test-Path $__devEnvHelper) {
+    if (Test-Path -LiteralPath $__devEnvHelper) {
         . $__devEnvHelper
         $__devEnvKey = if ($Name -eq 'ibcmdargs') { 'IBCMD_ARGS' } else { 'PLATFORM_ARGS' }
         $__devEnvArgs = @(Get-1CDevEnvArgs $__devEnvKey)
@@ -360,9 +379,9 @@ function Get-ProjectExtraArgs {
     $dir = (Get-Location).ProviderPath
     while ($dir) {
         $pf = Join-Path $dir ".v8-project.json"
-        if (Test-Path $pf) {
+        if (Test-Path -LiteralPath $pf) {
             try {
-                $j = Get-Content $pf -Raw -Encoding UTF8 | ConvertFrom-Json
+                $j = Get-Content -LiteralPath $pf -Raw -Encoding UTF8 | ConvertFrom-Json
                 if ($j.$Name) { return @($j.$Name | ForEach-Object { [string]$_ }) }
             } catch {}
             return @()
@@ -372,6 +391,26 @@ function Get-ProjectExtraArgs {
         $dir = $parent
     }
     return @()
+}
+
+function ConvertTo-QuotedIfNeeded {
+    # Extra arguments come from the caller unquoted; the 1cv8 command line is joined
+    # verbatim, so a token with a space needs quotes of its own. Без кавычек платформа молча
+    # режет значение по пробелу (замер 2026-11-10: «/Out C:\a b\x.txt» пишет лог в «C:\a»).
+    param([string]$Token)
+    if ($Token -and ($Token.Contains(' ') -or $Token.Contains("`t")) -and -not $Token.Contains('"')) {
+        return '"' + $Token + '"'
+    }
+    return $Token
+}
+
+function ConvertTo-QuotedText {
+    # Free text (user, password, comment, label, list name) framed in quotes for the 1cv8
+    # command line. 1C reads a doubled quote inside the value as one; a lone quote ends the
+    # value, and the rest is dropped silently (замер 2026-11-14: «-comment» хранилища
+    # сохраняется до кавычки, exit 0). «\"» 1C не понимает.
+    param([string]$Value)
+    return '"' + $Value.Replace('"', '""') + '"'
 }
 
 function Assert-ExtraArgs {
@@ -467,6 +506,18 @@ function ConvertTo-CleanPath {
     if ($v.Length -ge 2 -and $v[0] -eq $v[-1] -and ($v[0] -eq '"' -or $v[0] -eq "'")) {
         $v = $v.Substring(1, $v.Length - 2).Trim()
     }
+    if ($ParamName -in @('-InfoBasePath', 'INFOBASE_PATH', '-TempBasePath') -and $v -match '^(?i)File\s*=') {
+        # Accept a bare File="..." / File=...; connection string (including ';' inside quotes);
+        # reject compound strings carrying extra keys (Locale=, Usr=, ...) so nothing is silently dropped.
+        if ($v -match '^(?i)File\s*=\s*"([^"]+)"\s*;?$') {
+            $v = $Matches[1].Trim()
+        } elseif ($v -match '^(?i)File\s*=\s*([^;"'']+)\s*;?$') {
+            $v = $Matches[1].Trim()
+        } else {
+            Write-Host "Error: $ParamName expects a file infobase directory path (or bare File=`"...`"), not a compound connection string: $Value" -ForegroundColor Red
+            exit 1
+        }
+    }
     # «C:x» — от текущего каталога диска C, своего у каждого процесса: смысл не угадать, почти
     # всегда это опечатка в «C:\x». Отказ с подсказкой, а не путь «где-то» у платформы.
     if ($v -match '^[A-Za-z]:(?![\\/])') {
@@ -474,7 +525,7 @@ function ConvertTo-CleanPath {
         Write-Host "Error: $ParamName is relative to the current directory of drive $drive ($Value) - use $drive\$($v.Substring(2)) or a path without a drive" -ForegroundColor Red
         exit 1
     }
-    if ($v.Length -gt 3 -and ($v[-1] -eq '\' -or $v[-1] -eq '/')) { $v = $v.Substring(0, $v.Length - 1) }
+    while ($v.Length -gt 3 -and ($v[-1] -eq '\' -or $v[-1] -eq '/')) { $v = $v.Substring(0, $v.Length - 1) }
     if ($v.Contains('"')) {
         Write-Host "Error: $ParamName contains a quote character: $Value" -ForegroundColor Red
         exit 1
@@ -537,7 +588,7 @@ function Assert-InfoBaseExists {
     # "Неверные или отсутствующие параметры соединения" after a launch.
     param([string]$Path)
     if (-not $Path) { return }
-    if (-not (Test-Path (Join-Path $Path "1Cv8.1CD"))) {
+    if (-not (Test-Path -LiteralPath (Join-Path $Path "1Cv8.1CD"))) {
         Write-Host "Error: information base not found at $Path (no 1Cv8.1CD)" -ForegroundColor Red
         exit 1
     }
@@ -551,7 +602,7 @@ function Find-ProjectV8Path {
     # database record -> root v8path -> auto-detect. .dev.env is this project's single source of
     # truth; .v8-project.json stays supported as the upstream fallback below.
     $__devEnvHelper = Join-Path $PSScriptRoot '../../_common/DevEnv.ps1'
-    if (Test-Path $__devEnvHelper) {
+    if (Test-Path -LiteralPath $__devEnvHelper) {
         . $__devEnvHelper
         $__devEnvV8 = Get-1CDevEnvValue 'PLATFORM_PATH'
         if ($__devEnvV8) { return $__devEnvV8 }
@@ -563,9 +614,9 @@ function Find-ProjectV8Path {
     $dir = (Get-Location).ProviderPath
     while ($dir) {
         $pf = Join-Path $dir ".v8-project.json"
-        if (Test-Path $pf) {
+        if (Test-Path -LiteralPath $pf) {
             try {
-                $j = Get-Content $pf -Raw -Encoding UTF8 | ConvertFrom-Json
+                $j = Get-Content -LiteralPath $pf -Raw -Encoding UTF8 | ConvertFrom-Json
                 if ($j.v8path) { return [string]$j.v8path }
             } catch {}
             return $null
@@ -592,14 +643,14 @@ if (-not $V8Path) {
         exit 1
     }
 }
-if (Test-Path $V8Path -PathType Container) {
+if (Test-Path -LiteralPath $V8Path -PathType Container) {
     # PLATFORM_PATH (.dev.env) may point at the platform install dir — 1cv8.exe lives in bin.
     $v8Candidate = Join-Path $V8Path "1cv8.exe"
-    if (-not (Test-Path $v8Candidate)) { $v8Candidate = Join-Path $V8Path "bin\1cv8.exe" }
+    if (-not (Test-Path -LiteralPath $v8Candidate)) { $v8Candidate = Join-Path $V8Path "bin\1cv8.exe" }
     $V8Path = $v8Candidate
 }
 
-if (-not (Test-Path $V8Path)) {
+if (-not (Test-Path -LiteralPath $V8Path)) {
     Write-Host "Error: 1C executable not found at $V8Path" -ForegroundColor Red
     exit 1
 }
@@ -792,7 +843,13 @@ function Invoke-PlatformProcess {
     $arguments = if ($PreQuoted) {
         $ProcArgs -join ' '
     } else {
-        ($ProcArgs | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }) -join ' '
+        ($ProcArgs | ForEach-Object {
+            if ($_ -eq '' -or $_ -match '[\s"]') {
+                '"' + (($_ -replace '(\\*)(")', '$1$1\"') -replace '(\\+)$', '$1$1') + '"'
+            } else {
+                $_
+            }
+        }) -join ' '
     }
     # Wait for the process, not for EOF: a child it leaves behind (crashpad_handler on 8.5)
     # inherits the pipes and keeps them open. By the time the platform exits, what it wrote
@@ -926,29 +983,29 @@ function Invoke-ApplyCheck {
     $exeDir = Split-Path $Exe -Parent
     $exeLeaf = Split-Path $Exe -Leaf
     $v8 = if ($exeLeaf -match '^ibcmd') { Join-Path $exeDir ("1cv8" + [System.IO.Path]::GetExtension($Exe)) } else { $Exe }
-    if (-not (Test-Path $v8)) { return @{ Skipped = $true; Reason = "1cv8 not found at $v8"; ExitCode = 0; Lines = @(); DumpError = '' } }
+    if (-not (Test-Path -LiteralPath $v8)) { return @{ Skipped = $true; Reason = "1cv8 not found at $v8"; ExitCode = 0; Lines = @(); DumpError = '' } }
     $dir = Join-Path ([IO.Path]::GetTempPath()) "apply_check_$(Get-Random)"
-    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    [void][System.IO.Directory]::CreateDirectory($dir)
     try {
         $a = @("DESIGNER") + $ConnArgs + @("/CheckCanApplyConfigurationExtensions")
         if ($Extension) { $a += "-Extension", "`"$Extension`"" }
         $outFile = Join-Path $dir "check_log.txt"
         $resultFile = Join-Path $dir "check_result.txt"
         $a += "/Out", "`"$outFile`"", "/DumpResult", "`"$resultFile`"", "/DisableStartupDialogs"
-        $a += $ExtraArgs
+        $a += @($ExtraArgs | ForEach-Object { ConvertTo-QuotedIfNeeded $_ })
         $res = Invoke-PlatformProcess $v8 $a -PreQuoted
         $lines = @()
-        if (Test-Path $outFile) {
-            $raw = Get-Content $outFile -Raw -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $outFile) {
+            $raw = Get-Content -LiteralPath $outFile -Raw -ErrorAction SilentlyContinue
             if ($raw) { $lines = @($raw -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' }) }
         }
         return @{ Skipped = $false; Reason = ''; ExitCode = $res.ExitCode; Lines = $lines; DumpError = (Get-DumpResultError $resultFile) }
     } finally {
-        if ($dir -and (Test-Path $dir)) { Remove-Item -Path $dir -Recurse -Force -ErrorAction SilentlyContinue }
+        if ($dir -and (Test-Path -LiteralPath $dir)) { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
 
-# Проверить и напечатать. $true, если платформа расширение не применит — вызывающий решает,
+# Проверить и напечатать. $true, если платформа сообщила о проблемах применимости — вызывающий решает,
 # поднимать ли код возврата (строгий режим).
 function Invoke-ApplyCheckReport {
     param([string]$Exe, [string[]]$ConnArgs, [string]$Extension, [string[]]$ExtraArgs)
@@ -958,7 +1015,7 @@ function Invoke-ApplyCheckReport {
         return $false
     }
     if ($ac.ExitCode -ne 0 -or $ac.Lines.Count -gt 0 -or $ac.DumpError) {
-        Write-Host "[warning] the extension is loaded, but the platform will not apply it:" -ForegroundColor Yellow
+        Write-Host "[warning] applicability check reports problems; the extension may not be applied or may be applied partially:" -ForegroundColor Yellow
         foreach ($l in $ac.Lines) { Write-Host "  $l" -ForegroundColor Yellow }
         if ($ac.DumpError -and $ac.Lines.Count -eq 0) { Write-Host "  $($ac.DumpError)" -ForegroundColor Yellow }
         return $true
@@ -977,7 +1034,7 @@ function Get-ApplyCheckEnabled {
     $pf = Find-V8Project (Get-Location).ProviderPath
     if ($pf) {
         try {
-            $proj = Get-Content $pf -Raw -Encoding UTF8 | ConvertFrom-Json
+            $proj = Get-Content -LiteralPath $pf -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($null -ne $proj.extensionApplyCheck) { return [bool]$proj.extensionApplyCheck }
         } catch {}
     }
@@ -985,13 +1042,114 @@ function Get-ApplyCheckEnabled {
 }
 
 
+function Get-ExtensionSources {
+    # Имена берём из Configuration.xml: имя каталога и имя расширения могут различаться.
+    param([string]$Root)
+    $sources = @()
+    foreach ($d in @(Get-ChildItem -LiteralPath $Root -Directory -ErrorAction SilentlyContinue)) {
+        $cfg = Join-Path $d.FullName 'Configuration.xml'
+        if (-not (Test-Path -LiteralPath $cfg)) {
+            Write-Host "Error: '$($d.Name)' has no Configuration.xml; -AllExtensions expects one subdirectory per extension" -ForegroundColor Red
+            Write-Host "  Use -Extension <name> for a single extension source." -ForegroundColor Yellow
+            exit 1
+        }
+        $doc = New-Object System.Xml.XmlDocument
+        try { $doc.Load($cfg) } catch {
+            Write-Host "Error: cannot read $cfg" -ForegroundColor Red
+            exit 1
+        }
+        $node = $doc.SelectSingleNode("/*[local-name()='MetaDataObject']/*[local-name()='Configuration']/*[local-name()='Properties']/*[local-name()='Name']")
+        $name = if ($node) { $node.InnerText.Trim() } else { '' }
+        if (-not $name) {
+            Write-Host "Error: no extension Name in $cfg" -ForegroundColor Red
+            exit 1
+        }
+        $sources += [pscustomobject]@{ Name = $name; Dir = $d.FullName }
+    }
+    if ($sources.Count -eq 0) {
+        Write-Host "Error: -AllExtensions expects one subdirectory per extension with Configuration.xml under $Root" -ForegroundColor Red
+        Write-Host "  Pass a directory of extension subdirectories, or load them one by one with -Extension <name>." -ForegroundColor Yellow
+        exit 1
+    }
+    $dups = @($sources | Group-Object Name | Where-Object { $_.Count -gt 1 })
+    if ($dups.Count -gt 0) {
+        Write-Host "Error: duplicate extension name(s): $(($dups | ForEach-Object Name) -join ', ')" -ForegroundColor Red
+        exit 1
+    }
+    return @($sources | Sort-Object { $_.Name.ToLowerInvariant() })
+}
+
+function Invoke-UpdateRun {
+    # Отдельный /UpdateDBCfg: своя область расширения, свой /Out, свой /DumpResult.
+    param(
+        [string]$Extension,
+        [string[]]$ConnArgs,
+        [string[]]$ExtraArgs,
+        [string]$TempDir
+    )
+    $a = @("DESIGNER") + $ConnArgs + @("/UpdateDBCfg")
+    if ($Extension) { $a += "-Extension", "`"$Extension`"" }
+    $outFile = Join-Path $TempDir ("update_" + [guid]::NewGuid().ToString('N') + ".txt")
+    $resultFile = Join-Path $TempDir ("result_" + [guid]::NewGuid().ToString('N') + ".txt")
+    $a += "/DumpResult", "`"$resultFile`""
+    $a += "/Out", "`"$outFile`"", "/DisableStartupDialogs"
+    $a += @($ExtraArgs | ForEach-Object { ConvertTo-QuotedIfNeeded $_ })
+    Write-Host "Running: 1cv8.exe $(Protect-Secrets ((Format-ArgsForDisplay $a '1cv8') -join ' ') @($Password, $UserName, $__repo.Password))"
+    $res = Invoke-PlatformProcess $V8Path $a -PreQuoted
+    if ($res.ExitCode -eq 0) {
+        $dumpError = Get-DumpResultError $resultFile
+        if ($dumpError) { Write-Host "[error] $dumpError" -ForegroundColor Red; $res.ExitCode = 1 }
+    }
+    $log = $null
+    if (Test-Path -LiteralPath $outFile) {
+        $log = Get-Content -LiteralPath $outFile -Raw -ErrorAction SilentlyContinue
+        if ($log) {
+            Write-Host "--- Update log ---"
+            Write-Host $log
+            Write-Host "--- End ---"
+        }
+    }
+    Write-PlatformOutput $res.Output
+    if ($res.ExitCode -eq 0 -and $log) {
+        $failures = @(Find-SilentRejections $log)
+        foreach ($line in ($log -split "`r?`n")) {
+            if ($line -match 'Ошибка (при )?обновлени[яи] конфигурации базы данных') { $failures += $line.Trim() }
+        }
+        if ($failures.Count -gt 0) {
+            foreach ($f in $failures) { Write-Host "[error] $f" -ForegroundColor Red }
+            return 1
+        }
+    }
+    return $res.ExitCode
+}
+
+# 1c-rules: platform 8.5.4 removed -format from /DumpConfigToFiles and /LoadConfigFromFiles together
+# with the flat format (1C release notes V8Update 8.5.4). The build is read from the platform path;
+# a path without a build number keeps the earlier behaviour.
+function Test-FormatKeyRemoved([string]$Exe) {
+    $builds = [regex]::Matches($Exe, '(?<=^|[\\/])\d+\.\d+\.\d+\.\d+(?=[\\/])')
+    if ($builds.Count -eq 0) { return $false }
+    return ([version]$builds[$builds.Count - 1].Value) -ge ([version]'8.5.4')
+}
+
 $engine = if ((Split-Path $V8Path -Leaf) -match '^ibcmd') { "ibcmd" } else { "1cv8" }
+$formatKeyRemoved = Test-FormatKeyRemoved $V8Path
+if ($formatKeyRemoved -and $Format -eq "Plain") {
+    Write-Host "Error: platform 8.5.4+ has no Plain (flat) format. Use -Format Hierarchical, or a platform before 8.5.4 for a flat source tree" -ForegroundColor Red
+    exit 1
+}
 
 # --- Resolve additional arguments for the selected engine ---
-$argHints = @{ '/F' = '-InfoBasePath'; '/S' = '-InfoBaseServer + -InfoBaseRef'; '/N' = '-UserName'; '/P' = '-Password'; '--db-path' = '-InfoBasePath'; '--user' = '-UserName'; '--password' = '-Password' }
+$argHints = @{ '/F' = '-InfoBasePath'; '/S' = '-InfoBaseServer + -InfoBaseRef'; '/N' = '-UserName'; '/P' = '-Password'; '--db-path' = '-InfoBasePath'; '--user' = '-UserName'; '--password' = '-Password'; '-Extension' = '-Extension <name>'; '-AllExtensions' = '-AllExtensions'; '--extension' = '-Extension <name>' }
 $extraArgs = @(Resolve-ExtraArgs $engine $AdditionalV8Arguments $AdditionalIbcmdArguments $argHints)
 
 # --- Validate connection ---
+if ($InfoBaseServer) { $InfoBaseServer = $InfoBaseServer.Trim().Trim('"', "'").Trim() }
+if ($InfoBaseRef)    { $InfoBaseRef    = $InfoBaseRef.Trim().Trim('"', "'").Trim() }
+if (($InfoBaseServer -and $InfoBaseServer.Contains('"')) -or ($InfoBaseRef -and $InfoBaseRef.Contains('"'))) {
+    Write-Host "Error: -InfoBaseServer / -InfoBaseRef contains a quote character" -ForegroundColor Red
+    exit 1
+}
 if ($engine -eq "ibcmd") {
     if (-not $InfoBasePath) {
         Write-Host "Error: ibcmd supports file infobases only (use -InfoBasePath)" -ForegroundColor Red
@@ -1003,7 +1161,7 @@ if ($engine -eq "ibcmd") {
 }
 
 # --- Validate config dir ---
-if (-not (Test-Path $ConfigDir)) {
+if (-not (Test-Path -LiteralPath $ConfigDir)) {
     Write-Host "Error: config directory not found: $ConfigDir" -ForegroundColor Red
     exit 1
 }
@@ -1031,9 +1189,57 @@ if ($Mode -eq "Partial" -and $AllExtensions) {
     exit 1
 }
 
+if ($Extension -and $AllExtensions) {
+    Write-Host "Error: -Extension and -AllExtensions are mutually exclusive; pass one" -ForegroundColor Red
+    exit 1
+}
+
+$extensionSources = @()
+if ($AllExtensions) {
+    $extensionSources = @(Get-ExtensionSources -Root $ConfigDir)
+}
+
+# Select the same partial input before building either engine's command line.
+if ($Mode -eq "Partial") {
+    if ($ListFile) {
+        if (-not (Test-Path -LiteralPath $ListFile)) {
+            Write-Host "Error: list file not found: $ListFile" -ForegroundColor Red
+            exit 1
+        }
+        $rawList = Get-Content -LiteralPath $ListFile -Encoding UTF8 -ErrorAction Stop
+    } else {
+        $rawList = $Files -split ','
+    }
+
+    $supportSkipped = @()
+    $fileList = @(foreach ($entry in $rawList) {
+        $file = $entry.Trim()
+        if (-not $file) { continue }
+        if ($file -match '^(?:\.[\\/])*Ext[\\/]ParentConfigurations(?:\.bin$|[\\/].+)') {
+            $supportSkipped += $file
+            continue
+        }
+        if ($engine -eq '1cv8' -and $file -match '(^|[\\/])ConfigDumpInfo\.xml$') {
+            Write-Host "[note] Служебный файл исключён из частичной загрузки: $file" -ForegroundColor Yellow
+            continue
+        }
+        $file
+    })
+    if ($supportSkipped.Count -gt 0) {
+        Write-Host "[ВНИМАНИЕ] Настройки поддержки не применены. Из частичной загрузки исключены:" -ForegroundColor Yellow
+        foreach ($sf in $supportSkipped) { Write-Host "  - $sf" -ForegroundColor Yellow }
+        Write-Host "  Для применения настроек поддержки явно запустите db-load-xml -Mode Full без -Files и -ListFile." -ForegroundColor Yellow
+    }
+    if ($fileList.Count -eq 0) {
+        Write-Host "Error: нет файлов для частичной загрузки." -ForegroundColor Red
+        exit 1
+    }
+    Write-WholeConfigScopeHint -FileList $fileList -Extension $Extension
+}
+
 # --- Temp dir ---
 $tempDir = Join-Path ([IO.Path]::GetTempPath()) "db_load_xml_$(Get-Random)"
-New-Item -ItemType Directory -Path $tempDir -Force | Out-Null
+[void][System.IO.Directory]::CreateDirectory($tempDir)
 
 try {
     if ($engine -eq "ibcmd") {
@@ -1043,24 +1249,80 @@ try {
             exit 1
         }
         if ($AllExtensions) {
-            $arguments = @("infobase", "config", "import", "all-extensions", "$ConfigDir", "--db-path=$InfoBasePath")
-        } elseif ($Mode -eq "Partial") {
-            # partial: import specific files (relative to ConfigDir)
-            $fileList = @()
-            if ($ListFile) {
-                if (-not (Test-Path $ListFile)) {
-                    Write-Host "Error: list file not found: $ListFile" -ForegroundColor Red
-                    exit 1
+            # import all-extensions на проверенных сборках падает даже на точном
+            # export→import round-trip; именованный импорт работает — грузим по одному.
+            $total = $extensionSources.Count
+            $i = 0
+            foreach ($src in $extensionSources) {
+                $i++
+                $staging = Join-Path $tempDir ("ext_" + $i)
+                New-Item -ItemType Directory -Path $staging -Force | Out-Null
+                $arguments = @("infobase", "config", "import", "--db-path=$InfoBasePath", "--extension=$($src.Name)", $src.Dir)
+                if ($UserName) { $arguments += "--user=$UserName" }
+                if ($Password) { $arguments += "--password=$Password" }
+                $arguments += "--data=$staging"
+                $arguments += $extraArgs
+                Write-Host "Loading extension '$($src.Name)' ($i/$total)..."
+                Write-Host "Running: ibcmd $(Protect-Secrets ((Format-ArgsForDisplay $arguments $engine) -join ' ') @($Password, $UserName))"
+                $__ib = Invoke-PlatformProcess $V8Path $arguments
+                $output = $__ib.Output
+                $exitCode = $__ib.ExitCode
+                Write-PlatformOutput $output
+                if ($exitCode -ne 0) {
+                    Write-Host "Error loading extension '$($src.Name)' (code: $exitCode)$(Get-ExitAnnotation $exitCode)" -ForegroundColor Red
+                    exit $exitCode
                 }
-                $fileList = @(Get-Content -Path $ListFile -Encoding UTF8 | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-            } elseif ($Files) {
-                $fileList = @($Files -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
             }
-            if ($fileList.Count -eq 0) {
-                Write-Host "Error: -Files or -ListFile required for partial import" -ForegroundColor Red
-                exit 1
+            Write-Host "All extensions loaded successfully from: $ConfigDir" -ForegroundColor Green
+            $strictApplyFailed = $false
+            if ($UpdateDB) {
+                $i = 0
+                foreach ($src in $extensionSources) {
+                    $i++
+                    $staging = Join-Path $tempDir ("ext_" + $i)
+                    $applyArgs = @("infobase", "config", "apply", "--db-path=$InfoBasePath", "--force", "--extension=$($src.Name)")
+                    if ($UserName) { $applyArgs += "--user=$UserName" }
+                    if ($Password) { $applyArgs += "--password=$Password" }
+                    $applyArgs += "--data=$staging"
+                    $applyArgs += $extraArgs
+                    Write-Host "Updating extension '$($src.Name)' ($i/$total)..."
+                    Write-Host "Running: ibcmd $(Protect-Secrets ((Format-ArgsForDisplay $applyArgs $engine) -join ' ') @($Password, $UserName))"
+                    $__ib = Invoke-PlatformProcess $V8Path $applyArgs
+                    $applyOut = $__ib.Output
+                    $exitCode = $__ib.ExitCode
+                    Write-PlatformOutput $applyOut
+                    if ($exitCode -ne 0) {
+                        Write-Host "Error updating extension '$($src.Name)' (code: $exitCode)$(Get-ExitAnnotation $exitCode)" -ForegroundColor Red
+                        exit $exitCode
+                    }
+                    Write-Host "Extension '$($src.Name)' updated successfully" -ForegroundColor Green
+                    if (Get-ApplyCheckEnabled -Disabled:$NoApplyCheck -Requested:$ApplyCheck) {
+                        $acConn = @("/F", "`"$InfoBasePath`"")
+                        if ($UserName) { $acConn += ("/N" + (ConvertTo-QuotedText $UserName)) }
+                        if ($Password) { $acConn += ("/P" + (ConvertTo-QuotedText $Password)) }
+                        # Strict-предупреждение не обрывает остальные расширения.
+                        if ((Invoke-ApplyCheckReport $V8Path $acConn $src.Name @()) -and ($StrictLog -or $ApplyCheck)) {
+                            $strictApplyFailed = $true
+                        }
+                    }
+                }
+            } elseif (Get-ApplyCheckEnabled -Disabled:$NoApplyCheck -Requested:$ApplyCheck) {
+                $acConn = @("/F", "`"$InfoBasePath`"")
+                if ($UserName) { $acConn += ("/N" + (ConvertTo-QuotedText $UserName)) }
+                if ($Password) { $acConn += ("/P" + (ConvertTo-QuotedText $Password)) }
+                foreach ($src in $extensionSources) {
+                    Write-Host "Checking extension '$($src.Name)'..."
+                    if ((Invoke-ApplyCheckReport $V8Path $acConn $src.Name @()) -and ($StrictLog -or $ApplyCheck)) {
+                        $strictApplyFailed = $true
+                    }
+                }
             }
-            Write-WholeConfigScopeHint -FileList $fileList -Extension $Extension
+            if ($strictApplyFailed -and $exitCode -eq 0) {
+                Write-Host "[strict] applicability warnings were found; the exit code is 1" -ForegroundColor Yellow
+                $exitCode = 1
+            }
+            exit $exitCode
+        } elseif ($Mode -eq "Partial") {
             $arguments = @("infobase", "config", "import", "files") + $fileList
             $arguments += "--base-dir=$ConfigDir", "--db-path=$InfoBasePath"
             if ($Extension) { $arguments += "--extension=$Extension" }
@@ -1087,6 +1349,7 @@ try {
 
         if ($UpdateDB) {
             $applyArgs = @("infobase", "config", "apply", "--db-path=$InfoBasePath", "--force")
+            if ($Extension) { $applyArgs += "--extension=$Extension" }
             if ($UserName) { $applyArgs += "--user=$UserName" }
             if ($Password) { $applyArgs += "--password=$Password" }
             $applyArgs += "--data=$tempDir"
@@ -1096,7 +1359,8 @@ try {
             $applyOut = $__ib.Output
             $exitCode = $__ib.ExitCode
             if ($exitCode -eq 0) {
-                Write-Host "Database configuration updated successfully" -ForegroundColor Green
+                if ($Extension) { Write-Host "Extension '$Extension' updated successfully" -ForegroundColor Green }
+                else { Write-Host "Database configuration updated successfully" -ForegroundColor Green }
             } else {
                 Write-Host "Error updating database configuration (code: $exitCode)$(Get-ExitAnnotation $exitCode)" -ForegroundColor Red
             }
@@ -1105,8 +1369,8 @@ try {
         # Проверку применимости умеет только 1cv8 — соединение для неё собираем в его форме.
         if ($exitCode -eq 0 -and ($Extension -or $AllExtensions) -and (Get-ApplyCheckEnabled -Disabled:$NoApplyCheck -Requested:$ApplyCheck)) {
             $acConn = @("/F", "`"$InfoBasePath`"")
-            if ($UserName) { $acConn += "/N`"$UserName`"" }
-            if ($Password) { $acConn += "/P`"$Password`"" }
+            if ($UserName) { $acConn += ("/N" + (ConvertTo-QuotedText $UserName)) }
+            if ($Password) { $acConn += ("/P" + (ConvertTo-QuotedText $Password)) }
             if ((Invoke-ApplyCheckReport $V8Path $acConn $Extension @()) -and ($StrictLog -or $ApplyCheck)) { $exitCode = 1 }
         }
         exit $exitCode
@@ -1123,8 +1387,8 @@ try {
         $connArgs += "/F", "`"$InfoBasePath`""
     }
 
-    if ($UserName) { $connArgs += "/N`"$UserName`"" }
-    if ($Password) { $connArgs += "/P`"$Password`"" }
+    if ($UserName) { $connArgs += ("/N" + (ConvertTo-QuotedText $UserName)) }
+    if ($Password) { $connArgs += ("/P" + (ConvertTo-QuotedText $Password)) }
 
     # База под хранилищем не примет НИ ОДНОЙ операции конфигуратора без этих реквизитов, а для
     # базы вне хранилища они безвредны — поэтому подставляем всегда, когда они известны.
@@ -1140,32 +1404,6 @@ try {
     } else {
         Write-Host "Executing partial configuration load..."
 
-        # Build list file
-        $rawList = @()
-        if ($ListFile) {
-            if (-not (Test-Path $ListFile)) {
-                Write-Host "Error: list file not found: $ListFile" -ForegroundColor Red
-                exit 1
-            }
-            $rawList = @(Get-Content -Path $ListFile -Encoding UTF8 | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-        } else {
-            $rawList = @($Files -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-        }
-
-        # Support-state service files are NOT partially loadable — exclude with a hint.
-        $supportRe = 'ParentConfigurations\.bin$|(^|[\\/])ConfigDumpInfo\.xml$'
-        $supportFiles = @($rawList | Where-Object { $_ -match $supportRe })
-        $fileList = @($rawList | Where-Object { $_ -notmatch $supportRe })
-        if ($supportFiles.Count -gt 0) {
-            Write-Host "[ВНИМАНИЕ] Служебные файлы состояния поддержки исключены из частичной загрузки (частично не грузятся):" -ForegroundColor Yellow
-            foreach ($sf in $supportFiles) { Write-Host "  - $sf" -ForegroundColor Yellow }
-            Write-Host "  Смена состояния поддержки применяется только полной загрузкой: -Mode Full." -ForegroundColor Yellow
-        }
-        if ($fileList.Count -eq 0) {
-            Write-Host "Error: после исключения служебных файлов поддержки загружать нечего. Для смены поддержки используйте -Mode Full." -ForegroundColor Red
-            exit 1
-        }
-        Write-WholeConfigScopeHint -FileList $fileList -Extension $Extension
         $generatedListFile = Join-Path $tempDir "load_list.txt"
         $utf8Bom = New-Object System.Text.UTF8Encoding($true)
         [System.IO.File]::WriteAllLines($generatedListFile, $fileList, $utf8Bom)
@@ -1177,7 +1415,7 @@ try {
         $arguments += "-updateConfigDumpInfo"
     }
 
-    $arguments += "-Format", $Format
+    if (-not $formatKeyRemoved) { $arguments += "-Format", $Format }
 
     # --- Extensions ---
     if ($Extension) {
@@ -1186,8 +1424,8 @@ try {
         $arguments += "-AllExtensions"
     }
 
-    # --- UpdateDB ---
-    if ($UpdateDB) {
+    # Extension loads need a separate, explicitly scoped update.
+    if ($UpdateDB -and -not $Extension -and -not $AllExtensions) {
         $arguments += "/UpdateDBCfg"
     }
 
@@ -1198,7 +1436,7 @@ try {
     $resultFile = Join-Path $tempDir "batch_result.txt"
     $arguments += "/DumpResult", "`"$resultFile`""
     $arguments += "/DisableStartupDialogs"
-    $arguments += $extraArgs
+    $arguments += @($extraArgs | ForEach-Object { ConvertTo-QuotedIfNeeded $_ })
 
     # --- Execute ---
     Write-Host "Running: 1cv8.exe $(Protect-Secrets ((Format-ArgsForDisplay $arguments $engine) -join ' ') @($Password, $UserName, $__repo.Password))"
@@ -1211,8 +1449,8 @@ try {
 
     # --- Read log ---
     $logContent = $null
-    if (Test-Path $outFile) {
-        $logContent = Get-Content $outFile -Raw -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $outFile) {
+        $logContent = Get-Content -LiteralPath $outFile -Raw -ErrorAction SilentlyContinue
     }
 
     # --- Scan log for silent rejections ---
@@ -1235,6 +1473,15 @@ try {
     }
     Write-PlatformOutput $__v8.Output
     Write-RepositoryHints $logContent
+    if ($exitCode -ne 0) {
+        $__winFs = Join-Path $PSScriptRoot '../../_common/WindowsFs.ps1'
+        if (Test-Path -LiteralPath $__winFs) {
+            . $__winFs
+            $__cands = @($ConfigDir)
+            if ($InfoBasePath) { $__cands += (Join-Path $InfoBasePath '1Cv8.1CD') }
+            Write-1CLockHintIfApplicable -LogText "$logContent`n$($__v8.Output)" -CandidatePaths $__cands
+        }
+    }
 
     # Причину не называем: строки лога печатаются следом и говорят за себя, а класс проблемы
     # разный — от отброшенного свойства до нерабочей на этой платформе конфигурации. Подсказку
@@ -1247,15 +1494,59 @@ try {
         if ($StrictLog) { $exitCode = 1 }
     }
 
+    # --- UpdateDB для расширений: отдельным запуском, своя область ---
+    $updateChecked = $false
+    $strictApplyFailed = $false
+    if ($exitCode -eq 0 -and $UpdateDB -and ($Extension -or $AllExtensions)) {
+        $scopes = @($Extension)
+        if ($AllExtensions) { $scopes = @($extensionSources | ForEach-Object { $_.Name }) }
+        $i = 0
+        foreach ($scope in $scopes) {
+            $i++
+            Write-Host "Updating extension '$scope' ($i/$($scopes.Count))..."
+            $updExit = Invoke-UpdateRun -Extension $scope -ConnArgs $connArgs -ExtraArgs $extraArgs -TempDir $tempDir
+            if ($updExit -ne 0) {
+                Write-Host "Error updating extension '$scope' (code: $updExit)$(Get-ExitAnnotation $updExit)" -ForegroundColor Red
+                $exitCode = $updExit
+                break
+            }
+            Write-Host "Extension '$scope' updated successfully" -ForegroundColor Green
+            if (Get-ApplyCheckEnabled -Disabled:$NoApplyCheck -Requested:$ApplyCheck) {
+                $updateChecked = $true
+                # Предупреждение strict не обрывает остальные расширения: сначала применяем всё,
+                # код возврата поднимаем после цикла.
+                if ((Invoke-ApplyCheckReport $V8Path $connArgs $scope $extraArgs) -and ($StrictLog -or $ApplyCheck)) {
+                    $strictApplyFailed = $true
+                }
+            }
+        }
+        if ($strictApplyFailed -and $exitCode -eq 0) {
+            Write-Host "[strict] applicability warnings were found; the exit code is 1" -ForegroundColor Yellow
+            $exitCode = 1
+        }
+    }
+
     # Расширение могло загрузиться «успешно» и при этом остаться неприменимым — спрашиваем платформу.
-    if ($exitCode -eq 0 -and ($Extension -or $AllExtensions) -and (Get-ApplyCheckEnabled -Disabled:$NoApplyCheck -Requested:$ApplyCheck)) {
-        if ((Invoke-ApplyCheckReport $V8Path $connArgs $Extension $extraArgs) -and ($StrictLog -or $ApplyCheck)) { $exitCode = 1 }
+    # Scoped-обновления уже проверили каждое имя в цикле; здесь — только путь без -UpdateDB.
+    if (-not $updateChecked -and $exitCode -eq 0 -and ($Extension -or $AllExtensions) -and (Get-ApplyCheckEnabled -Disabled:$NoApplyCheck -Requested:$ApplyCheck)) {
+        if ($AllExtensions) {
+            foreach ($src in $extensionSources) {
+                Write-Host "Checking extension '$($src.Name)'..."
+                if ((Invoke-ApplyCheckReport $V8Path $connArgs $src.Name $extraArgs) -and ($StrictLog -or $ApplyCheck)) { $strictApplyFailed = $true }
+            }
+        } elseif ($Extension) {
+            if ((Invoke-ApplyCheckReport $V8Path $connArgs $Extension $extraArgs) -and ($StrictLog -or $ApplyCheck)) { $strictApplyFailed = $true }
+        }
+        if ($strictApplyFailed) {
+            Write-Host "[strict] applicability warnings were found; the exit code is 1" -ForegroundColor Yellow
+            $exitCode = 1
+        }
     }
 
     exit $exitCode
 
 } finally {
-    if ($tempDir -and (Test-Path $tempDir)) {
-        Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue
+    if ($tempDir -and (Test-Path -LiteralPath $tempDir)) {
+        Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction SilentlyContinue
     }
 }

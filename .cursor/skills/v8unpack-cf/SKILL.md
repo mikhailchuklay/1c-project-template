@@ -1,44 +1,56 @@
 ---
 name: v8unpack-cf
-description: "Read and write 1C binaries without the platform: an ordinary form `Ext/Form.bin` via the `unpack_ordinary_form` / `build_ordinary_form` MCP tools or, without a code-index MCP, the local `tools/ordinary-form.py`; a whole CF / CFE / EPF via the `v8unpack` CLI. Use for `Form.bin`, обычные формы, or a binary with no infobase / Designer / `ibcmd`."
+description: "Read 1C binaries without the platform: unpack / rebuild a whole CF / CFE / EPF via the `v8unpack` CLI; extract a `.efd` distribution to `.cf` / `.cfu`. A single ordinary `Form.bin` uses form-ordinary. Use for `.efd` or a binary with no infobase / Designer / `ibcmd`."
 ---
 
-# v8unpack-cf — read and write 1C binary artifacts
+# v8unpack-cf — 1C binary artifacts without the platform
 
-Two workflows live here, and they are not variants of one thing:
+Three workflows live here, and they are not variants of one thing:
 
 | You have | Route | Section |
 |---|---|---|
-| One **ordinary form** — `.../Forms/<Форма>/Ext/Form.bin` | MCP tools `unpack_ordinary_form` / `build_ordinary_form`; no such MCP for the project, or the server cannot see the file → local `tools/ordinary-form.py unpack` / `build --verify` (same contract) | *Ordinary forms — `Form.bin`* |
+| One **ordinary form** — `.../Forms/<Форма>/Ext/Form.bin` | Skill `form-ordinary`. Fallback, **read only:** MCP `unpack_ordinary_form`; no such MCP for the project, or the server cannot see the file → local `tools/ordinary-form.py unpack` (same contract) | *Ordinary forms — `Form.bin`* |
+| A **`.efd`** supply / update distribution archive (`1cv8.efd` → `.cf` / `.cfu`) | bundled `scripts/unpack_efd.py` (Python 3.8+ stdlib only, no `v8unpack` needed) | *Distribution archives — `.efd`* |
 | A whole **CF / CFE / EPF** binary | `v8unpack` CLI (`-E` / `-B`) | *Whole binaries — CF / CFE / EPF* |
 
-Use either when the 1C:Enterprise platform is not at hand. When the configuration
+Use this skill when the 1C:Enterprise platform is not at hand. When the configuration
 lives in an infobase, extract it through the platform instead — see the
-`getconfigfiles` rule.
+`getconfigfiles` rule. With platform 8.5.4+ installed, `ibcmd` converts CF / CFE to XML and back without
+an infobase — `.cursor/rules/platform-versions.mdc → Batch Configuration Commands by Version`.
 
-## Dependency
+## Dependencies
 
-- `v8unpack` Python package — `pip install "v8unpack>=1.2.6,<2"`. Verify with
+- **`.efd` unpacking:** Python 3.8+ standard library only (`scripts/unpack_efd.py`); no `pip`, GUI or `v8unpack`.
+- **CF / CFE / EPF and `Form.bin`:** the `v8unpack` Python package — `pip install "v8unpack>=1.2.6,<2"`. Verify with
   `python -m v8unpack --help`.
 - Both MCP servers declare it in their own requirements, so the tools work in a
   built image. The agent image `onec-agent` ships it too, for `tools/ordinary-form.py`. When it is missing they answer `status="error"`,
   `error_code="dependency_missing"` with the install line in `hint` — that is the
   answer, not a crash.
 
+## Distribution archives — `.efd`
+
+To inspect or extract a 1C distribution / update `.efd` into `.cf` / `.cfu` headlessly (without the GUI installer), use `scripts/unpack_efd.py` and read [efd-distributions.md](docs/efd-distributions.md) for flags (`--list`, `--sha256`, `--tmp`, `--no-mtime`), exit codes (`0`/`1`/`2`/`3`), temp-space requirements and safety limits.
+
+```bash
+python3 .cursor/skills/v8unpack-cf/scripts/unpack_efd.py --list "<file.efd>"
+python3 .cursor/skills/v8unpack-cf/scripts/unpack_efd.py --tmp "<scratch_dir>" "<file.efd>" "<output_dir>"
+```
+
+`unpack_efd.py` only extracts files; inspect an extracted `.cf` with `v8unpack -E` below or apply `.cf` / `.cfu` through the 1C platform (`1c-metadata-manage` / `.cursor/rules/designer-batch-checks.mdc`).
+
 ## Ordinary forms — `Form.bin`
 
-> **Read-only for the agent (owner decision 25.12.2026).** An agent never builds or edits `Form.bin` and never puts a rebuilt one into project sources — in any situation, the module inside it included: a person changes the form in Designer and it comes back by export (`.cursor/skills/1c-metadata-manage/SKILL.md → Hard rule`). Of what follows the agent uses only the reading half (`unpack_ordinary_form`, `tools/ordinary-form.py unpack`); the `build` half describes the codec and is not a way to change a form.
+> **Fallback route, read-only for the agent (owner decision 25.12.2026).** The primary route is `.cursor/skills/form-ordinary/SKILL.md`. An agent never puts a rebuilt `Form.bin` into project sources, the module inside it included: a person changes the form in Designer and it comes back by export (`.cursor/skills/1c-metadata-manage/SKILL.md → Hard rule`). The only editing exception is `.cursor/skills/form-ordinary/SKILL.md → Editing`; `build` of this route is not part of it. Of what follows the agent uses only the reading half (`unpack_ordinary_form`, `tools/ordinary-form.py unpack`); the `build` half describes the codec and is not a way to change a form.
 
 Before any ordinary-form tool call, read [ordinary-forms.md](docs/ordinary-forms.md): exact contract, workspace, workflow and warnings.
 
 Pick the route by what the project has, not by habit:
 
-- **The project's code-index MCP publishes `unpack_ordinary_form` / `build_ordinary_form` and the server sees the file** → the MCP tools.
+- **The project's code-index MCP publishes `unpack_ordinary_form` and the server sees the file** → the MCP tool.
 - **No such MCP** (no code index for the project — e.g. a «только хранилище» project on an old configuration whose forms are almost all ordinary), **or the server cannot see the file** (it lives in the agent container, not in the indexed export) → the local script, same contract and workspace:
-  `python3 tools/ordinary-form.py unpack "<Form.bin>" "<workspace>"` and
-  `python3 tools/ordinary-form.py build "<workspace>" "<Form.bin>" --overwrite --verify`.
-  It prints the same JSON result; exit code 0 only on `verification.status == "match"`.
-  A missing `v8unpack` is `error_code="dependency_missing"` — report it, do not hand-parse the container. Never edit `Form.bin` directly or deflate its entries. Edit `payload/`, preserve the manifest, and require logical payload verification before delivery.
+  `python3 tools/ordinary-form.py unpack "<Form.bin>" "<workspace>"`. It prints the same JSON result.
+  A missing `v8unpack` is `error_code="dependency_missing"` — report it, do not hand-parse the container.
 
 ## Whole binaries — CF / CFE / EPF
 
@@ -82,10 +94,12 @@ Of ordinary forms specifically — measured on a real extraction (`1C-Gitter`
   a binary artifact and no platform.
 - `1c-metadata-manage` — MCP-based skill for operating on the metadata structure once the
   sources are unpacked. It owns **managed** forms (`Ext/Form.xml`); ordinary forms
-  are this skill's, because there is no XML for it to edit.
-- `forms.md` — the router for managed-form work. It sends ordinary forms here.
+  are `form-ordinary`'s, because there is no XML for it to edit.
+- `forms.md` — the router for managed-form work. It sends ordinary forms to `form-ordinary`.
 - `mcp-1c-tools` — the MCP catalog. `unpack_ordinary_form` / `build_ordinary_form`
   are listed there under both `1c-code-metadata-mcp` and `1c-graph-metadata-mcp`;
   [ordinary-forms.md](docs/ordinary-forms.md) is the contract they share with `tools/ordinary-form.py`.
-- `verification-delivery.mdc` → *Ordinary form* — what the agent edits itself and what stays a
-  manual package: the table in [ordinary-forms.md](docs/ordinary-forms.md#what-the-agent-edits-itself-what-goes-as-a-package).
+- `form-ordinary` — ordinary forms: reading, checks, preview, editing and generation.
+- `verification-delivery.mdc` → *Ordinary form* — what is delivered as a manual package.
+
+Third-party attributions and licences: [NOTICE.md](NOTICE.md).

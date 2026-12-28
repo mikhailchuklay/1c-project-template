@@ -11,18 +11,18 @@ alwaysApply: false
 
 **Where this sits in the toolchain (no overlap):**
 
-- `its_help` → `fetch_its` — authoritative platform standards (v8std). This file does **not** replace them.
+- `standards(...)` / `v8std_*` — authoritative platform standards (v8std). This file does **not** replace them.
 - `ssl_search` — authoritative БСП / SSL API discovery. This file provides **when** and **what to search for**, not the full API text.
 - `review_1c_code` / `check_1c_code` — post-edit validation. This file is **pre-edit discipline**.
 - `dev-standards-architecture.mdc` / `forms-add.mdc → Form UX (project-delta)` — project-delta details (queries, form UX). This file points there; do not duplicate.
 
-**Explicit ban:** Do not treat this file as a substitute for `fetch_its` or `ssl_search`. Do not paste ITS or BSP article text here. Do not embed configuration-specific module names (TradeCRM, UT, ERP, CRM prefixes).
+**Explicit ban:** Do not treat this file as a substitute for `v8std_get_page` or `ssl_search`. Do not paste ITS or BSP article text here. Do not embed configuration-specific module names (TradeCRM, UT, ERP, CRM prefixes).
 
 ---
 
 ## Sources & sync
 
-**Purpose.** Pointer-checklists only. Full normative text — via `its_help` → `fetch_its` and `ssl_search`, not from this file.
+**Purpose.** Pointer-checklists only. Full normative text — via `standards(...)` / `v8std_*` and `ssl_search`, not from this file.
 
 **Primary external source (checklist structure adapted under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)):**
 
@@ -40,11 +40,11 @@ alwaysApply: false
 
 **Authoritative sources (always win on conflict):**
 
-- ITS v8std — `its_help` → `fetch_its`
-- BSP / SSL — **`ssl_search`** (primary for checklist items) + BSP doc via `its_help` when needed
+- ITS v8std — `standards(...)` / `v8std_*`
+- BSP / SSL — **`ssl_search`** (primary for checklist items) + BSP doc via `v8std_search` when needed
 - Live configuration shape — `search_metadata` / `codesearch` **only at task time**, not baked into this rule
 
-**Configuration binding policy:** this rule is **BSP/configuration-agnostic**. Do **not** embed TradeCRM-, UT-, CRM-, or ERP-specific module names. Each checklist item ends with an `ssl_search` query (and optional `its_help` follow-up). If a BSP subsystem is absent in the target configuration, the agent discovers that at runtime via `search_metadata` / `codesearch` and documents the skip or alternative — do not maintain a per-configuration name table in this file.
+**Configuration binding policy:** this rule is **BSP/configuration-agnostic**. Do **not** embed TradeCRM-, UT-, CRM-, or ERP-specific module names. Each checklist item ends with an `ssl_search` query (and optional `v8std_search` follow-up). If a BSP subsystem is absent in the target configuration, the agent discovers that at runtime via `search_metadata` / `codesearch` and documents the skip or alternative — do not maintain a per-configuration name table in this file.
 
 **How to refresh this rule:** re-read dev-rules rows above; validate `ssl_search` queries still return relevant BSP APIs; bump `Last synced` dates; do not paste full article text or configuration-specific module names into this file.
 
@@ -58,7 +58,7 @@ Each numbered item follows this template:
 
 ```
 N. <Task> — ssl_search: «<Russian query>» → use the discovered API;
-   optional: its_help → fetch_its for platform standard;
+   optional: v8std_search → v8std_get_page for platform standard;
    at wiring time: search_metadata / codesearch to confirm subsystem exists in target IB;
    project-delta: <one project rule if applicable>.
 ```
@@ -71,12 +71,12 @@ N. <Task> — ssl_search: «<Russian query>» → use the discovered API;
 
 Run **before** writing manager/object modules. Use `get_object_dossier` on a similar existing document in the configuration as a local pattern reference (`search_code` / `codesearch`).
 
-1. **Posting** — `ssl_search`: «обработка проведения документа шаблон»; `codesearch` on a similar posted document in the project; `its_help`: posting standards if needed.
+1. **Posting** — `ssl_search`: «обработка проведения документа шаблон»; `codesearch` on a similar posted document in the project; `v8std_search`: posting standards if needed.
 2. **Unposting / cancel posting** — `ssl_search`: «отмена проведения документа»; confirm handler exists if posting is used.
 3. **Fill on create** — `ssl_search`: «обработка заполнения документа»; check `ОбработкаЗаполнения` pattern in similar object.
 4. **Date prohibition (change lock)** — `ssl_search`: «дата запрета изменения перед записью документа» → typically `ДатыЗапретаИзменения.ПроверитьДатуЗапретаИзмененияПередЗаписьюДокумента`; wire in `ПередЗаписью` (object module).
 5. **Versioning** — `ssl_search`: «версионирование объектов подключить новый документ» → event subscription / `ВерсионированиеОбъектовСобытия`; confirm versioning subsystem is enabled in config.
-6. **Access restriction (RLS)** — `its_help`: RLS for new metadata object; project rule: design with RLS in `dev-standards-architecture.mdc §3 → Security`.
+6. **Access restriction (RLS)** — `v8std_search`: RLS for new metadata object; project rule: design with RLS in `dev-standards-architecture.mdc §3 → Security`.
 7. **Attached files** — `ssl_search`: «присоединенные файлы новый документ» if the object should support files.
 8. **Related documents** — `ssl_search`: «связанные документы подключение» if the object participates in document chains.
 9. **Print commands** — see section **Print** below.
@@ -94,7 +94,7 @@ After wiring: `syntaxcheck` → `check_1c_code` → `review_1c_code`; `trace_imp
 1. **Register print commands** — `ssl_search`: «ДобавитьКомандыПечати процедура менеджера документа» → `УправлениеПечатью` subsystem; implement in manager module export procedure.
 2. **Posting check before print** — project-delta: set `КомандаПечати.ПроверкаПроведенияПередПечатью = Истина` by default unless the task explicitly requires printing unposted documents.
 3. **Redirect pattern** — if the configuration uses a dedicated print module per object (`{PREFIX}ИмяОбъекта`), `codesearch` for an existing redirect from `Печать` / `ДобавитьКомандыПечати` in a sibling document; do not invent module names — discover from the project.
-4. **BSP doc** — `its_help` on `УправлениеПечатью` / printed forms if `ssl_search` results are ambiguous.
+4. **BSP doc** — `v8std_search` on `УправлениеПечатью` / printed forms if `ssl_search` results are ambiguous.
 5. **Runtime confirm** — `search_metadata` for `ОбщийМодуль.УправлениеПечатью` or subsystem presence before declaring «print subsystem unavailable».
 
 ---

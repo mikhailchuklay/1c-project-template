@@ -7,7 +7,7 @@ argumentHint: "[full|partial|git|all]"
 
 Load the configuration (`/LoadConfigFromFiles`) from the current repository directory into the infobase defined in `.dev.env`, then update the database structure (`/UpdateDBCfg`). With the `all` argument (or an explicit "with extensions" request) the command loads the **full snapshot** — main configuration plus every extension from `EXTENSION_NAMES` — see "Full-snapshot mode" at the end.
 
-Read `.cursor/rules/getconfigfiles.mdc → Configuration file synchronization contract`. A partial load is a first-class branch of this update procedure: **load → checks → database apply → requested directory refresh**. Do not stop after importing files or merely offer the database update when the user has already requested it.
+Read `.cursor/rules/config-sync-contract.mdc`. A partial load is a first-class branch of this update procedure: **load → checks → database apply → requested directory refresh**. Do not stop after importing files or merely offer the database update when the user has already requested it.
 
 **Target before mode:** follow `.cursor/rules/extension-workspace.mdc`. Select the current project, exact main/extension target and its source root before selecting `full` / `partial` / `git`. Substitute the resolved pass values in the templates below and carry them through load, checks, apply and any return dump. Do not change `EXTENSION_NAME` or redirect `EXPORT_PATH` in settings to select another extension. A Git diff spanning several roots must be split and validated per target; never feed its combined list into one extension load.
 
@@ -28,12 +28,12 @@ This command does not run tests and does not publish the infobase. Use `/deploy-
 
 If the project still has legacy `infobasesettings.md`, migrate values to `.dev.env` (same key names, `KEY=value` format instead of a markdown list), preserving already-filled `.dev.env` keys, and delete the legacy file after successful migration. The ruleset has no other connection-settings location.
 
-Parameters, classes and defaults — `.cursor/rules/dev-standards-env.mdc §1`; Defaulted keys are never asked for. Keys read: `PLATFORM_PATH`, `INFOBASE_PATH` (**blocking** — if either is empty, ask once and write the value to `.dev.env`), `INFOBASE_KIND`, `IB_USER` / `IB_PASSWORD`, `EXTENSION_NAME`, `EXTENSION_NAMES` (`all` mode), `EXPORT_PATH`, `EXTENSIONS_PATH`, `LOG_PATH`, `RESULT_PATH`, `IBCMD_CONFIG`, `REPOSITORY_PATH` (repository gate below).
+Parameters, classes and defaults — `.cursor/rules/dev-standards-env.mdc §1`; Defaulted keys are never asked for. Keys read: `PLATFORM_PATH`, `INFOBASE_PATH` (**blocking** — if either is empty, ask once and write the value to `.dev.env`), `INFOBASE_ROLE` (dev/test gate below), `INFOBASE_KIND`, `IB_USER` / `IB_PASSWORD`, `EXTENSION_NAME`, `EXTENSION_NAMES` (`all` mode), `EXPORT_PATH`, `EXTENSIONS_PATH`, `LOG_PATH`, `RESULT_PATH`, `IBCMD_CONFIG`, `REPOSITORY_PATH` (repository gate below).
 
 **Dev/test gate:** this command forcibly terminates sessions while applying the DB configuration (`--session-terminate=force` / `-SessionTerminate force`). The target must be an explicitly identified dev/test infobase. The gate reads `.dev.env` `INFOBASE_ROLE` (canon `.cursor/rules/dev-standards-env.mdc → INFOBASE_ROLE`):
 - `dev` / `test` — the target is identified; proceed.
 - `prod` — do not run Steps 2–3 against it. Hand the user the exact commands with the production overrides (no forced termination: `--session-terminate=prompt`, or omit `-SessionTerminate`; an agreed update window; a verified backup first) and stop.
-- empty while `INFOBASE_PATH` is set — the template tools refuse (`dev-env-guard: отказ`, [`docs/dev-env-guard.md`](../../docs/dev-env-guard.md)); stop and tell the user to record the role in `.dev.env`. Never infer that an arbitrary `.dev.env` points to a test base.
+- empty while `INFOBASE_PATH` is set — the template tools refuse (`dev-env-guard: отказ`, [`docs/dev-env-guard.md`](../../docs/dev-env-guard.md)); stop before Step 2 (the load already changes the infobase configuration) and tell the user to record the role in `.dev.env`. Never infer that an arbitrary `.dev.env` points to a test base.
 
 **EDT gate:** when `.dev.env` `USE_EDT=true`, establish the source format before running. This command loads a **Designer XML dump**; it cannot load an EDT (`src/**/*.mdo`) tree. In an EDT-format project either produce a dump first (`export_configuration_to_xml`) or let EDT apply the change (`update_database`) — and keep **one deployment owner per run**, named in the `IB tooling:` line. Canon — `.cursor/rules/edt-workflow.mdc → DB update, launches, external objects`.
 
@@ -102,8 +102,7 @@ Map `.dev.env` keys to Designer flags:
     {INFOBASE_FLAG} '{INFOBASE_PATH}' `
     /N '{IB_USER}' `
     /P '{IB_PASSWORD}' `
-    /DisableStartupMessages `
-    /DisableStartupDialogs `
+    /DisableStartupMessages /DisableStartupDialogs `
     /LoadConfigFromFiles '{EXPORT_PATH}' `
     -updateConfigDumpInfo `
     -Extension {EXTENSION_NAME} `
@@ -120,7 +119,7 @@ For **partial** mode, insert one of the following selector fragments after `/Loa
 -files "CommonModules/РаботаСДанными/Ext/Module.bsl" -Format Hierarchical
 ```
 
-Use only one fragment, resolve its real paths and use `Plain` for a flat dump. For loading only supplied pieces of an object's description, add `-partial` only after confirming support in the target platform help (the bundled partial-load tools already add it). Keep `-updateConfigDumpInfo` in full and partial Designer loads. It updates the version baseline, not the database configuration. After a clean partial load, continue to Step 2c when applicable and then Step 3b; never report the update complete at this point.
+Use only one fragment, resolve its real paths and use `Plain` for a flat dump. On platform 8.5.4+ remove `-Format …`: the key and the flat format no longer exist (`.cursor/rules/platform-versions.mdc → Batch Configuration Commands by Version`). For loading only supplied pieces of an object's description, add `-partial` only after confirming support in the target platform help (the bundled partial-load tools already add it). Keep `-updateConfigDumpInfo` in full and partial Designer loads. It updates the version baseline, not the database configuration. After a clean partial load, continue to Step 2c when applicable and then Step 3b; never report the update complete at this point.
 
 Read the verdict (`{RESULT_PATH}`, exit code, `{LOG_PATH}` — see the retry loop below). On errors, show the relevant log fragment to the user and **do not continue** to Step 3b.
 
@@ -135,16 +134,15 @@ Whenever this run loads an extension (`EXTENSION_NAME` filled, or an extension p
     {INFOBASE_FLAG} '{INFOBASE_PATH}' `
     /N '{IB_USER}' `
     /P '{IB_PASSWORD}' `
-    /DisableStartupMessages `
-    /DisableStartupDialogs `
+    /DisableStartupMessages /DisableStartupDialogs `
     /CheckModules -ThinClient -Server -ExternalConnection -Extension {EXTENSION_NAME} `
     /Out '{LOG_PATH}' `
     /DumpResult '{RESULT_PATH}'
 ```
 
-then the same launch with `/CheckCanApplyConfigurationExtensions -Extension {EXTENSION_NAME}` in place of `/CheckModules …`. Read the verdict from all three signals after each launch; stop at the first failure and do not run Step 3. An interceptor pointing at a method the vendor renamed loads without complaint and only fails at apply time — or silently stops intercepting; this check is the only step in the pipeline that names it. The check is the same in single-extension and full-snapshot runs, and it is what `/deploy-and-test`, `/restore-testbase` and `/build-release` inherit by calling this procedure.
+then the same launch with `/CheckCanApplyConfigurationExtensions -Extension {EXTENSION_NAME}` in place of `/CheckModules …`, then with `/CheckConfig -ConfigLogIntegrity -IncorrectReferences -ThinClient -Server -ExternalConnection -HandlersExistence -ExtendedModulesCheck -Extension {EXTENSION_NAME}` — three launches, one batch command each. Read the verdict from all three signals after each launch; a warning line fails these check launches; stop at the first failure and do not run Step 3. An interceptor pointing at a method the vendor renamed loads without complaint and only fails at apply time — or silently stops intercepting; this check is the only step in the pipeline that names it. The check is the same in single-extension and full-snapshot runs, and it is what `/deploy-and-test`, `/restore-testbase` and `/build-release` inherit by calling this procedure.
 
-For the main configuration alone the ladder is optional — run `/CheckConfig` when the change is large (whole-snapshot deploy, release build) or when the Gate 1–3 MCP validators were not exposed in this session.
+For the main configuration alone, always run `/CheckModules` after the load. Add `/CheckConfig` (without `-Extension`) only when the change is large (whole-snapshot deploy, large refactor, release build); a full Configurator check is not required for every routine edit, and unavailable MCP validators do not replace the mandatory module check. *Project overlay:* a main-configuration check of a vendor configuration on a shared agent host is a heavy run and needs the approval described in `.cursor/rules/designer-batch-checks.mdc → Heavy runs on a shared host`; without it report the module check as unverified.
 
 ## Step 3b. Update DB structure through Designer
 
@@ -153,8 +151,7 @@ For the main configuration alone the ladder is optional — run `/CheckConfig` w
     {INFOBASE_FLAG} '{INFOBASE_PATH}' `
     /N '{IB_USER}' `
     /P '{IB_PASSWORD}' `
-    /DisableStartupMessages `
-    /DisableStartupDialogs `
+    /DisableStartupMessages /DisableStartupDialogs `
     /UpdateDBCfg -Dynamic+ -SessionTerminate force `
     -Extension {EXTENSION_NAME} `
     /Out '{LOG_PATH}' `
@@ -169,22 +166,24 @@ Read the verdict: `{RESULT_PATH}` = `0`, exit code `0`, and `{LOG_PATH}` contain
 
 Loading and updating rarely succeed on a dirty state at the first attempt. Handle failures **iteratively**, never by re-running the same command blindly and never by declaring success from the exit code alone.
 
-**1. Log first — after every attempt, success or not.** Read `{LOG_PATH}` in full after each Step 2 / Step 3 run. The platform can write errors to the log while formally exiting 0 (typical: `Неверное свойство объекта метаданных`, `Неизвестное имя типа`, `Ошибка при обновлении конфигурации базы данных`, `Конфигурация не соответствует`). A diagnostic line in the log = failed attempt, regardless of exit code.
+**1. Log first — after every attempt, success or not.** Read `{LOG_PATH}` in full after each Step 2 / Step 3 run. The platform can write errors to the log while formally exiting 0 (typical: `Неверное свойство объекта метаданных`, `Неизвестное имя типа`, `Ошибка при обновлении конфигурации базы данных`, `Конфигурация не соответствует`). An error line in the log = failed attempt, regardless of exit code; a warning line in a load or update log is reported, not failed (`.cursor/rules/designer-batch-checks.mdc → The verdict is three signals, not the exit code`).
 
 **Classify success phrases before error stems** — the platform reports success with the same words (`Ошибок не обнаружено`, `Предупреждений: 0`), so a bare "contains `Ошибка` / `Error`" test flags a clean run as broken and starts a fix loop against working code. Order and full pattern list — `.cursor/rules/designer-batch-checks.mdc → The success-phrase trap`. The Designer templates above carry **`/DumpResult '{RESULT_PATH}'`**: the file holds the batch result as a number (`0` = success) and is the cheapest of the three signals to read (same rule, *The verdict is three signals*); a missing file after a launch is a failed launch. `ibcmd` returns a reliable exit code and needs no equivalent.
 
 **2. Terminate the Configurator before the next attempt.** A failed or hung Designer launch can stay alive and hold the configuration lock — every following attempt then dies with `База данных заблокирована` / exclusive-access errors that look like new problems but are not. For retry-aware runs launch Designer with a known process handle and a timeout:
 
 ```powershell
-$p = Start-Process -FilePath '{PLATFORM_PATH}\bin\1cv8.exe' -ArgumentList $designerArgs -PassThru
+# Pass pre-quoted arguments as a single joined string (.cursor/rules/designer-batch-checks.mdc -> Common launch shape);
+# an unquoted string array breaks paths with spaces in Windows PowerShell 5.1.
+$p = Start-Process -FilePath '{PLATFORM_PATH}\bin\1cv8.exe' -ArgumentList ($designerArgList -join ' ') -PassThru
 if (-not $p.WaitForExit(600000)) { Stop-Process -Id $p.Id -Force }   # 10 min — raise for large configurations
 ```
 
-Kill **only the PID started by this command**. Never blanket-kill `Get-Process 1cv8 | Stop-Process` — that would take down the user's own open Designer or client sessions. If the lock persists after your process is confirmed dead, the lock is foreign: report it and ask the user instead of killing anything else.
+Kill **only the PID started by this command**. Never blanket-kill `Get-Process 1cv8 | Stop-Process` — that would take down the user's own open Designer or client sessions. If the lock persists after your process is confirmed dead, the lock is foreign: report it and ask the user instead of killing anything else. Before calling it the user's open Configurator, rule out EDT's service process (`/AgentMode`) — `.cursor/rules/edt-pitfalls.mdc` §2.
 
 **3. Fix before retry.** Re-running against unchanged sources is forbidden (same no-change-repeat rule as for validators). Read the exact error from the log, fix its cause first — source XML/BSL defects are fixed through the `1c-metadata-manage` skill / normal code editing and re-validated (`verify_xml` / `syntaxcheck`) before the next attempt; parameter/connection errors are fixed in `.dev.env` or the command line. After a failed **load**, restart from Step 2 (load), not from Step 3 — the half-loaded state is not trustworthy; after a clean load with a failed **update**, retrying Step 3 alone is fine.
 
-**4. Bounded budget — 3 full attempts.** If the third attempt still fails, stop: report the last log fragment, what was fixed between attempts, and the remaining error. Do not loop further and do not present a failed update as done.
+**4. Retry budget per pass.** Make one initial attempt. After a failure, fix the cause and retry up to `FIX_MAX_RETRIES` times (resolve `.dev.env` per `.cursor/rules/dev-standards-env-process.mdc`). Stop on success. If the last allowed attempt fails, report its log fragment, the fixes tried and the remaining error.
 
 ## Full-snapshot mode (`/update1cbase all`) — optional
 
@@ -197,7 +196,7 @@ Loads the **effective snapshot**: main configuration + every extension from `EXT
 - **Every extension pass runs Step 2c between load and update**; a failure stops that pass before `/UpdateDBCfg`.
 - A listed extension whose sources directory is missing or empty breaks the snapshot contract — resolve its source or an explicitly authorized scope change before starting; never skip silently.
 - `EXTENSION_NAMES` is a load sequence, not runtime-order evidence or authorization to delete unlisted installed extensions. Preserve/identify relevant extras and report any runtime mismatch. Save each pass's log/result evidence before the next pass reuses those paths.
-- The **Update retry loop** applies to every pass with its own 3-attempt budget. A pass that exhausts its budget stops the mode; report which passes completed and which failed.
+- The **Update retry loop** applies to every pass with its own `FIX_MAX_RETRIES` counter. A pass that exhausts its budget stops the mode; report which passes completed and which failed.
 
 ## Step 4. Final report
 

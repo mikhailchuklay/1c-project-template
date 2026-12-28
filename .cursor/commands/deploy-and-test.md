@@ -10,7 +10,17 @@ Resolve project, main/named-extension target and source root through `.cursor/ru
 
 When the user asks to deploy the full snapshot ("all" / "with extensions"), resolve inventory even if `EXTENSION_NAMES` is empty, then run Steps 2–3 as main followed by each selected extension per `/update1cbase → Full-snapshot mode` (`.cursor/commands/update1cbase.md`). Confirmed no extensions means main only; a stored single-extension default cannot narrow `all`.
 
-**Load scope is owned by `/update1cbase → Select load scope`.** For partial / Git deployment, follow that command's complete load → checks → apply sequence, including file-list validation and baseline handling, then continue here at Step 4. Do not execute the full-load examples below as well. A failed load or apply blocks UI tests. A requested return export follows `/loadfrom1cbase` after apply with the same target and scope guards (`.cursor/rules/getconfigfiles.mdc → Configuration file synchronization contract`).
+**Load scope is owned by `/update1cbase → Select load scope`.** For partial / Git deployment, follow that command's complete load → checks → apply sequence, including file-list validation and baseline handling, then continue here at Step 4. Do not execute the full-load examples below as well. A failed load or apply blocks UI tests. A requested return export follows `/loadfrom1cbase` after apply with the same target and scope guards (`.cursor/rules/config-sync-contract.mdc`).
+
+## Mandatory completion check when a test infobase is configured
+
+For every BSL / metadata change, when `.dev.env` identifies a dev/test infobase, **done requires the changed sources to be loaded into that test infobase and a clean `/CheckModules` result after the final edit**, even when the user did not explicitly request deployment. Static BSL/XML validation never substitutes for the load and platform module check. Never substitute a production / working infobase; when no test infobase is configured, record that limitation.
+
+Before loading, check whether the infobase is ahead of the source export — it contains changes absent from the sources. Use the existing `ConfigDumpInfo.xml` baseline and the read-only `-getChanges` comparison from `.cursor/rules/config-sync-contract.mdc`; do not regenerate the baseline to hide differences. If the infobase is ahead, show the differing objects to the user and ask whether to export those changes first or overwrite them. Continue only after the user's explicit choice.
+
+A full `/CheckConfig` is not required for every routine edit: Step 3c keeps it for extensions and the existing large-change triggers. For this completion requirement, a verification-only pass ends after the clean load and Step 3c checks; Step 3 database apply and Step 4 UI tests run for their own task triggers, not as extra conditions of this gate. If loading or `/CheckModules` fails after the retry loop, deliver partial work, not «готово», and name every affected file as `Не проверено: <file> (не загружен в тестовую базу)` with the actual error.
+
+*Project overlay.* On Linux run the load and checks through `tools/deploy-extension.sh` / `tools/designer-batch.sh` (`.cursor/rules/designer-batch-checks.mdc → Common launch shape`). In a project with `tools/release-gate.sh` the load and module check come from the gate: `--quick --load` is intermediate evidence during the work, the full gate on the final head is the delivery evidence — `docs/headless-agent.md`, «Сначала ревью кода, потом полный гейт».
 
 ## Step 0. Check `.dev.env` parameters
 
@@ -26,7 +36,7 @@ Before running, inherit `/update1cbase`'s source-identity, completeness and sele
 
 **EDT gate:** when `.dev.env` `USE_EDT=true`, the same source-format check as `/update1cbase` applies — Steps 2–3 load a Designer XML dump, not an EDT `src/**/*.mdo` tree, and only one deployment owner (this command **or** EDT's `update_database`) may act on the infobase in a run. Canon — `.cursor/rules/edt-workflow.mdc`.
 
-This command uses forced session termination while applying the DB configuration. The target must be an explicitly identified dev/test infobase: `.dev.env` `INFOBASE_ROLE=dev|test` identifies it, `prod` refuses the deploy steps (canon `.cursor/rules/dev-standards-env.mdc → INFOBASE_ROLE`). An empty role with `INFOBASE_PATH` set is refused by the template tools (`dev-env-guard: отказ`, [`docs/dev-env-guard.md`](../../docs/dev-env-guard.md)): stop before Step 3 and tell the user to record the role; never infer that an arbitrary `.dev.env` points to a test base. Run `tools/dev-env-check.sh` before Step 3: the UI and data-MCP checks reach the base only through its own publication, never the production one.
+This command uses forced session termination while applying the DB configuration. The target must be an explicitly identified dev/test infobase: `.dev.env` `INFOBASE_ROLE=dev|test` identifies it, `prod` refuses the deploy steps (canon `.cursor/rules/dev-standards-env.mdc → INFOBASE_ROLE`). An empty role with `INFOBASE_PATH` set is refused by the template tools (`dev-env-guard: отказ`, [`docs/dev-env-guard.md`](../../docs/dev-env-guard.md)): stop before Step 2 (the load already changes the infobase configuration) and tell the user to record the role; never infer that an arbitrary `.dev.env` points to a test base. Run `tools/dev-env-check.sh` before Step 2: the UI and data-MCP checks reach the base only through its own publication, never the production one.
 
 ## Step 1. Choose tool: `ibcmd` or Designer
 
@@ -74,8 +84,7 @@ Read `{LOG_PATH}`. On errors, show the relevant log fragment and **do not run** 
     {INFOBASE_FLAG} '{INFOBASE_PATH}' `
     /N '{IB_USER}' `
     /P '{IB_PASSWORD}' `
-    /DisableStartupMessages `
-    /DisableStartupDialogs `
+    /DisableStartupMessages /DisableStartupDialogs `
     /LoadConfigFromFiles '{EXPORT_PATH}' `
     -updateConfigDumpInfo `
     -Extension {EXTENSION_NAME} `
@@ -94,8 +103,7 @@ Read the verdict from all three signals (`{RESULT_PATH}` = `0`, exit code, `{LOG
     {INFOBASE_FLAG} '{INFOBASE_PATH}' `
     /N '{IB_USER}' `
     /P '{IB_PASSWORD}' `
-    /DisableStartupMessages `
-    /DisableStartupDialogs `
+    /DisableStartupMessages /DisableStartupDialogs `
     /UpdateDBCfg -Dynamic+ -SessionTerminate force `
     -Extension {EXTENSION_NAME} `
     /Out '{LOG_PATH}' `
@@ -108,11 +116,11 @@ Read the verdict from all three signals (`{RESULT_PATH}`, exit code, `{LOG_PATH}
 
 ## Step 3c. Applicability check — mandatory when an extension is deployed
 
-Whenever this run loads an extension (`EXTENSION_NAME` filled, or a full-snapshot pass over `EXTENSION_NAMES`), run `/update1cbase → Step 2c` (`.cursor/commands/update1cbase.md` — the `/CheckModules` → `/CheckCanApplyConfigurationExtensions` ladder with the three-signal verdict) **between the load (Step 2) and the DB update (Step 3)**, in the `ibcmd` path as well. Stop at the first failure and do not run Step 3. For the main configuration alone the ladder is optional — run `/CheckConfig` when the change is large (whole-snapshot deploy, release build) or when the Gate 1–3 MCP validators were not exposed in this session.
+Whenever this run loads an extension (`EXTENSION_NAME` filled, or a full-snapshot pass over `EXTENSION_NAMES`), run `/update1cbase → Step 2c` (`.cursor/commands/update1cbase.md` — the `/CheckModules` → `/CheckCanApplyConfigurationExtensions` → `/CheckConfig` ladder with the three-signal verdict) **between the load (Step 2) and the DB update (Step 3)**, in the `ibcmd` path as well. Stop at the first failure and do not run Step 3. For the main configuration alone, always run `/CheckModules` after the load. Add `/CheckConfig` (without `-Extension`) only when the change is large (whole-snapshot deploy, large refactor, release build); a full Configurator check is not required for every routine edit, and unavailable MCP validators do not replace the mandatory module check. *Project overlay:* a main-configuration check of a vendor configuration on a shared agent host is a heavy run and needs the approval described in `.cursor/rules/designer-batch-checks.mdc → Heavy runs on a shared host`; without it report the module check as unverified.
 
 ## Failure handling for Steps 2–3 — retry loop
 
-Apply the **Update retry loop** from `/update1cbase` (`.cursor/commands/update1cbase.md → Update retry loop`) verbatim: read `{LOG_PATH}` after every attempt (diagnostics in the log override exit code 0 — classify the platform's success phrases first, `.cursor/rules/designer-batch-checks.mdc → The success-phrase trap`); on failure terminate the hung / failed Configurator by its own PID only (never blanket-kill `1cv8` processes); fix the logged cause before any retry (re-running unchanged is forbidden); after a failed load restart from Step 2; at most 3 full attempts, then stop and report. UI tests (Step 4) run only after a clean pass.
+Apply the **Update retry loop** from `/update1cbase` (`.cursor/commands/update1cbase.md → Update retry loop`) verbatim: read `{LOG_PATH}` after every attempt (diagnostics in the log override exit code 0 — classify the platform's success phrases first, `.cursor/rules/designer-batch-checks.mdc → The success-phrase trap`); on failure terminate the hung / failed Configurator by its own PID only (never blanket-kill `1cv8` processes); fix the logged cause before any retry (re-running unchanged is forbidden); after a failed load restart from Step 2; allow up to `FIX_MAX_RETRIES` retries after the initial attempt, then report any unresolved failure. UI tests (Step 4) run only after a clean pass.
 
 ## Step 4. UI tests
 
@@ -141,13 +149,9 @@ Load `.cursor/rules/ui-testing-tools.mdc` and run its **Preflight before web UI 
 
 ### Step 4c. Run web scenarios
 
-Open `{INFOBASE_PUBLISH_URL}` with the tool chosen in 4b. Prefer **`agent-browser`** (a11y snapshots); built-in browser MCP only after decline / no-operator fallback; **`Windows-MCP`** (`/install-windows-mcp`) only for unavoidable desktop / thick-client automation — never as the default for the web client, never a home-grown screenshotter/OCR. Rules:
+Open `{INFOBASE_PUBLISH_URL}` with the tool chosen in 4b. Prefer **`agent-browser`** (a11y snapshots); built-in browser MCP only after decline / no-operator fallback; **`agent-desktop`** (`/install-agent-desktop`) only for native windows outside the 1C testing model — never for a web page, never a home-grown screenshotter/OCR. Rules:
 
-- Prefer snapshot/refs observe loops over screenshot/vision.
-- **MUST** use delayed human-like typing when filling fields.
-- Use TAB to move between form fields.
-- Wait for elements to load before interacting.
-- Take screenshots at key steps for documentation (evidence, not the observe loop).
+Driving rules — `.cursor/rules/web-client-driving.mdc`: headed run, snapshot / refs observe loop, human-like typing with its paste fallback, TAB between fields, waits, screenshots of key steps as evidence.
 
 ## Step 5. Final report
 

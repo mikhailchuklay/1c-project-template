@@ -267,9 +267,8 @@ function Assert-SiblingsPresent([string]$operation) {
 
 function Invoke-Sibling([string]$script, [string[]]$argList, [string]$what) {
 	if (-not (Test-Path $script)) { throw "Не найден навык $what по пути: $script" }
-	# Тот же хост, что и у этого скрипта: на Linux нет powershell.exe, дочерний запуск идёт через pwsh.
-	$psHost = if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh' } else { 'powershell.exe' }
-	$out = & $psHost -NoProfile -ExecutionPolicy Bypass -File $script @argList 2>&1
+	$psExe = if ($PSVersionTable.PSEdition -eq 'Core' -and -not $IsWindows) { Join-Path $PSHOME 'pwsh' } else { 'powershell.exe' }
+	$out = & $psExe -NoProfile -ExecutionPolicy Bypass -File $script @argList 2>&1
 	if ($LASTEXITCODE -ne 0) { throw "$what завершился с ошибкой:`n$($out -join "`n")" }
 	return $out
 }
@@ -355,11 +354,39 @@ function Rename-Package([string]$newName) {
 	}
 	$newMd  = Join-Path $xdtoRoot "$newName.xml"
 	$newDir = Join-Path $xdtoRoot $newName
-	if ((Test-Path $newMd) -or (Test-Path $newDir)) { throw "Имя `"$newName`" уже занято другим пакетом" }
+	if ((Test-Path -LiteralPath $newMd) -or (Test-Path -LiteralPath $newDir)) { throw "Имя `"$newName`" уже занято другим пакетом" }
 
-	Edit-Metadata "Name" $newName
-	Move-Item $mdFile $newMd
-	Move-Item $pkgDir $newDir
+	$__winFs = Join-Path $PSScriptRoot '../../_common/WindowsFs.ps1'
+	$__hasWinFs = Test-Path -LiteralPath $__winFs
+	if ($__hasWinFs) { . $__winFs }
+
+	# Rename the directory FIRST (it is the step Windows locks most often), before mutating
+	# XML or moving the descriptor, so a directory lock never leaves a half-renamed package.
+	if (Test-Path -LiteralPath $pkgDir) {
+		if ($__hasWinFs) {
+			Move-1CPathWithLockDiag -Source $pkgDir -Destination $newDir -IsDirectory -Operation 'переименование каталога XDTO-пакета'
+		} else {
+			Move-Item -LiteralPath $pkgDir -Destination $newDir
+		}
+	}
+	try {
+		Edit-Metadata "Name" $newName
+		if ($__hasWinFs) {
+			Move-1CPathWithLockDiag -Source $mdFile -Destination $newMd -Operation 'переименование XML-описания XDTO-пакета'
+		} else {
+			Move-Item -LiteralPath $mdFile -Destination $newMd
+		}
+	} catch {
+		if ((Test-Path -LiteralPath $newDir) -and -not (Test-Path -LiteralPath $pkgDir)) {
+			try {
+				if ($__hasWinFs) { Move-1CPathWithLockDiag -Source $newDir -Destination $pkgDir -IsDirectory -Operation 'откат переименования каталога XDTO-пакета' }
+				else { Move-Item -LiteralPath $newDir -Destination $pkgDir }
+			} catch {
+				[Console]::Error.WriteLine("[WARN] Не удалось откатить переименование каталога '$newDir' -> '$pkgDir': $($_.Exception.Message). Каталог остался переименованным по пути '$newDir'.")
+			}
+		}
+		throw
+	}
 
 	if (Test-Path $configXml) {
 		$cfg = New-Object System.Xml.XmlDocument
@@ -694,9 +721,8 @@ if (-not $NoValidate) {
 	if (Test-Path -LiteralPath $validateScript) {
 		Write-Host ""
 		Write-Host "--- xdto-validate ---"
-		# Тот же хост, что и у этого скрипта: на Linux нет powershell.exe, валидатор запускается через pwsh.
-		$psHost = if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh' } else { 'powershell.exe' }
-		& $psHost -NoProfile -ExecutionPolicy Bypass -File $validateScript -PackagePath (Join-Path $xdtoRoot $pkgName)
+		$psExe = if ($PSVersionTable.PSEdition -eq 'Core' -and -not $IsWindows) { Join-Path $PSHOME 'pwsh' } else { 'powershell.exe' }
+		& $psExe -NoProfile -ExecutionPolicy Bypass -File $validateScript -PackagePath (Join-Path $xdtoRoot $pkgName)
 		$script:validateExitCode = $LASTEXITCODE
 		if ($script:validateExitCode -ne 0) {
 			[Console]::Error.WriteLine("[ERROR] xdto-validate завершился с кодом $($script:validateExitCode): изменение записано, но проверка не пройдена. Разберите вывод выше перед загрузкой в базу.")

@@ -4,7 +4,7 @@
 
 ```powershell
 # Windows
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-meta-edit/scripts/meta-edit.ps1 -DefinitionFile "<json>" -ObjectPath "<path>"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-meta-edit/scripts/meta-edit.ps1 -DefinitionFile "<json>" -ObjectPath "<path>"
 ```
 ```bash
 # Linux / macOS: Python-порт (нужен python3-lxml) или тот же .ps1 через PowerShell 7
@@ -44,7 +44,7 @@ Adding `forms` or `templates` (including accepted aliases) is refused with exit 
 | Ключ | Значение | По умолчанию |
 |---|---|---|
 | `name` | имя реквизита | обязателен |
-| `type` | тип: `Date` (дата без времени), `DateTime`, `Time`, `Строка(200)`, `Строка` (неограниченная), `Число(15,2)`, `Булево`, `CatalogRef.X`; список — составной тип | — |
+| `type` | тип: `Date` (дата без времени), `DateTime`, `Time`, `Строка(200)`, `Строка(0)` (неограниченная; `Строка` без длины — 10 символов), `Число(15,2)`, `Булево`, `CatalogRef.X`; список — составной тип | — |
 | `synonym` | синоним (одна строка, язык `ru`) | имя, разбитое по заглавным буквам |
 | `comment` | комментарий | пусто |
 | `fillChecking` | `ShowError` / `DontCheck` | `DontCheck`; флаг `req` даёт `ShowError` |
@@ -99,6 +99,18 @@ Adding `forms` or `templates` (including accepted aliases) is refused with exit 
     "attributes": {
       "Комментарий": { "type": "Строка(500)" },
       "СтароеИмя": { "name": "НовоеИмя" }
+    }
+  }
+}
+```
+
+Добавить типы заимствованному реквизиту к унаследованному составу — ключ `"type+"` (строка или
+массив; `type=` для заимствованного не заменяет унаследованный тип). Нужен формат исходников 2.19+:
+```json
+{
+  "modify": {
+    "attributes": {
+      "Валюта": { "type+": ["CatalogRef.НовыеВалюты", "EnumRef.НовыеВиды"] }
     }
   }
 }
@@ -211,3 +223,7 @@ Adding `forms` or `templates` (including accepted aliases) is refused with exit 
 изменение несуществующего элемента, неизвестное значение свойства-перечисления, свойство, которого
 у типа объекта нет. Побочные файлы (модуль команды, таблица внешнего источника, предопределённые)
 пишутся после основного XML, поэтому отказ посреди определения не оставляет на диске изменений.
+
+Перенос готового реквизита из прошлой выгрузки с его uuid — только inline-операцией
+`-Operation import-attribute -SourceFile …` ([child-operations.md](child-operations.md#import-attribute));
+ключа JSON DSL у неё нет.

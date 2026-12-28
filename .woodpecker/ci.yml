@@ -61,3 +61,72 @@ steps:
     image: python:3.12-bookworm
     commands:
       - python3 tools/tests/test_task_board.py
+  - name: cursor-hooks
+    image: node:22-bookworm
+    commands:
+      - python3 tools/tests/test_cursor_hooks.py
+  # Тесты скриптов из навыков вендора (comol/ai_rules_1c). Шаги идут подряд, упавший
+  # останавливает следующие, поэтому сначала быстрые и без загрузок. Шаги с npm, pip и apt
+  # скачивают зависимости. Случаи только для Windows тесты пропускают сами.
+  - name: skill-web-python
+    image: python:3.12-bookworm
+    commands:
+      - python3 -B tools/tests/web-python-regression.py
+  - name: skill-transcribe
+    image: python:3.12-bookworm
+    commands:
+      - python3 -B tools/tests/transcribe-regression.py
+  - name: skill-unpack-efd
+    image: python:3.12-bookworm
+    commands:
+      - python3 -B tools/tests/unpack-efd-regression.py
+  - name: skill-form-mockup
+    image: python:3.12-bookworm
+    commands:
+      - python3 -B tools/tests/form-mockup-regression.py
+  - name: skill-form-ordinary
+    image: python:3.12-bookworm
+    commands:
+      - python3 -B .cursor/skills/form-ordinary/frm_json.py selftest
+      - python3 -B tools/tests/form-ordinary-tools-regression.py
+  - name: skill-vendored-drift
+    image: mcr.microsoft.com/powershell:7.4-ubuntu-22.04
+    commands:
+      - pwsh -NoProfile -File tools/tests/vendored-drift.ps1 -SelfTest
+      - pwsh -NoProfile -File tools/tests/vendored-drift.ps1
+  - name: skill-repo-history-audit
+    image: mcr.microsoft.com/powershell:7.4-ubuntu-22.04
+    commands:
+      - pwsh -NoProfile -File tools/tests/repo-history-audit-regression.ps1
+  - name: skill-hygiene-and-decompile
+    image: mcr.microsoft.com/powershell:7.4-ubuntu-22.04
+    commands:
+      - pwsh -NoProfile -File tools/tests/hygiene-and-decompile-regression.ps1
+  - name: skill-cfe-borrow
+    image: mcr.microsoft.com/powershell:7.4-ubuntu-22.04
+    commands:
+      - pwsh -NoProfile -File tools/tests/cfe-borrow-regression.ps1
+  - name: skill-md-to-docx
+    image: node:22-bookworm
+    commands:
+      - npm ci --prefix .cursor/skills/md-to-docx --ignore-scripts --no-audit --no-fund
+      - python3 -B tools/tests/md-to-docx-regression.py
+  - name: skill-python-ports
+    image: python:3.12-bookworm
+    commands:
+      - pip install --no-cache-dir "lxml>=4.9.0"
+      - python3 -B tools/tests/python-ports-regression.py --python-only
+  - name: skill-metadata-tools
+    image: mcr.microsoft.com/powershell:7.4-ubuntu-22.04
+    commands:
+      - apt-get update
+      - apt-get install -y --no-install-recommends git
+      - pwsh -NoProfile -File tools/tests/metadata-tools-regression.ps1
+  # Сравнение PowerShell-скриптов с их Python-версиями; под pwsh на Linux вендор его не запускает.
+  - name: skill-python-ports-parity
+    image: mcr.microsoft.com/powershell:7.4-ubuntu-22.04
+    commands:
+      - apt-get update
+      - apt-get install -y --no-install-recommends python3 python3-pip
+      - pip install --no-cache-dir "lxml>=4.9.0"
+      - python3 -B tools/tests/python-ports-regression.py --strict

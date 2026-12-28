@@ -1,6 +1,6 @@
 ---
 name: 1c-qa-testing
-description: "UI checks in the 1C thin client through QA MCP (`1c-qa`, `qa_*` / `ui_*`): session, observe → act → assert, platform behaviour, unknown outcomes, journal and verdicts. Main UI route when connected and TOOL_QA allows it; the web client is the fallback."
+description: "UI checks in the 1C thin client through QA MCP (`1c-qa`, `qa_*` / `ui_*`): observe, act, assert, verdicts. Main UI route when connected and TOOL_QA allows it; the web client is the fallback."
 argument-hint: "<feature or scenario to check>"
 ---
 
@@ -22,7 +22,7 @@ All of these hold:
 
 Otherwise use the web fallback of `ui-testing-tools.md`, or report the check unrun with the reason. `TOOL_QA=required` with the server missing blocks the check; the web client does not replace it.
 
-**Before the first action load `.cursor/rules/qa-testclient.mdc`.** It owns what the server does not do: starting and stopping the test client (`scripts/qa-testclient.ps1` on Windows, `scripts/qa-testclient.sh` on Linux), visible or hidden window, screenshots, Windows-MCP, where the server expects the client to be, and confirming data through `1c-data-mcp`. Tool argument names come from the exposed schemas; `qa_playbook` returns the sequence for the current executor.
+**Before the first action load `.cursor/rules/qa-testclient.mdc`.** It owns what the server does not do: starting and stopping the test client (`scripts/qa-testclient.ps1` on Windows, `scripts/qa-testclient.sh` on Linux), visible or hidden window, screenshots, windows outside the client (`agent-desktop`), where the server expects the client to be, and confirming data through `1c-data-mcp`. Tool argument names come from the exposed schemas; `qa_playbook` returns the sequence for the current executor.
 
 ## Other MCP servers in a check
 

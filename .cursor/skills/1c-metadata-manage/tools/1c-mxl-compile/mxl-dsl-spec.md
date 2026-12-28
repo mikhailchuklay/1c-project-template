@@ -1,6 +1,6 @@
 # MXL DSL — JSON definition of a spreadsheet layout
 
-Reference for the JSON that `mxl-compile` reads and `mxl-decompile` writes (tools synced to [cc-1c-skills](https://github.com/Nikolay-Shirokov/cc-1c-skills) `2e75b0f`: `mxl-compile` v1.61, `mxl-decompile` v1.32). Written for this skill from upstream's `docs/mxl-dsl-spec.md` and `.claude/skills/mxl-compile/reference/*.md`. How to run the tools, exit codes and round-trip fidelity: [mxl-manage.md](../../docs/mxl-manage.md).
+Reference for the JSON that `mxl-compile` reads and `mxl-decompile` writes (tools synced to [cc-1c-skills](https://github.com/Nikolay-Shirokov/cc-1c-skills) `081855f`: `mxl-compile` v1.67, `mxl-decompile` v1.34). Written for this skill from upstream's `docs/mxl-dsl-spec.md` and `.claude/skills/mxl-compile/reference/*.md`. How to run the tools, exit codes and round-trip fidelity: [mxl-manage.md](../../docs/mxl-manage.md).
 
 Read the section for the task at hand, not the whole file: the map and §1–§6 cover a typical print form.
 
@@ -17,6 +17,7 @@ Read the section for the task at hand, not the whole file: the map and §1–§6
       { col, span, rowspan, style, param, detail, text, template, note,
         valueType, controlType, value, pictureParameter } ] } ] } ],
   namedAreas, columnSets, rowGroups, columnGroups,
+  columnMerges, rowMerges, mergedRanges, verticalUnmerges, horizontalUnmerges,
   header, footer, printSettings, pictures, drawings }
 ```
 
@@ -27,7 +28,7 @@ Only `columns` and `areas` are required. All row and column numbers in the DSL a
 | Key | Default | Meaning |
 |---|---|---|
 | `columns` | — (required) | Column count of the default column layout. `0` is allowed when every row lives in a `columnSets` layout |
-| `page` | — | `"A4-landscape"` (780), `"A4-portrait"` (540) or a number: derives `defaultWidth` from the `"Nx"` shares in `columnWidths` |
+| `page` | — | `"A4-landscape"` (1196), `"A4-portrait"` (820) or a number of width units (one unit is 1/8 of a column-width character, about 0.2315 mm; the two named targets are the A4 print width with 10 mm margins, 277 and 190 mm): derives `defaultWidth` from the `"Nx"` shares in `columnWidths` |
 | `defaultWidth` | `10` | Width of a column not listed in `columnWidths` |
 | `columnWidths` | `{}` | Keys `"1"`, `"3-14"`, `"5,7,9"`; value a number or `"Nx"` (multiple of `defaultWidth`, e.g. `"0.5x"`) |
 | `columnStyles` | — | Same keys; value a style name — the whole column carries it (§7) |
@@ -35,6 +36,8 @@ Only `columns` and `areas` are required. All row and column numbers in the DSL a
 | `fonts`, `styles` | — | Named fonts and styles (§5, §6) |
 | `areas` | — (required) | Row ranges in document order (§2) |
 | `namedAreas`, `columnSets` | — | Areas by coordinates, extra column layouts (§7) |
+| `columnMerges`, `rowMerges` | — | Whole-sheet merges with optional exceptions (§2) |
+| `mergedRanges`, `verticalUnmerges`, `horizontalUnmerges` | — | Extra records kept on decompile (§13) |
 | `rowGroups`, `columnGroups` | — | Collapsible groups (§10) |
 | `header`, `footer`, `printSettings` | — | Print setup (§11) |
 | `pictures`, `drawings` | — | Picture palette and objects over the grid (§12) |
@@ -87,6 +90,28 @@ A row (or a row's `cells`) may be a plain array; the position is the index:
 ```
 
 Row properties need the object form with the list in `cells`: `{ "rowStyle": "total", "cells": [null, null, "Total:", "{Sum}"] }`. Text equal to `">"`, `"|"` or `"{…}"` must be written as `{ "text": … }`. More elements than `columns` → error.
+
+### Merges across the sheet
+
+These top-level arrays use **absolute, 1-based** coordinates. Each range is a positive integer or an inclusive string such as `"2-4"`. Set `columnSet` on an entry to select a layout declared in `columnSets`. Omit it for the default layout.
+
+- `columnMerges` joins `cols` across every row except those in `exceptRows`. Put the value in the leftmost cell without `span`. In an exception row, use separate cells.
+- `rowMerges` joins `rows` down every column except those in `exceptCols`. Put values in the top row. In subsequent rows only the exception columns have separate values.
+
+Skip covered cells. Use `null` placeholders in positional rows when more cells follow. For example, keep the headings separate and join the last two columns in each detail row:
+
+```json
+{
+  "columns": 3,
+  "columnMerges": [{ "cols": "2-3", "exceptRows": [1] }],
+  "areas": [
+    { "name": "Head", "rows": [["No.", "Item", "Code"]] },
+    { "name": "Line", "rows": [["1", "Service"]] }
+  ]
+}
+```
+
+For the other direction, `"rowMerges": [{ "rows": "8-9", "exceptCols": [2, "4-6"] }]` leaves columns 2 and 4–6 separate. Both exception lists accept numbers and ranges. Overlapping entries in one list produce one exception per index. Adjust the indices if the sheet changes above or to the left of the range.
 
 ## 3. Multilingual text
 
@@ -268,8 +293,16 @@ Not in the DSL: the print area and "repeat at the top of every page" — set the
 - `note.anchor`, drawing `id` / `zOrder`, zero `dy` / `dx`, a `columnStyles` entry with `null`, an empty `pictures` entry `{}`;
 - `columnSets` keyed by the original UUID, `namedAreas[].columnSet` when the binding differs from the covered rows.
 
+Keep these additional arrays when editing decompiled JSON. Each entry can carry its own `columnSet`. The coordinates are absolute and need the same adjustments as the ranges in §2.
+
+- `mergedRanges` stores an ordinary merge with no starting cell, e.g. `{ "rows": 13, "cols": "26-30" }`.
+- `verticalUnmerges` stores exceptions outside `exceptRows`, e.g. `{ "row": 11, "cols": "8-11" }`. A range of rows uses `rows`.
+- `horizontalUnmerges` stores exceptions outside `exceptCols`, e.g. `{ "rows": "20-21", "col": 20 }`. A range of columns uses `cols`.
+
+The compiler writes ordinary merges in row order, then `columnMerges` in declaration order and `rowMerges` in row order. The two groups of exceptions follow, each sorted by row and column.
+
 ## 14. Not expressible (lost on decompile → compile)
 
-- merges not bound to a cell (full height or width of the document);
 - chart contents (`Chart`, `GanttChart` — the drawing survives, its data does not);
-- the print area and print-repeat ranges.
+- the print area and print-repeat ranges;
+- the column set (`columnsID`) stored on an ordinary merge that has a starting cell (`span` / `rowspan`). The merge itself survives.

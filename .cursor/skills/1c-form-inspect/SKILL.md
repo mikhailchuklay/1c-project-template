@@ -1,6 +1,6 @@
 ---
 name: 1c-form-inspect
-description: "Read 1C managed and ordinary forms — similar forms, element trees, bindings, commands, handlers, form / role / report artifacts, form XSD or format spec — via the code-metadata, graph and docs MCP. Use before generating or changing a form; mutations go through 1c-metadata-manage."
+description: "Read 1C forms (trees, bindings, commands, handlers, XSD/format specs) via code/graph/docs MCP before form changes; mutations use 1c-metadata-manage."
 argument-hint: "<Kind.Name> [form name]"
 allowed-tools: mcp__1c-code-metadata-mcp__search_forms, mcp__1c-code-metadata-mcp__inspect_form_layout, mcp__1c-code-metadata-mcp__get_form_artifact, mcp__1c-code-metadata-mcp__get_xsd_schema, mcp__1c-graph-metadata-mcp__get_form_structure, mcp__1c-graph-metadata-mcp__find_form_links, mcp__1C-docs-mcp__formatspec
 ---
@@ -17,7 +17,8 @@ Read-only. Creating or editing `Form.xml` is the `1c-metadata-manage` skill (`do
 | Element tree, bindings, commands, handlers | `inspect_form_layout` (code) | `object_name`, `form_name=""` (empty = default form) |
 | Form artifact with provenance | `get_form_artifact` (code) | `object_name`, `form_name` or `artifact_id`, `include_ranges=true` |
 | Graph view of a form | `get_form_structure` / `find_form_links` (graph) | Required `form_name`, optional `object_name`, `form_kind="any"` (`managed` / `ordinary` / `any`); explicit resolved `project_id` |
-| XML rules of the target | `get_xsd_schema` (code) | `object_type="Форма"` (also `Справочник`, `Документ`, `Роль`, `СКД`, `Макет`; English aliases accepted) |
+| Why an item is hidden, disabled or read-only | `get_form_structure` (graph) | `form_name`, `object_name`, `element="<item>"` — one item per reason: `property`, `functional_option`, `conditional_appearance`, `code` |
+| XML rules of the target | `get_xsd_schema` (code) | `object_type` = the file's kind: `Форма` for `Form.xml`, the object's type for its descriptor, `СКД` / `Макет` for a template (English aliases accepted) |
 | On-disk format specification | `formatspec` (docs) | `name="1c-form-spec"` or `query="реквизиты формы"` |
 
 Graph form tools use names, not `form_ref`. Keep the returned base `project_id` bound to the current roots and verify the relevant layer (`.cursor/rules/multi-contour-search.mdc`). `find_form_links` resolves event/command handlers in that form's own module; an identically named routine elsewhere is not the handler.
@@ -32,9 +33,15 @@ Graph form tools use names, not `form_ref`. Keep the returned base `project_id` 
 {"tool": "formatspec", "args": {"name": "1c-form-spec"}}
 ```
 
+## Managed form module checks
+
+- Compare each element reference with the form tree and the code path that reaches it. A literal name in `Элементы.Добавить` or `Элементы.Вставить` accounts only for that element after creation. Adding `Сумма` leaves `Сума` unexplained. Trace computed names separately.
+- A successful `Элементы.Найти` check covers the tested name only on paths where success is known. Check the other branch and any later access independently.
+- For `ОписаниеОповещения` with a literal handler name and the current form as receiver, verify that the form module declares that handler with `Экспорт`. For another receiver inspect its module. Report unresolved names or receivers separately from missing handlers.
+
 ## Ordinary forms
 
-`Forms/<Имя>/Ext/Form.bin` is a binary container: none of the XML routes see it. Read it with `unpack_ordinary_form(form_path, workspace_path)` — the contract and the workspace layout are in `.cursor/skills/v8unpack-cf/SKILL.md → Ordinary forms`. No code-index MCP for the project, or the server cannot see the file (it is in the agent container) → the same pair locally: `python3 tools/ordinary-form.py unpack "<Form.bin>" "<workspace>"`, then read `decoded/module.bsl` and `decoded/form.json`. Reading is all an agent does with it: `Form.bin` is never built or edited by an agent, in any situation — a person changes the form in Designer (`.cursor/skills/1c-metadata-manage/SKILL.md → Hard rule`).
+`Forms/<Имя>/Ext/Form.bin` is a binary container: none of the XML routes see it. Read it with the `form-ordinary` skill (`.cursor/skills/form-ordinary/SKILL.md → Reading`): `describe` and `decode` name the elements, `tools/bindings_lint.py` checks bindings, `render` draws the form. When that skill cannot run, use `unpack_ordinary_form(form_path, workspace_path)` — the contract and the workspace layout are in `.cursor/skills/v8unpack-cf/SKILL.md → Ordinary forms`. No code-index MCP for the project, or the server cannot see the file (it is in the agent container) → the same pair locally: `python3 tools/ordinary-form.py unpack "<Form.bin>" "<workspace>"`, then read `decoded/module.bsl` and `decoded/form.json`. This skill only reads. Changes go through `.cursor/skills/form-ordinary/SKILL.md → Editing`.
 
 ## After the change
 

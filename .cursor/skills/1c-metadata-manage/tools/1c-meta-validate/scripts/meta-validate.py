@@ -1,6 +1,6 @@
-# meta-validate v1.45 — Validate 1C metadata object structure (Python port)
-# Source: https://github.com/Nikolay-Shirokov/cc-1c-skills, pinned at
-#         2e75b0f483eb020e9f09562d1a7be1982bc5ac6e — the same upstream state the
+# meta-validate v1.51 — Validate 1C metadata object structure (Python port)
+# Source: https://github.com/Nikolay-Shirokov/cc-1c-skills, synced at
+#         8b65398b696658ea26d41dcf1cc21eaba75b42d8 — the same upstream state the
 #         vendored meta-validate.ps1 was synced from.
 # Licence: MIT, Copyright (c) 2025-2026 Nick Shirokov. Full notice and permission
 #          text: ../../../NOTICE.md (installed as
@@ -9,10 +9,10 @@
 #        that resolve to Forms/<Name>.xml, a descriptor that parses and declares
 #        the same name (6a-6d); every GeneratedType category is required and
 #        named exactly (2); a Default*/Auxiliary* object, record or list form
-#        has that role by its main attribute type (6f, on top of the reference
-#        check 20); a form binds Description / Code only when the length is
-#        positive (6g), and the main object form shows a mandatory Description
-#        nobody fills (6h, warning); names are unique case-insensitively across
+#        has that role by its main attribute type (6f, on top of upstream check
+#        20); a form binds Description / Code only when the length is positive
+#        (6g), and the main object form shows a mandatory Description nobody
+#        fills (6h, warning); names are unique case-insensitively across
 #        attributes, tabular sections, dimensions, resources, addressing
 #        attributes and accounting flags (8, one report per clash);
 #        InformationRegister forbids Periodicity and DefaultRecordSetForm (12);
@@ -21,9 +21,12 @@
 #        descriptor = error, object vs the dump = warning); the former local
 #        checks 1e / 6e are retired.
 import argparse
+import hashlib
+import io
 import os
 import re
 import sys
+from contextlib import redirect_stdout
 
 from lxml import etree
 
@@ -80,6 +83,7 @@ if len(path_list) > 1:
     # старт, и компиляция файла платятся один раз на весь батч.
     batch_ok = 0
     batch_fail = 0
+    batch_partial = 0
     with open(__file__, encoding="utf-8") as _f:
         _code = compile(_f.read(), __file__, "exec")
     _saved_argv = sys.argv
@@ -87,14 +91,19 @@ if len(path_list) > 1:
         argv = ["meta-validate.py", "-ObjectPath", single_path, "-MaxErrors", str(max_errors)]
         if detailed:
             argv.append("-Detailed")
+        child_out = None
         if out_file:
             base, ext = os.path.splitext(out_file)
             obj_leaf = os.path.splitext(os.path.basename(single_path))[0]
-            argv += ["-OutFile", f"{base}_{obj_leaf}{ext}"]
+            path_hash = hashlib.sha1(single_path.encode("utf-8")).hexdigest()[:8]
+            child_out = f"{base}_{obj_leaf}_{path_hash}{ext}"
+            argv += ["-OutFile", child_out]
         sys.argv = argv
         rc = 0
+        buf = io.StringIO()
         try:
-            exec(_code, {"__name__": "__main__", "__file__": __file__})
+            with redirect_stdout(buf):
+                exec(_code, {"__name__": "__main__", "__file__": __file__})
         except SystemExit as e:
             rc = e.code if isinstance(e.code, int) else 0
         except Exception as e:
@@ -104,12 +113,24 @@ if len(path_list) > 1:
             rc = 1
         finally:
             sys.argv = _saved_argv
+        child_text = buf.getvalue()
+        print(child_text, end="")
+        scan_text = child_text
+        if child_out and os.path.exists(child_out):
+            with open(child_out, encoding="utf-8-sig") as _of:
+                scan_text = _of.read()
         if rc == 0:
-            batch_ok += 1
+            if "Wrong validator: this is " in scan_text:
+                batch_partial += 1
+            else:
+                batch_ok += 1
         else:
             batch_fail += 1
     print()
-    print(f"=== Batch: {len(path_list)} objects, {batch_ok} passed, {batch_fail} failed ===")
+    summary = f"=== Batch: {len(path_list)} objects, {batch_ok} passed, {batch_fail} failed"
+    if batch_partial > 0:
+        summary += f", {batch_partial} partial (wrong validator)"
+    print(summary + " ===")
     sys.exit(1 if batch_fail > 0 else 0)
 
 object_path = path_list[0]
@@ -286,6 +307,85 @@ def find_dump_anchor(start_dir):
     return None
 
 
+# Чужой файл → подсказка правильного валидатора. Общий эталон (семья foreign_validator_hint);
+# тело копируется во все *-validate без изменений. Возвращает None, если корень не распознан
+# или неоднозначен (Configuration без маркеров или с обоими наборами).
+def foreign_validator_hint(root, path=None):
+    """Возвращает подсказку валидатора для чужого корня или None."""
+    if root is None or not isinstance(root.tag, str):
+        return None
+    md_ns = "http://v8.1c.ru/8.3/MDClasses"
+    mx_ns = "http://v8.1c.ru/8.2/data/spreadsheet"
+    mx_doc_ns = "http://v8.1c.ru/spreadsheet/document"
+    type_hints = {
+        "externaldataprocessor": ("an external data processor", "epf-validate"),
+        "externalreport": ("an external report", "erf-validate"),
+        "subsystem": ("a subsystem", "subsystem-validate"),
+        "xdtopackage": ("an XDTO package", "xdto-validate"),
+    }
+    root_hints = {
+        "form": ("a managed form", "form-validate"),
+        "rights": ("a role", "role-validate"),
+        "commandinterface": ("a command interface", "interface-validate"),
+        "datacompositionschema": ("a data composition schema", "skd-validate"),
+    }
+    q = etree.QName(root.tag)
+    root_name = q.localname
+    root_ns = q.namespace or ""
+    family = None
+    skill = None
+    if root_name.lower() == "metadataobject" and root_ns == md_ns:
+        type_nodes = []
+        for c in root:
+            if isinstance(c.tag, str) and (etree.QName(c.tag).namespace or "") == md_ns:
+                type_nodes.append(c)
+        if len(type_nodes) != 1:
+            return None
+        tn = etree.QName(type_nodes[0].tag).localname.lower()
+        if tn == "configuration":
+            props = None
+            for c in type_nodes[0]:
+                if isinstance(c.tag, str) and etree.QName(c.tag).localname == "Properties" and (etree.QName(c.tag).namespace or "") == md_ns:
+                    props = c
+                    break
+            has_ext = False
+            has_base = False
+            if props is not None:
+                for p in props:
+                    if not isinstance(p.tag, str):
+                        continue
+                    ln = etree.QName(p.tag).localname
+                    if ln in ("ObjectBelonging", "ConfigurationExtensionPurpose"):
+                        has_ext = True
+                    if ln in ("CompatibilityMode", "DataLockControlMode", "ObjectAutonumerationMode"):
+                        has_base = True
+            if has_ext and not has_base:
+                family = "a configuration extension root"
+                skill = "cfe-validate"
+            elif has_base and not has_ext:
+                family = "a configuration root"
+                skill = "cf-validate"
+            else:
+                return None
+        elif tn in type_hints:
+            family, skill = type_hints[tn]
+        else:
+            family, skill = "a metadata object", "meta-validate"
+    elif (root_name == "document" and root_ns == mx_ns) or (root_name == "SpreadsheetDocument" and root_ns == mx_doc_ns):
+        family, skill = "a spreadsheet document", "mxl-validate"
+    elif root_name.lower() in root_hints:
+        family, skill = root_hints[root_name.lower()]
+    else:
+        return None
+    invoke = f'use /{skill} "{path}"' if path else f'use /{skill}'
+    return {
+        "family": family,
+        "skill": skill,
+        "error": f"1. Wrong validator: this is {family} — {invoke}",
+        "warning": f"1. Wrong validator: this is {family} — {invoke}; only the basic structure was checked here",
+    }
+
+
 # ── Reference tables ─────────────────────────────────────────
 
 guid_pattern = re.compile(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
@@ -310,8 +410,13 @@ structural_only_types = (
     "CommonTemplate", "CommonPicture", "SessionParameter", "SettingsStorage", "FilterCriterion",
     "IntegrationService", "Bot",
     "FunctionalOption", "FunctionalOptionsParameter", "Language", "Style", "StyleItem",
-    "WSReference", "XDTOPackage", "DocumentNumerator", "Sequence",
+    "WSReference", "XDTOPackage", "DocumentNumerator", "Sequence", "PaletteColor",
 )
+
+# Виды, которые meta-validate проверяет только структурно, а полную проверку делает выделенный
+# валидатор (cf/cfe, subsystem, xdto). Отдельный список: structural_only_types feeds known_roots
+# проверки 17, и Configuration там не место.
+partial_validator_types = ("Configuration", "Subsystem", "XDTOPackage")
 
 # Вложенные дескрипторы объекта: Forms/<Имя>.xml и Templates/<Имя>.xml. Корень тот же MetaDataObject,
 # но в ChildObjects конфигурации они не регистрируются и первым сегментом MDObjectRef не бывают —
@@ -658,7 +763,7 @@ try:
 except Exception as e:
     out_line("=== Validation: (parse failed) ===")
     out_line("")
-    report_error(f"1. XML parse failed: {e}")
+    report_error(f'1. XML parse failed: {e} — file: "{resolved_path}"')
     finalize()
     sys.exit(1)
 
@@ -669,7 +774,12 @@ root = tree.getroot()
 check1_ok = True
 
 if local_name(root) != "MetaDataObject":
-    report_error(f"1. Root element is '{local_name(root)}', expected 'MetaDataObject'")
+    foreign_hint = foreign_validator_hint(root, resolved_path)
+    if foreign_hint is not None:
+        report_error(foreign_hint["error"])
+        finalize()
+        sys.exit(1)
+    report_error(f"1. Root element is '{local_name(root)}', expected 'MetaDataObject' — file: \"{resolved_path}\"")
     finalize()
     sys.exit(1)
 
@@ -702,7 +812,7 @@ for child in root:
         child_elements.append(child)
 
 if len(child_elements) == 0:
-    report_error("1. No metadata type element found inside MetaDataObject")
+    report_error(f'1. No metadata type element found inside MetaDataObject — file: "{resolved_path}"')
     finalize()
     sys.exit(1)
 elif len(child_elements) > 1:
@@ -713,8 +823,13 @@ elif len(child_elements) > 1:
 type_node = child_elements[0]
 md_type = local_name(type_node)
 
-if md_type not in valid_types and md_type not in structural_only_types and md_type not in nested_descriptor_types:
-    report_error(f"1. Unrecognized metadata type: {md_type}")
+if md_type not in valid_types and md_type not in structural_only_types and md_type not in nested_descriptor_types and md_type not in partial_validator_types:
+    gate_hint = foreign_validator_hint(root, resolved_path)
+    if gate_hint is not None and gate_hint["skill"] != "meta-validate":
+        report_error(gate_hint["error"])
+        finalize()
+        sys.exit(1)
+    report_error(f'1. Unrecognized metadata type: {md_type} — file: "{resolved_path}"')
     finalize()
     sys.exit(1)
 
@@ -885,6 +1000,20 @@ def check4():
                 check4_ok = False
             enum_checked += 1
 
+        # Adopted objects inherit these lists from the main configuration.
+        if md_type in ("Sequence", "FunctionalOptionsParameter") and text_of(find(props_node, "md:ObjectBelonging")) != "Adopted":
+            list_name = "Documents" if md_type == "Sequence" else "Use"
+            path_pattern = (r"Document\.[^\W\d]\w*" if md_type == "Sequence" else
+                            r"(?:Catalog\.[^\W\d]\w*|InformationRegister\.[^\W\d]\w*\.Dimension\.[^\W\d]\w*)")
+            entries = find_all(props_node, f"md:{list_name}/*")
+            if not entries:
+                report_warn(f"4. {md_type}.{list_name} is empty")
+                check4_ok = False
+            for entry in entries:
+                if find(entry, "self::xr:Item[@xsi:type='xr:MDObjectRef']") is None or not re.fullmatch(path_pattern, text_of(entry)):
+                    report_error(f"4. {md_type}.{list_name} invalid MDObjectRef '{text_of(entry)}'")
+                    check4_ok = False
+
         # Корневой <Type> (дескриптор типа значения — Константа, ПВХ) должен быть структурным:
         # <v8:Type>/<v8:TypeSet>, а не скалярный текст. Скаляр = повреждённый тип (напр. после
         # старого meta-edit modify-property Type). См. issue #42. У элемента стиля <Type> — вид элемента
@@ -904,8 +1033,48 @@ def check4():
         report_warn("4. No Properties block to check")
 
 
+# ── Check 26: неограниченная строка там, где платформе нужен индекс ──
+# Замер 8.3.24: измерение регистра со строкой длины 0 (в том числе в составном типе) загружается
+# молча, а /UpdateDBCfg падает ошибкой СУБД; индексируемый реквизит с таким типом платформа отвергает
+# при загрузке («При установленном типе недопустимо индексирование»). Общий реквизит-разделитель
+# (DataSeparation=Separate) участвует в хеше при любом Indexing: загрузка молчит, /UpdateDBCfg падает
+# ошибкой SDBL. Строка без StringQualifiers — та же длина 0.
+def is_unlimited_string(type_node):
+    if type_node is None:
+        return False
+    if not [t for t in find_all(type_node, "v8:Type") if re.search(r'(^|:)string$', inner_text(t).strip(), re.I)]:
+        return False
+    ln = find_all(type_node, "v8:StringQualifiers/v8:Length")
+    return not ln or inner_text(ln[0]).strip() == '0'
+
+
+def check26():
+    # Измерения — всегда; прочие (реквизиты, реквизиты ТЧ, ресурсы, реквизиты адресации, общий реквизит) —
+    # если у них есть Indexing, отличный от DontIndex.
+    idx_targets = find_all(root, "//md:Dimension/md:Properties|//md:Properties[md:Indexing]")
+    for p26 in idx_targets:
+        is_dim = local_name(p26.getparent()) == 'Dimension'
+        sep = find_all(p26, "md:DataSeparation")
+        is_sep = local_name(p26.getparent()) == 'CommonAttribute' and bool(sep) and inner_text(sep[0]).strip() == 'Separate'
+        ix = find_all(p26, "md:Indexing")
+        ix_val = inner_text(ix[0]).strip() if ix else ''
+        if not is_dim and not is_sep and (not ix_val or ix_val == 'DontIndex'):
+            continue
+        t26 = find_all(p26, "md:Type")
+        if not is_unlimited_string(t26[0] if t26 else None):
+            continue
+        n26 = find_all(p26, "md:Name")
+        nm26 = inner_text(n26[0]).strip() if n26 else '?'
+        if is_sep:
+            report_error(f"26. CommonAttribute '{nm26}': unlimited String in a data separator — the load passes but /UpdateDBCfg fails; set a length (e.g. String(150))")
+        elif is_dim:
+            report_error(f"26. Dimension '{nm26}': unlimited String — a dimension is indexed, the load passes but /UpdateDBCfg fails; set a length (e.g. String(150))")
+        else:
+            report_error(f"26. {local_name(p26.getparent())} '{nm26}': unlimited String with Indexing={ix_val} — the platform rejects the load; set a length or DontIndex")
+
+
 # ── Structural-only types: базовая проверка (Name) и значения перечислений, без type-specific правил ──
-if md_type in structural_only_types:
+if md_type in structural_only_types or md_type in partial_validator_types:
     if obj_name == "(unknown)":
         report_error("3. Properties: missing or empty Name")
     elif not ident_pattern.match(obj_name):
@@ -913,6 +1082,13 @@ if md_type in structural_only_types:
     else:
         report_ok(f'3. Properties: Name="{obj_name}" (basic structure check for {md_type})')
     check4()
+    check26()
+    if md_type in partial_validator_types:
+        partial_hint = foreign_validator_hint(root, resolved_path)
+        if partial_hint is not None:
+            report_warn(partial_hint["warning"])
+        elif md_type == "Configuration":
+            report_warn(f'1. Wrong validator: this is a configuration root — use /cf-validate "{resolved_path}" for a base configuration or /cfe-validate "{resolved_path}" for an extension; only the basic structure was checked here')
     finalize()
     sys.exit(1 if errors > 0 else 0)
 
@@ -2467,6 +2643,8 @@ for ls in find_all(root, '|'.join(f"//md:{t}|//xr:{t}" for t in local_string_tag
     owner_name = inner_text(owner[0]).strip() if owner else ''
     where = f" of '{owner_name}'" if owner_name and owner_name != obj_name else ''
     report_error(f"25. <{local_name(ls)}>{where} holds plain text '{plain}' — a multilingual string needs <v8:item> elements; the platform rejects the load")
+
+check26()
 
 # ── Check 17: MDObjectRef form — ссылка на ОБЪЕКТ метаданных, а не на тип ссылки ──
 # Owners/BasedOn/RegisterRecords/RegisteredDocuments/References содержат путь вида "Catalog.Валюты".

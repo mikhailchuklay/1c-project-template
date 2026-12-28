@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# remove-form v1.11 — Remove form from 1C object
+# remove-form v1.12 — Remove form from 1C object
 # Source: https://github.com/Nikolay-Shirokov/cc-1c-skills, synced at
-#         2e75b0f483eb020e9f09562d1a7be1982bc5ac6e — the same upstream state the
+#         e4589dd8eefc (v1.12) — the same upstream state the
 #         vendored remove-form.ps1 was synced from.
 # Licence: MIT, Copyright (c) 2025-2026 Nick Shirokov. Full notice and permission
 #          text: ../../../NOTICE.md (installed as
@@ -21,7 +21,9 @@
 #        tail, a scan of the rest of the configuration) and the case-insensitive
 #        parameter names (d325a3d5). Upstream's -Force also cleans foreign
 #        references; here -Force stays the deletion gate and the cleaning is the
-#        separate -CleanReferences switch, inside the same transaction.
+#        separate -CleanReferences switch, inside the same transaction. From 1.12:
+#        the form's name in its canonical case, the full file list and the reference
+#        summary in the plan, English messages for the checks shared with upstream.
 
 import argparse
 import os
@@ -29,6 +31,7 @@ import re
 import shutil
 import stat
 import sys
+import time
 
 from lxml import etree
 
@@ -130,6 +133,170 @@ def require_chain(root, path, what):
                 f"вручную.", 2)
 
 
+_WIN_LOCK_ERRORS = frozenset({5, 32, 33, 145})
+_LOCK_RETRY_DELAYS = (0.1, 0.2, 0.4, 0.8, 1.0)
+
+
+class _WinLockError(OSError):
+    """OSError carrying Windows locking-process diagnostics with clean string formatting."""
+
+    def __init__(self, message, original):
+        super().__init__(original.errno, message, original.filename,
+                         getattr(original, "winerror", None),
+                         getattr(original, "filename2", None))
+        self._diagnostic = message
+
+    def __str__(self):
+        return self._diagnostic
+
+
+def _is_win_lock_error(exc):
+    return (os.name == "nt" and isinstance(exc, OSError)
+            and getattr(exc, "winerror", None) in _WIN_LOCK_ERRORS)
+
+
+def _collect_probe_files(paths, max_files=256):
+    found = []
+    seen = set()
+    for raw in paths:
+        if not raw:
+            continue
+        p = os.path.abspath(raw)
+        if not os.path.exists(p):
+            continue
+        if os.path.isdir(p) and not is_link_or_reparse(p):
+            for dirpath, _dirnames, filenames in os.walk(p, followlinks=False):
+                for fn in filenames:
+                    fp = os.path.join(dirpath, fn)
+                    fkey = os.path.normcase(fp)
+                    if fkey not in seen:
+                        seen.add(fkey)
+                        found.append(fp)
+                        if len(found) >= max_files:
+                            return found
+        elif os.path.isfile(p):
+            key = os.path.normcase(p)
+            if key not in seen:
+                seen.add(key)
+                found.append(p)
+                if len(found) >= max_files:
+                    return found
+    return found
+
+
+def _find_win_lock_holders(paths):
+    """Return locking processes via Windows Restart Manager (rstrtmgr.dll), best-effort."""
+    if os.name != "nt":
+        return []
+    targets = _collect_probe_files(paths)
+    if not targets:
+        return []
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class RM_UNIQUE_PROCESS(ctypes.Structure):
+            _fields_ = [
+                ("dwProcessId", wintypes.DWORD),
+                ("ProcessStartTime", wintypes.FILETIME),
+            ]
+
+        class RM_PROCESS_INFO(ctypes.Structure):
+            _fields_ = [
+                ("Process", RM_UNIQUE_PROCESS),
+                ("strAppName", wintypes.WCHAR * 256),
+                ("strServiceShortName", wintypes.WCHAR * 64),
+                ("ApplicationType", wintypes.DWORD),
+                ("AppStatus", wintypes.ULONG),
+                ("TSSessionId", wintypes.DWORD),
+                ("bRestartable", wintypes.BOOL),
+            ]
+
+        rstrtmgr = ctypes.WinDLL("rstrtmgr", use_last_error=False)
+        rstrtmgr.RmStartSession.argtypes = [ctypes.POINTER(wintypes.DWORD), wintypes.DWORD, wintypes.LPWSTR]
+        rstrtmgr.RmStartSession.restype = wintypes.DWORD
+        rstrtmgr.RmRegisterResources.argtypes = [
+            wintypes.DWORD, wintypes.UINT, ctypes.POINTER(wintypes.LPCWSTR),
+            wintypes.UINT, ctypes.c_void_p, wintypes.UINT, ctypes.c_void_p,
+        ]
+        rstrtmgr.RmRegisterResources.restype = wintypes.DWORD
+        rstrtmgr.RmGetList.argtypes = [
+            wintypes.DWORD, ctypes.POINTER(wintypes.UINT), ctypes.POINTER(wintypes.UINT),
+            ctypes.POINTER(RM_PROCESS_INFO), ctypes.POINTER(wintypes.DWORD),
+        ]
+        rstrtmgr.RmGetList.restype = wintypes.DWORD
+        rstrtmgr.RmEndSession.argtypes = [wintypes.DWORD]
+        rstrtmgr.RmEndSession.restype = wintypes.DWORD
+
+        session = wintypes.DWORD(0)
+        key = ctypes.create_unicode_buffer(64)
+        if rstrtmgr.RmStartSession(ctypes.byref(session), 0, key) != 0:
+            return []
+        try:
+            arr_type = wintypes.LPCWSTR * len(targets)
+            files_arr = arr_type(*targets)
+            if rstrtmgr.RmRegisterResources(session, len(targets), files_arr, 0, None, 0, None) != 0:
+                return []
+            needed = wintypes.UINT(0)
+            count = wintypes.UINT(0)
+            reboot = wintypes.DWORD(0)
+            res = rstrtmgr.RmGetList(session, ctypes.byref(needed), ctypes.byref(count), None, ctypes.byref(reboot))
+            if res != 234 or needed.value == 0:
+                return []
+            buf_size = needed.value + 4
+            buf = (RM_PROCESS_INFO * buf_size)()
+            count = wintypes.UINT(buf_size)
+            res = rstrtmgr.RmGetList(session, ctypes.byref(needed), ctypes.byref(count), buf, ctypes.byref(reboot))
+            if res != 0:
+                return []
+            holders = []
+            seen_pids = set()
+            self_pid = os.getpid()
+            for i in range(count.value):
+                info = buf[i]
+                pid = int(info.Process.dwProcessId)
+                if pid == self_pid or pid in seen_pids:
+                    continue
+                seen_pids.add(pid)
+                app = (info.strAppName or info.strServiceShortName or "процесс").strip()
+                holders.append(f"{app} (PID {pid})")
+            return holders
+        finally:
+            rstrtmgr.RmEndSession(session)
+    except Exception:  # noqa: BLE001 - best-effort diagnostic only
+        return []
+
+
+def _format_win_lock_error(operation, src, dst, exc):
+    winerr = getattr(exc, "winerror", None)
+    code_part = f"WinError {winerr}" if winerr is not None else "OSError"
+    path_part = f"'{src}' -> '{dst}'" if dst else f"'{src}'"
+    holders = _find_win_lock_holders([src, dst])
+    if holders:
+        who = "Заблокировано процессом: " + ", ".join(holders) + "."
+    else:
+        who = ("Блокирующий процесс через Restart Manager не определён "
+               "(возможна блокировка каталога текущим рабочим каталогом другого процесса, "
+               "проводником, IDE, антивирусом или сеансом 1С).")
+    return (f"Не удалось выполнить {operation} для {path_part} ({code_part}: {exc}). "
+            f"{who} Что сделать: закройте указанные процессы или открытые файлы/окна в этом каталоге "
+            f"и повторите операцию.")
+
+
+def _run_with_lock_diag(operation, src, dst, action):
+    last_exc = None
+    for attempt in range(len(_LOCK_RETRY_DELAYS) + 1):
+        try:
+            return action()
+        except OSError as exc:
+            if not _is_win_lock_error(exc):
+                raise
+            last_exc = exc
+            if attempt < len(_LOCK_RETRY_DELAYS):
+                time.sleep(_LOCK_RETRY_DELAYS[attempt])
+    raise _WinLockError(_format_win_lock_error(operation, src, dst, last_exc), last_exc) from last_exc
+
+
 class _Step:
     """One reversible step of the transaction.
 
@@ -200,7 +367,8 @@ class Transaction:
         shutil.copyfile(path, backup)
 
         def restore():
-            shutil.copyfile(backup, path)
+            _run_with_lock_diag("восстановление файла", backup, path,
+                                lambda: shutil.copyfile(backup, path))
 
         # A copy, not a move: it stops being the only copy once it is back in place,
         # so its own success flag is what decides - and a failed copy leaves it set.
@@ -211,22 +379,28 @@ class Transaction:
     def move_away(self, path, slot):
         """Delete by renaming into the quarantine - reversible and never partial."""
         parked = os.path.join(self.quarantine, slot)
-        os.replace(path, parked)
-        self.steps.append(_Step(f"put back {path}", lambda: os.replace(parked, path),
-                                (parked, path),
-                                lambda step: os.path.exists(step.recovery[0])))
+        _run_with_lock_diag("переименование в карантин", path, parked,
+                            lambda: os.replace(path, parked))
+        self.steps.append(_Step(
+            f"put back {path}",
+            lambda: _run_with_lock_diag("возврат из карантина", parked, path,
+                                        lambda: os.replace(parked, path)),
+            (parked, path),
+            lambda step: os.path.exists(step.recovery[0])))
 
     def replace_file(self, path, payload, slot="root-new.xml"):
         """Swap in new bytes atomically; the undo is the backup taken earlier."""
         staged = os.path.join(self.quarantine, slot)
         with open(staged, "wb") as handle:
             handle.write(payload)
-        os.replace(staged, path)
+        _run_with_lock_diag("замена файла", staged, path,
+                            lambda: os.replace(staged, path))
 
     def commit(self):
         """Point of no return: drop the quarantine, and with it the deleted files."""
         self.steps = []
-        shutil.rmtree(self.quarantine)
+        _run_with_lock_diag("удаление каталога карантина", self.quarantine, None,
+                            lambda: shutil.rmtree(self.quarantine))
         self.started = False
 
     def rollback(self):
@@ -248,7 +422,8 @@ class Transaction:
         if outstanding:
             return RollbackReport(problems, outstanding, True)
         try:
-            shutil.rmtree(self.quarantine)
+            _run_with_lock_diag("удаление каталога карантина", self.quarantine, None,
+                                lambda: shutil.rmtree(self.quarantine))
         except OSError as exc:
             problems.append(f"remove quarantine {self.quarantine}: {exc}")
             return RollbackReport(problems, [], True)
@@ -401,6 +576,26 @@ def find_foreign_references(scan_root, skip_files, skip_dirs, form_ref):
     return found
 
 
+def canonical_form_name(form_meta_path, form_name):
+    """The form's name in its canonical case, from its own metadata: on Windows the
+    argument may differ in case and still find the file, while the reference scan is
+    case-sensitive and would report none. Same as in remove-form.ps1."""
+    try:
+        root = etree.parse(form_meta_path).getroot()
+    except (OSError, etree.XMLSyntaxError):
+        return form_name
+    names = root.xpath("/*[local-name()='MetaDataObject']/*[local-name()='Form']"
+                       "/*[local-name()='Properties']/*[local-name()='Name']")
+    actual = (names[0].text or "").strip() if names else ""
+    return actual if actual.casefold() == form_name.casefold() else form_name
+
+
+def list_files(directory):
+    """Files under *directory*, relative, in ordinal order - the plan names every one."""
+    return sorted(os.path.relpath(os.path.join(dirpath, fn), directory)
+                  for dirpath, _dirnames, filenames in os.walk(directory) for fn in filenames)
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):
         reconfigure = getattr(stream, "reconfigure", None)
@@ -431,7 +626,7 @@ def main():
 
     root_xml_path = os.path.join(src_dir, f"{object_name}.xml")
     if not os.path.exists(root_xml_path):
-        die(f"Корневой файл обработки не найден: {root_xml_path}", 1)
+        die(f"Root object XML not found: {root_xml_path}", 1)
 
     processor_dir = os.path.join(src_dir, object_name)
     forms_dir = os.path.join(processor_dir, "Forms")
@@ -453,7 +648,9 @@ def main():
         require_chain(src_dir, target, label)
 
     if not os.path.exists(form_meta_path):
-        die(f"Метаданные формы не найдены: {form_meta_path}", 1)
+        die(f"Form metadata not found: {form_meta_path}", 1)
+
+    form_name_actual = canonical_form_name(form_meta_path, form_name)
 
     # --- Preflight: parse and modify XML in memory before deleting anything ---
 
@@ -465,18 +662,18 @@ def main():
     # Kind and name of the object: the full form reference is built from them.
     type_node = next((c for c in root if isinstance(c.tag, str)), None)
     if type_node is None:
-        die(f"Не удалось определить вид объекта в {root_xml_path}", 1)
+        die(f"Cannot determine object kind in {root_xml_path}", 1)
     md_type = etree.QName(type_node).localname
     name_node = type_node.find("md:Properties/md:Name", NSMAP)
     obj_meta_name = (name_node.text or "").strip() if name_node is not None else ""
     if not obj_meta_name:
         obj_meta_name = object_name
-    form_ref = f"{md_type}.{obj_meta_name}.Form.{form_name}"
+    form_ref = f"{md_type}.{obj_meta_name}.Form.{form_name_actual}"
 
     # Remove <Form>FormName</Form> from ChildObjects
     form_node_found = False
     for node in root.findall(".//md:ChildObjects/md:Form", NSMAP):
-        if node.text and node.text.strip() == form_name:
+        if node.text and node.text.strip().casefold() == form_name_actual.casefold():
             form_node_found = True
             drop_element_keeping_indent(node)
             break
@@ -535,12 +732,15 @@ def main():
     # --- Safety gate ---
 
     print("Planned changes:")
-    print(f"  modify: {root_xml_path} (remove ChildObjects/Form '{form_name}')")
+    print(f"  modify: {root_xml_path} (remove ChildObjects/Form '{form_name_actual}')")
     for step in own_touched:
         print(f"  modify: {root_xml_path} ({step})")
     print(f"  delete: {form_meta_path}")
     if os.path.isdir(form_dir):
-        print(f"  delete: {form_dir} (recursive)")
+        form_files = list_files(form_dir)
+        print(f"  delete: {form_dir} (recursive, {len(form_files)} file(s))")
+        for form_file in form_files:
+            print(f"    {form_file}")
     if foreign:
         print(f"References to {form_ref} from other files: {len(foreign)}")
         for ref in foreign:
@@ -553,6 +753,9 @@ def main():
         if not args.CleanReferences:
             print("  These references block the removal: clear them by hand, or add "
                   "-CleanReferences to clear them in the same transaction.")
+    elif config_found:
+        print("[OK] No references from other files.")
+    print("[INFO] XML references only; BSL calls (e.g. ОткрытьФорму) are not scanned.")
     if not config_found:
         print(f"[WARN] Configuration.xml not found within three levels above -SrcDir: "
               f"only {scan_root} was checked for references.")
@@ -619,7 +822,7 @@ def main():
     if form_dir_existed:
         print(f"[OK] Removed directory: {form_dir}")
     print(f"[OK] Removed file: {form_meta_path}")
-    print(f"[OK] Form {form_name} removed from {root_xml_path}")
+    print(f"[OK] Form {form_name_actual} removed from {root_xml_path}")
     for ref in foreign:
         if ref["payload"] is not None:
             print(f"[OK] Cleared reference in {ref['rel']}: "

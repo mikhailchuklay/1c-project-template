@@ -90,6 +90,7 @@ Write-Step "Copying .cursor (rules, skills, agents, commands; no platform-tools 
 Copy-Tree -RelativePath '.cursor\rules'
 Copy-Tree -RelativePath '.cursor\agents'
 Copy-Tree -RelativePath '.cursor\commands'
+Copy-Tree -RelativePath '.cursor\hooks'
 Copy-Tree -RelativePath '.cursor\skills' -ExcludeDirs @(
     '1c-platform-tools',
     '1c-platform-tools-config',
@@ -108,6 +109,7 @@ Copy-Tree -RelativePath '.cursor\skills' -ExcludeDirs @(
 Write-Step "Copying root and tooling files"
 foreach ($rel in @(
     'AGENTS.md',
+    '.cursor\hooks.json',
     '.dev.env.example',
     '.gitignore',
     'packagedef',

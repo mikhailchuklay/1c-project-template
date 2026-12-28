@@ -1,11 +1,12 @@
-﻿# cfe-validate v1.33 — Validate 1C configuration extension structure (CFE)
-# Project overlay (1c-project-template): checks 20–21 (role rights on non-securable types, exchange-plan content) appended after the vendored checks.
+﻿# cfe-validate v1.43 — Validate 1C configuration extension structure (CFE)
+# Project overlay (1c-project-template): checks 22–23 (role rights on non-securable types, exchange-plan content) appended after the vendored checks.
 # Source: https://github.com/Nikolay-Shirokov/cc-1c-skills
 # Local: check 11 does not warn about a missing Module.bsl of a borrowed form (object or common):
 #        cfe-borrow writes none, as Configurator 2.20 does; an own form still needs one.
 # Local: check 12 reports a missing CommonPicture or a StyleItem outside the platform style list as
 #        an error (the platform refuses to load the form); a missing enum value stays a warning.
 #        Any Latin style name counts as a platform style item (ast-docmng-corp, 25.11.2026: FieldAlternativeBackColor).
+# Local: check 18 compares compatibility modes and respects name-based mapping for UUID mismatches.
 [CmdletBinding(PositionalBinding=$false)]
 param(
 	[Parameter(Mandatory, Position=0)]
@@ -127,6 +128,79 @@ function Get-RootVersion([string]$xmlPath) {
 	$v = [regex]::Match($m.Groups[1].Value, '(?:^|\s)version="([^"]*)"')
 	if ($v.Success) { return $v.Groups[1].Value }
 	return $null
+}
+
+# Чужой файл → подсказка правильного валидатора. Общий эталон (семья foreign_validator_hint);
+# тело копируется во все *-validate без изменений. Возвращает $null, если корень не распознан
+# или неоднозначен (Configuration без маркеров или с обоими наборами).
+function Get-ForeignValidatorHint($Root, $Path) {
+	if (-not $Root) { return $null }
+	$mdNs = "http://v8.1c.ru/8.3/MDClasses"
+	$mxNs = "http://v8.1c.ru/8.2/data/spreadsheet"
+	$mxDocNs = "http://v8.1c.ru/spreadsheet/document"
+	$typeHints = @{
+		"ExternalDataProcessor" = @("an external data processor", "epf-validate")
+		"ExternalReport"        = @("an external report", "erf-validate")
+		"Subsystem"             = @("a subsystem", "subsystem-validate")
+		"XDTOPackage"           = @("an XDTO package", "xdto-validate")
+	}
+	$rootHints = @{
+		"Form"                  = @("a managed form", "form-validate")
+		"Rights"                = @("a role", "role-validate")
+		"CommandInterface"      = @("a command interface", "interface-validate")
+		"DataCompositionSchema" = @("a data composition schema", "skd-validate")
+	}
+	$rootName = $Root.LocalName
+	$rootNs = $Root.NamespaceURI
+	$family = $null
+	$skill = $null
+	if ($rootName -eq "MetaDataObject" -and $rootNs -eq $mdNs) {
+		$typeNodes = @()
+		foreach ($c in $Root.ChildNodes) {
+			if ($c.NodeType -eq 'Element' -and $c.NamespaceURI -eq $mdNs) { $typeNodes += $c }
+		}
+		if ($typeNodes.Count -ne 1) { return $null }
+		$typeName = $typeNodes[0].LocalName
+		if ($typeName -eq "Configuration") {
+			$props = $null
+			foreach ($c in $typeNodes[0].ChildNodes) {
+				if ($c.NodeType -eq 'Element' -and $c.LocalName -ceq "Properties" -and $c.NamespaceURI -eq $mdNs) { $props = $c; break }
+			}
+			$hasExt = $false
+			$hasBase = $false
+			if ($props) {
+				foreach ($p in $props.ChildNodes) {
+					if ($p.NodeType -ne 'Element') { continue }
+					if ($p.LocalName -ceq "ObjectBelonging" -or $p.LocalName -ceq "ConfigurationExtensionPurpose") { $hasExt = $true }
+					if ($p.LocalName -ceq "CompatibilityMode" -or $p.LocalName -ceq "DataLockControlMode" -or $p.LocalName -ceq "ObjectAutonumerationMode") { $hasBase = $true }
+				}
+			}
+			if ($hasExt -and -not $hasBase) { $family = "a configuration extension root"; $skill = "cfe-validate" }
+			elseif ($hasBase -and -not $hasExt) { $family = "a configuration root"; $skill = "cf-validate" }
+			else { return $null }
+		} elseif ($typeHints.ContainsKey($typeName)) {
+			$family = $typeHints[$typeName][0]
+			$skill = $typeHints[$typeName][1]
+		} else {
+			$family = "a metadata object"
+			$skill = "meta-validate"
+		}
+	} elseif ((($rootName -ceq "document") -and ($rootNs -eq $mxNs)) -or (($rootName -ceq "SpreadsheetDocument") -and ($rootNs -eq $mxDocNs))) {
+		$family = "a spreadsheet document"
+		$skill = "mxl-validate"
+	} elseif ($rootHints.ContainsKey($rootName)) {
+		$family = $rootHints[$rootName][0]
+		$skill = $rootHints[$rootName][1]
+	} else {
+		return $null
+	}
+	$invoke = if ($Path) { "use /$skill `"$Path`"" } else { "use /$skill" }
+	return [pscustomobject]@{
+		Family  = $family
+		Skill   = $skill
+		Error   = "1. Wrong validator: this is $family — $invoke"
+		Warning = "1. Wrong validator: this is $family — $invoke; only the basic structure was checked here"
+	}
 }
 
 # --- Reference tables ---
@@ -365,6 +439,13 @@ $ns.AddNamespace("app", "http://v8.1c.ru/8.2/managed-application/core")
 
 $root = $xmlDoc.DocumentElement
 
+$foreignHint = Get-ForeignValidatorHint $root $resolvedPath
+if ($foreignHint -and $foreignHint.Skill -ne "cfe-validate") {
+	Report-Error $foreignHint.Error
+	& $finalize
+	exit 1
+}
+
 # --- Check 1: Root structure ---
 $check1Ok = $true
 $expectedNs = "http://v8.1c.ru/8.3/MDClasses"
@@ -532,6 +613,10 @@ if (-not $propsNode) {
 	if (-not $keepMapNode) {
 		Report-Warn "3. KeepMappingToExtendedConfigurationObjectsByIDs is missing"
 	}
+
+	# Режим расширения нужен в проверках 18 и 20.
+	$cmNode = $propsNode.SelectSingleNode("md:ConfigurationExtensionCompatibilityMode", $ns)
+	$cmText = if ($cmNode) { $cmNode.InnerText.Trim() } else { "" }
 
 	# DefaultLanguage
 	$defLangNode = $propsNode.SelectSingleNode("md:DefaultLanguage", $ns)
@@ -869,7 +954,11 @@ function Test-BorrowedSubItem {
 	$subProps = $subItem.SelectSingleNode("md:Properties", $nsm)
 	if (-not $subProps) { return $false }
 	$subOb = $subProps.SelectSingleNode("md:ObjectBelonging", $nsm)
-	if ($subOb -and $subOb.InnerText) { return $true }
+	if ($subOb) {
+		$obValue = $subOb.InnerText.Trim()
+		if ($obValue -ceq "Native") { return $false }
+		if ($obValue) { return $true }
+	}
 	$subExt = $subProps.SelectSingleNode("md:ExtendedConfigurationObject", $nsm)
 	return [bool]($subExt -and $subExt.InnerText)
 }
@@ -1273,7 +1362,7 @@ if ($formCount -eq 0) {
 if ($script:noLinkItems.Count -gt 0) {
 	$shown = ($script:noLinkItems | Select-Object -First 5) -join ", "
 	if ($script:noLinkItems.Count -gt 5) { $shown += ", …" }
-	Report-Warn "9. $($script:noLinkItems.Count) borrowed element(s) without ExtendedConfigurationObject ($shown): the platform binds them by name only, so a recreated source object is picked up silently — re-borrow them to restore the link"
+	Report-Warn "9. $($script:noLinkItems.Count) borrowed element(s) without ExtendedConfigurationObject ($shown), the link to the source object: the platform binds them by name only — if the source object is deleted and recreated under the same name, the extension silently binds to the new one. Restore the link: /cfe-borrow -Actualize"
 }
 
 if ($script:stopped) { & $finalize; exit 1 }
@@ -1290,6 +1379,7 @@ $platformStyleItems = @{
 	"SmallTextFont"=$true; "ExtraLargeTextFont"=$true; "LargeTextFont"=$true
 	"NormalTextColor"=$true; "GroupHeaderBackColor"=$true; "GroupHeaderFont"=$true
 	"ErrorColor"=$true; "SuccessColor"=$true; "WarningColor"=$true
+	"FieldSelectionBackColor"=$true; "ReportGroup1BackColor"=$true; "ReportGroup2BackColor"=$true
 }
 $check12Ok = $true
 $depCheckCount = 0
@@ -1614,31 +1704,31 @@ if (-not $script:stopped -and $script:formsWithText.Count -gt 0) {
 # Платформа: «Назначение прав доступа на заимствованные объекты основными ролями в
 # расширениях недопустимо». Роль вне <DefaultRoles> так делать вправе — проверяем только
 # основные. Ловится статически, а по симптому (отказ загрузки) причина не читается.
+$adoptedCache = @{}
+
+function Test-ObjectAdopted {
+	param([string]$typeName, [string]$objName)
+	$key = "$typeName.$objName"
+	if ($adoptedCache.ContainsKey($key)) { return $adoptedCache[$key] }
+	$adoptedCache[$key] = $false
+	if ($childTypeDirMap.ContainsKey($typeName)) {
+		$objPath = Join-Path (Join-Path $configDir $childTypeDirMap[$typeName]) "$objName.xml"
+		if (Test-Path $objPath) {
+			try {
+				$objDoc = New-Object System.Xml.XmlDocument
+				$objDoc.Load($objPath)
+				$objNs = New-Object System.Xml.XmlNamespaceManager($objDoc.NameTable)
+				$objNs.AddNamespace("md", "http://v8.1c.ru/8.3/MDClasses")
+				$ob = $objDoc.SelectSingleNode("/md:MetaDataObject/md:$typeName/md:Properties/md:ObjectBelonging", $objNs)
+				if ($ob -and $ob.InnerText -eq "Adopted") { $adoptedCache[$key] = $true }
+			} catch {}
+		}
+	}
+	return $adoptedCache[$key]
+}
+
 $defaultRoleNodes = @($cfgNode.SelectNodes("md:Properties/md:DefaultRoles/xr:Item", $ns))
 if ($defaultRoleNodes.Count -gt 0) {
-	$adoptedCache = @{}
-
-	function Test-ObjectAdopted {
-		param([string]$typeName, [string]$objName)
-		$key = "$typeName.$objName"
-		if ($adoptedCache.ContainsKey($key)) { return $adoptedCache[$key] }
-		$adoptedCache[$key] = $false
-		if ($childTypeDirMap.ContainsKey($typeName)) {
-			$objPath = Join-Path (Join-Path $configDir $childTypeDirMap[$typeName]) "$objName.xml"
-			if (Test-Path $objPath) {
-				try {
-					$objDoc = New-Object System.Xml.XmlDocument
-					$objDoc.Load($objPath)
-					$objNs = New-Object System.Xml.XmlNamespaceManager($objDoc.NameTable)
-					$objNs.AddNamespace("md", "http://v8.1c.ru/8.3/MDClasses")
-					$ob = $objDoc.SelectSingleNode("/md:MetaDataObject/md:$typeName/md:Properties/md:ObjectBelonging", $objNs)
-					if ($ob -and $ob.InnerText -eq "Adopted") { $adoptedCache[$key] = $true }
-				} catch {}
-			}
-		}
-		return $adoptedCache[$key]
-	}
-
 	$check15Ok = $true
 	$check15Count = 0
 	foreach ($rn in $defaultRoleNodes) {
@@ -1790,12 +1880,11 @@ if ($version) {
 	}
 }
 
-# --- Check 18: заимствованные объекты и основной язык против конфигурации-источника ---
+# --- Check 18: режим совместимости, заимствованные объекты и основной язык против конфигурации-источника ---
 # ОбъектРасширяемойКонфигурации контролируется у самого объекта и у каждого заимствованного
 # подобъекта (реквизит, ТЧ, колонка ТЧ, форма — замер 8.3.24), ОсновнойЯзык — у расширения.
-# Расхождение платформа принимает при загрузке, а применять расширение отказывается, и по
-# сообщению не видно, откуда взялся чужой UUID. Нулевой UUID (cfe-init без -ConfigPath) не
-# совпадёт ни с чем — его видно и без источника. Собственный подобъект с именем незаимствованного
+# При сопоставлении по имени расхождение UUID само по себе не мешает сверке свойств.
+# Нулевой UUID (cfe-init без -ConfigPath) виден и без источника. Собственный подобъект с именем незаимствованного
 # подобъекта источника платформа тоже загружает, а базу не обновляет.
 
 # UUID, по которому подобъект связан с основной конфигурацией: в расширении —
@@ -1906,6 +1995,81 @@ function Get-SourceObjectName {
 	return $null
 }
 
+# Объект источника по UUID: имя или $null. Связь расширения указывает на объект, которого под этим именем
+# нет, — возможно, его переименовали. Индекс UUID → имя по каталогу вида строится один раз, из начала файлов.
+$script:srcUuidNames = @{}
+function Find-SourceObjectByUuid {
+	param([string]$typeDir, [string]$uuid)
+	if (-not $script:srcUuidNames.ContainsKey($typeDir)) {
+		$m = @{}
+		if (Test-Path -LiteralPath $typeDir) {
+			foreach ($f in (Get-ChildItem -LiteralPath $typeDir -Filter "*.xml" -File)) {
+				if ($f.Extension -ine ".xml") { continue }
+				$head = ''
+				try {
+					$sr = New-Object System.IO.StreamReader($f.FullName)
+					try { $buf = New-Object char[] 16384; $head = New-Object string($buf, 0, $sr.Read($buf, 0, $buf.Length)) } finally { $sr.Dispose() }
+				} catch { continue }
+				$um = [regex]::Match($head, '<MetaDataObject\b[^>]*>\s*<\w+\s[^>]*?uuid="([^"]+)"')
+				$nm = [regex]::Match($head, '<Name>([^<]*)</Name>')
+				if ($um.Success -and $nm.Success) { $m[$um.Groups[1].Value.ToLowerInvariant()] = $nm.Groups[1].Value.Trim() }
+			}
+		}
+		$script:srcUuidNames[$typeDir] = $m
+	}
+	return $script:srcUuidNames[$typeDir][$uuid.ToLowerInvariant()]
+}
+
+# Ключ подобъекта источника с этим UUID (подобъект переименован) или $null
+function Find-IdxKeyByUuid {
+	param($idx, [string]$uuid)
+	$u = $uuid.ToLowerInvariant()
+	foreach ($k in $idx.Keys) {
+		$v = $idx[$k]
+		if ($v -and $v.ToLowerInvariant() -ceq $u) { return $k }
+	}
+	return $null
+}
+
+# Тексты проверки 18 о связи с источником. Читатель — модель без контекста: смысл словами, имя тега —
+# указатель в файл, и что делать дальше; там, где решение за человеком, — прямо сказать, чего не делать.
+function Get-LinkRenamedText {
+	param([string]$key, [string]$newKey, [bool]$namesake)
+	$tail = if ($namesake) { "; the name $(($key -split '\.')[-1]) now belongs to a different object" } else { "" }
+	if ($key -like 'Language.*') {
+		return "18. ${key}: renamed in the source configuration to ${newKey} (the same language: its UUID matches ExtendedConfigurationObject in the extension)$tail — the platform does not apply the extension. Rename the language in the extension the same way: a language holds no data, so this is safe"
+	}
+	return "18. ${key}: renamed in the source configuration to ${newKey} (the same object: its UUID matches ExtendedConfigurationObject in the extension), the extension still uses the old name$tail — the platform does not apply the extension. /cfe-borrow -Actualize renames it in the extension following the UUID and keeps what the extension added (attributes, forms, code); then fix the code mentions it lists"
+}
+function Get-LinkMissingText {
+	param([string]$key, [bool]$hasLink)
+	$how = if ($hasLink) { "neither by name nor by its UUID (ExtendedConfigurationObject) — deleted there or recreated under another name" } else { "no object with this name" }
+	return "18. ${key}: missing from the source configuration, $how. The extension cannot be applied. Ask the user whether to remove it from the extension or restore it in the source; do not delete it by hand: the extension's own data may be bound to it"
+}
+function Get-LinkMismatchText {
+	param([string]$key, [string]$srcUuid, [string]$extUuid, [bool]$byName = $false)
+	$msg = "18. ${key}: UUID заимствованного объекта (ExtendedConfigurationObject=$extUuid) не совпадает с UUID в основной конфигурации ($srcUuid)."
+	if ($byName) {
+		return "$msg Сопоставление по имени (KeepMappingToExtendedConfigurationObjectsByIDs=false)."
+	}
+	if ($key -like 'Language.*') {
+		return "$msg Сверьте ссылку с атрибутом uuid языка в основной конфигурации (Languages/$($key.Substring('Language.'.Length)).xml)."
+	}
+	return "$msg Уточните, не был ли объект пересоздан. Не меняйте UUID вручную и не заимствуйте объект заново без проверки привязанных данных расширения."
+}
+function Get-LinkZeroText {
+	param([string]$key, [bool]$withSource)
+	$how = if ($withSource) { "" } else { " with -ConfigPath" }
+	$fix = if ($key -like 'Language.*') { Get-LanguageLinkFix $key } else { "Restore the link: /cfe-borrow -Actualize$how" }
+	return "18. ${key}: ExtendedConfigurationObject (the link to the source object) is zero — it matches nothing, so the platform loads the extension but does not apply it. $fix"
+}
+# Язык cfe-borrow не актуализирует; данных у языка нет — UUID правится прямо
+function Get-LanguageLinkFix {
+	param([string]$key)
+	$n = $key.Substring('Language.'.Length)
+	return "Set it to the uuid attribute of the language in the source configuration (Languages/$n.xml): a language holds no data, so this is safe"
+}
+
 # Собственные подобъекты заимствованного объекта, одноимённые (без учёта регистра) с незаимствованным
 # подобъектом источника того же вида на том же уровне: реквизит, ТЧ, колонка заимствованной ТЧ, значение
 # перечисления, форма, команда, макет. Платформа расширение загружает, а базу не обновляет: «Уже существует объект с
@@ -1963,6 +2127,258 @@ function Get-OwnNameCollisions {
 	return $result
 }
 
+# Объявленные свойства заимствованного против источника. Контролируется то, что объявлено в Properties;
+# режим — <xr:PropertyState> в InternalInfo: нет — проверять и запрещать, Notify — проверять, не
+# запрещать, Extended — переопределять, MultiState — у составного типа свой режим на часть типов
+# (xr:CheckValue / xr:ExtendValue / xr:NotifyValue). Замер 8.3.27: расхождение без режима — расширение
+# не применяется; Notify — применяется, проверка сообщает; Тип — не применяется в любом режиме контроля.
+function Get-MdPropStates($el) {
+	$states = [ordered]@{}
+	foreach ($ps in @($el.SelectNodes("*[local-name()='InternalInfo']/*[local-name()='PropertyState']"))) {
+		$p = $ps.SelectSingleNode("*[local-name()='Property']"); $s = $ps.SelectSingleNode("*[local-name()='State']")
+		if ($p -and $s) { $states[$p.InnerText.Trim()] = $s.InnerText.Trim() }
+	}
+	return $states
+}
+
+function Get-NormOuterXml($node) {
+	return (([regex]::Replace($node.OuterXml, '\s+xmlns(?::\w+)?="[^"]*"', '')) -replace '>\s+<', '><').Trim()
+}
+
+# Описание типов: состав (Type / TypeSet / TypeId) и квалификаторы по виду
+function Get-TypeDesc($typeNode) {
+	$types = @(); $quals = @{}
+	foreach ($c in $typeNode.ChildNodes) {
+		if ($c.NodeType -ne 'Element') { continue }
+		if ($c.LocalName -in @('Type', 'TypeSet', 'TypeId')) {
+			$typeText = $c.InnerText.Trim()
+			if ($typeText -match '^(?!xs:|v8:)([A-Za-z_][\w.-]*):(.+)$') { $typeText = 'cfg:' + $Matches[2] }
+			$types += "$($c.LocalName)|$typeText"
+		}
+		elseif ($c.LocalName.EndsWith('Qualifiers')) { $quals[$c.LocalName] = Get-NormOuterXml $c }
+	}
+	return @{ Types = $types; Quals = $quals }
+}
+
+$script:qualKindByType = @{ 'Type|xs:string' = 'StringQualifiers'; 'Type|xs:decimal' = 'NumberQualifiers'; 'Type|xs:dateTime' = 'DateQualifiers'; 'Type|xs:base64Binary' = 'BinaryDataQualifiers' }
+
+function Format-TypeDesc($typeNode) {
+	$parts = @()
+	foreach ($c in $typeNode.ChildNodes) {
+		if ($c.NodeType -ne 'Element' -or $c.LocalName -notin @('Type', 'TypeSet', 'TypeId')) { continue }
+		$v = $c.InnerText.Trim()
+		switch ($v) {
+			'xs:string' { $l = $typeNode.SelectSingleNode("*[local-name()='StringQualifiers']/*[local-name()='Length']"); $v = if ($l) { "String($($l.InnerText))" } else { 'String' } }
+			'xs:decimal' { $dg = $typeNode.SelectSingleNode("*[local-name()='NumberQualifiers']/*[local-name()='Digits']"); $fd = $typeNode.SelectSingleNode("*[local-name()='NumberQualifiers']/*[local-name()='FractionDigits']"); $v = if ($dg) { "Number($($dg.InnerText),$(if ($fd) { $fd.InnerText } else { 0 }))" } else { 'Number' } }
+			'xs:boolean' { $v = 'Boolean' }
+			'xs:dateTime' { $v = 'Date' }
+			default { $v = $v -replace '^\w+:', '' }
+		}
+		$parts += $v
+	}
+	return ($parts -join ', ')
+}
+
+# Заявленная часть типа согласуется с источником: каждый тип есть в источнике, квалификаторы нужных ему
+# видов — те же. $exact — весь тип без режимов: состав должен совпасть целиком.
+function Test-TypePartFits($part, $src, [bool]$exact) {
+	if ($exact -and $part.Types.Count -ne $src.Types.Count) { return $false }
+	foreach ($t in $part.Types) {
+		if ($src.Types -cnotcontains $t) { return $false }
+		$k = $script:qualKindByType[$t]
+		if ($k -and $part.Quals.ContainsKey($k) -and $part.Quals[$k] -cne $src.Quals[$k]) { return $false }
+		if ($k -and $exact -and $part.Quals.ContainsKey($k) -ne $src.Quals.ContainsKey($k)) { return $false }
+	}
+	return $true
+}
+
+# Типы части xr:ExtendValue, повторяющие типы источника (с теми же квалификаторами): в ExtendValue
+# пишут только новые типы. Тип с теми же видом, но другими квалификаторами дублем не считаем.
+function Get-TypeDuplicatesVsSource($part, $src) {
+	$dups = @()
+	foreach ($t in $part.Types) {
+		if ($src.Types -cnotcontains $t) { continue }
+		$k = $script:qualKindByType[$t]
+		if ($k) {
+			$pq = if ($part.Quals.ContainsKey($k)) { $part.Quals[$k] } else { '' }
+			$sq = if ($src.Quals.ContainsKey($k)) { $src.Quals[$k] } else { '' }
+			if ($pq -cne $sq) { continue }
+		}
+		$dups += $t
+	}
+	return $dups
+}
+
+# Элементы файла объекта по ключам «Вид.Имя[.Вид.Имя…]» — та же схема, что у индекса UUID
+function Get-MdElementMap {
+	param([string]$objFile, [string]$key)
+	$map = New-Object System.Collections.Specialized.OrderedDictionary ([StringComparer]::Ordinal)
+	if (-not (Test-Path -LiteralPath $objFile)) { return $map }
+	$doc = New-Object System.Xml.XmlDocument
+	try { $doc.Load($objFile) } catch { return $map }
+	$objEl = $null
+	foreach ($c in $doc.DocumentElement.ChildNodes) { if ($c.NodeType -eq 'Element') { $objEl = $c; break } }
+	if (-not $objEl) { return $map }
+	$map[$key] = $objEl
+	$stack = New-Object System.Collections.Stack
+	$stack.Push(@($objEl, $key))
+	while ($stack.Count -gt 0) {
+		$cur = $stack.Pop()
+		$co = $cur[0].SelectSingleNode("*[local-name()='ChildObjects']")
+		if (-not $co) { continue }
+		foreach ($sub in $co.ChildNodes) {
+			if ($sub.NodeType -ne 'Element') { continue }
+			$n = $sub.SelectSingleNode("*[local-name()='Properties']/*[local-name()='Name']")
+			if (-not $n) { continue }
+			$k = "$($cur[1]).$($sub.LocalName).$($n.InnerText.Trim())"
+			$map[$k] = $sub
+			$stack.Push(@($sub, $k))
+		}
+	}
+	return $map
+}
+
+# Группы объявленных свойств — те же, что у cfe-borrow: контролируемые сверяются по режимам, дополнения
+# (список расширения сливается со списком источника — замер М10) не сверяются, прочие — предупреждение.
+$script:controlledProps = @('Type', 'Owners', 'Global', 'ClientManagedApplication', 'Server', 'ExternalConnection',
+	'ClientOrdinaryApplication', 'ServerCall', 'Hierarchical', 'CodeLength', 'DescriptionLength', 'CodeType',
+	'CodeAllowedLength', 'NumberType', 'NumberLength', 'NumberAllowedLength', 'InformationRegisterPeriodicity',
+	'WriteMode', 'LanguageCode', 'RegisteredDocuments', 'ExtDimensionTypes', 'MaxExtDimensionCount')
+$script:additiveProps = @('RegisterRecords', 'Content')
+# Свойства без переопределения (Конфигуратор режим не предлагает, замер М4): Extended у них платформа
+# принимает, но теряет при выгрузке, и своя же выгрузка не грузится (замеры М15, М16) — сверяем как контролируемые
+$script:noOverrideProps = @('Hierarchical', 'InformationRegisterPeriodicity', 'WriteMode', 'Global',
+	'ClientManagedApplication', 'Server', 'ExternalConnection', 'ClientOrdinaryApplication', 'ServerCall', 'CodeAllowedLength', 'LanguageCode')
+
+$script:check18Props = 0
+function Compare-AdoptedProperties([string]$key, $extEl, $srcEl) {
+	$ok = $true
+	$ep = $extEl.SelectSingleNode("*[local-name()='Properties']")
+	$sp = $srcEl.SelectSingleNode("*[local-name()='Properties']")
+	if (-not $ep -or -not $sp) { return $true }
+	$states = Get-MdPropStates $extEl
+	$hint = "refresh with /cfe-borrow (report: -Check)"
+	foreach ($c in $ep.ChildNodes) {
+		if ($c.NodeType -ne 'Element') { continue }
+		$prop = $c.LocalName
+		if ($prop -in @('ObjectBelonging', 'Name', 'Comment', 'ExtendedConfigurationObject')) { continue }
+		$state = $states[$prop]
+		$noOverride = ''
+		if ($state -ceq 'Extended' -and $script:noOverrideProps -ccontains $prop) {
+			$noOverride = ' — override mode is not supported for this property: the platform accepts it once, drops it on dump, and the next load fails'
+			$state = $null
+		}
+		# Переопределение типа платформа принимает только частями (MultiState, xr:ExtendValue); одиночный
+		# Extended у Type она не применяет и сверяет тип как контролируемый (замер М13, 8.3.27)
+		if ($state -ceq 'Extended' -and $prop -cne 'Type') { continue }
+		# Дополнения: список расширения сливается со списком источника — расхождение тут норма
+		if ($script:additiveProps -ccontains $prop) { continue }
+		$s = $sp.SelectSingleNode("*[local-name()='$prop']")
+		if (-not $s) { continue }
+		if ($script:controlledProps -cnotcontains $prop) {
+			if ((Get-NormOuterXml $c) -cne (Get-NormOuterXml $s)) {
+				Report-Warn "18. ${key}: $prop ($($c.InnerText.Trim())) differs from the source configuration ($($s.InnerText.Trim())) — not a known controlled property: if the platform controls it, the extension is not applied"
+			}
+			continue
+		}
+		if ($prop -ceq 'Owners') {
+			# Заявленные владельцы — подмножество владельцев источника (добавить владельца в источнике можно)
+			$srcItems = @($s.ChildNodes | Where-Object { $_.NodeType -eq 'Element' } | ForEach-Object { $_.InnerText.Trim() })
+			$propOk = $true
+			foreach ($it in @($c.ChildNodes | Where-Object { $_.NodeType -eq 'Element' })) {
+				if ($srcItems -cnotcontains $it.InnerText.Trim()) {
+					Report-Error "18. ${key}: owner $($it.InnerText.Trim()) is declared in the extension but not in the source configuration — the platform rejects the extension («Значение контролируемого свойства Владельцы не совпадает»); $hint"
+					$ok = $false; $propOk = $false
+				}
+			}
+			if ($propOk) { $script:check18Props++ }
+			continue
+		}
+		if ($prop -ceq 'Type') {
+			$sd = Get-TypeDesc $s
+			$xsiType = $c.GetAttribute('type', 'http://www.w3.org/2001/XMLSchema-instance')
+			$isMulti = ($state -ceq 'MultiState')
+			$isExtendedProperty = ($xsiType -match 'ExtendedProperty')
+			if ($isMulti -or $isExtendedProperty) {
+				$propOk = $true
+				if (-not $isMulti) {
+					Report-Error "18. ${key}: Type is xr:ExtendedProperty without PropertyState Type=MultiState in InternalInfo — borrowed type extension requires <xr:PropertyState><xr:Property>Type</xr:Property><xr:State>MultiState</xr:State></xr:PropertyState>; $hint"
+					$ok = $false; $propOk = $false
+				}
+				if (-not $isExtendedProperty) {
+					Report-Error "18. ${key}: Type has PropertyState Type=MultiState but is not xsi:type='xr:ExtendedProperty' — a borrowed property cannot replace its inherited type; use xr:ExtendedProperty with xr:ExtendValue; $hint"
+					$ok = $false; $propOk = $false
+				}
+				$hasPart = $false
+				foreach ($part in $c.ChildNodes) {
+					if ($part.NodeType -ne 'Element') { continue }
+					if ($part.LocalName -in @('CheckValue', 'NotifyValue')) {
+						$hasPart = $true
+						if (-not (Test-TypePartFits (Get-TypeDesc $part) $sd $false)) {
+							$label = if ($part.LocalName -ceq 'CheckValue') { 'check' } else { 'notify' }
+							Report-Error "18. ${key}: Type ($label part) $(Format-TypeDesc $part) does not match the source configuration ($(Format-TypeDesc $s)) — the platform loads the extension but does not apply it («Значение контролируемого свойства Тип не совпадает»); $hint"
+							$ok = $false; $propOk = $false
+						}
+					} elseif ($part.LocalName -ceq 'ExtendValue' -and $isExtendedProperty) {
+						$hasPart = $true
+						$pd = Get-TypeDesc $part
+						if ($pd.Types.Count -eq 0) {
+							Report-Error "18. ${key}: Type (extend part) is empty — xr:ExtendValue must list new types; $hint"
+							$ok = $false; $propOk = $false
+						} else {
+							$seenTypes = @{}
+							$dupInPart = $false
+							foreach ($tt in $pd.Types) {
+								if ($seenTypes.ContainsKey($tt)) { $dupInPart = $true; break }
+								$seenTypes[$tt] = $true
+							}
+							if ($dupInPart) {
+								Report-Error "18. ${key}: Type (extend part) lists the same type more than once — xr:ExtendValue must list each new type once; $hint"
+								$ok = $false; $propOk = $false
+							}
+							$dups = @(Get-TypeDuplicatesVsSource $pd $sd)
+							if ($dups.Count -gt 0) {
+								Report-Error "18. ${key}: Type (extend part) includes $(($dups | ForEach-Object { $_ -replace '^[^|]+\|', '' }) -join ', ') already present in the source configuration ($(Format-TypeDesc $s)) — xr:ExtendValue lists only new types; $hint"
+								$ok = $false; $propOk = $false
+							}
+						}
+					}
+				}
+				if ($isExtendedProperty -and -not $hasPart) {
+					Report-Error "18. ${key}: Type xsi:type='xr:ExtendedProperty' has no xr:ExtendValue, xr:CheckValue or xr:NotifyValue — borrowed type extension must declare at least one type part; $hint"
+					$ok = $false; $propOk = $false
+				}
+				if ($propOk) { $script:check18Props++ }
+				continue
+			}
+			if (-not (Test-TypePartFits (Get-TypeDesc $c) $sd $true)) {
+				Report-Error "18. ${key}: Type $(Format-TypeDesc $c) differs from the source configuration ($(Format-TypeDesc $s)) — the platform loads the extension but does not apply it («Значение контролируемого свойства Тип не совпадает»); $hint"
+				$ok = $false
+			} else { $script:check18Props++ }
+			continue
+		}
+		if ((Get-NormOuterXml $c) -ceq (Get-NormOuterXml $s)) { $script:check18Props++; continue }
+		$was = $c.InnerText.Trim(); $now = $s.InnerText.Trim()
+		if ($state -ceq 'Notify') {
+			Report-Warn "18. ${key}: $prop ($was) differs from the source configuration ($now), mode Notify — the extension is applied, the applicability check reports the mismatch; $hint"
+		} elseif ($noOverride) {
+			Report-Error "18. ${key}: $prop ($was) differs from the source configuration ($now)$noOverride («Значение контролируемого свойства … не совпадает»); $hint"
+			$ok = $false
+		} else {
+			Report-Error "18. ${key}: $prop ($was) differs from the source configuration ($now) — the platform loads the extension but does not apply it («Значение контролируемого свойства … не совпадает»); $hint"
+			$ok = $false
+		}
+	}
+	return $ok
+}
+
+# DontUse зависит от версии платформы, которую по выгрузке определить нельзя.
+function Get-CompatibilityVersion([string]$mode) {
+	if ($mode -match '^Version(\d+_\d+(?:_\d+)?)$') {
+		return $Matches[1].Replace('_', '.') -as [version]
+	}
+}
+
 if (-not $script:stopped -and $childObjNode) {
 	$zeroGuid = "00000000-0000-0000-0000-000000000000"
 	$srcRoot = $null
@@ -1986,8 +2402,20 @@ if (-not $script:stopped -and $childObjNode) {
 
 	$check18Ok = $true
 	$check18Count = 0
+	$mapByName = $keepMapNode -and $keepMapNode.InnerText.Trim() -eq 'false'
 
 	if ($srcRoot) {
+		$srcMode = $srcCfgDoc.SelectSingleNode("//*[local-name()='Configuration']/*[local-name()='Properties']/*[local-name()='CompatibilityMode']")
+		if ($srcMode -and $cmText) {
+			$srcModeText = $srcMode.InnerText.Trim()
+			$srcVersion = Get-CompatibilityVersion $srcModeText
+			$extVersion = Get-CompatibilityVersion $cmText
+			if ($srcVersion -and $extVersion -and $extVersion -gt $srcVersion) {
+				Report-Error "18. Режим совместимости расширения (ConfigurationExtensionCompatibilityMode=$cmText) выше режима основной конфигурации (CompatibilityMode=$srcModeText)."
+				$check18Ok = $false
+				if ($script:stopped) { & $finalize; exit 1 }
+			}
+		}
 		$srcDefLangNode = $srcCfgDoc.SelectSingleNode("//*[local-name()='Configuration']/*[local-name()='Properties']/*[local-name()='DefaultLanguage']")
 		$srcDefLang = if ($srcDefLangNode) { $srcDefLangNode.InnerText.Trim() } else { "" }
 		$extDefLang = if ($defLang) { $defLang.Trim() } else { "" }
@@ -2000,6 +2428,50 @@ if (-not $script:stopped -and $childObjNode) {
 		}
 	}
 
+	# Дубль связи: два заимствованных элемента связаны с одним объектом источника — платформа расширение
+	# не грузит («Не найден объект …», замер М15). Видно в самом расширении, источник не нужен
+	$dupKeys = @{}
+	$linkOwners = New-Object System.Collections.Specialized.OrderedDictionary
+	# Индексы связей объектов — один разбор файла на запуск, основной цикл берёт их отсюда
+	$extIdxCache = @{}
+	foreach ($child in $childObjNode.ChildNodes) {
+		if ($child.NodeType -ne 'Element' -or -not $childTypeDirMap.ContainsKey($child.LocalName)) { continue }
+		$dn = $child.InnerText.Trim()
+		if (-not $dn) { continue }
+		# Повтор записи в ChildObjects — о нём говорит проверка 5; дублем связи он не является
+		if ($extIdxCache.ContainsKey("$($child.LocalName).$dn")) { continue }
+		$dix = Get-MdIdIndex (Join-Path $configDir $childTypeDirMap[$child.LocalName]) $child.LocalName $dn $true
+		$extIdxCache["$($child.LocalName).$dn"] = $dix
+		if (-not $dix) { continue }
+		foreach ($k in $dix.Keys) {
+			$l = $dix[$k]
+			if (-not $l -or $l -ceq $zeroGuid) { continue }
+			$l = $l.ToLowerInvariant()
+			if (-not $linkOwners.Contains($l)) { $linkOwners[$l] = New-Object System.Collections.Generic.List[string] }
+			$linkOwners[$l].Add($k)
+		}
+	}
+	foreach ($l in $linkOwners.Keys) {
+		$ks = $linkOwners[$l]
+		if ($ks.Count -lt 2) { continue }
+		foreach ($k in $ks) { $dupKeys[$k] = $true }
+	}
+	foreach ($l in $linkOwners.Keys) {
+		$ks = $linkOwners[$l]
+		if ($ks.Count -lt 2) { continue }
+		# Подобъекты двух дублей (объектов, табличных частей) повторяют ту же ошибку — о них не говорим
+		$ownerDup = @($ks | Where-Object {
+			$p = $_ -split '\.'
+			$hit = $false
+			for ($n = 2; $n -lt $p.Count; $n += 2) { if ($dupKeys.ContainsKey(($p[0..($n - 1)] -join '.'))) { $hit = $true; break } }
+			$hit
+		})
+		if ($ownerDup.Count -eq $ks.Count) { continue }
+		Report-Error "18. $($ks -join ', '): bound to the same source object (ExtendedConfigurationObject $l) — the platform does not load the extension («Не найден объект …»). Ask the user which one is extra and remove it by hand: both may hold data; do not rename one into the other"
+		$check18Ok = $false
+		if ($script:stopped) { break }
+	}
+
 	foreach ($child in $childObjNode.ChildNodes) {
 		if ($script:stopped) { break }
 		if ($child.NodeType -ne 'Element') { continue }
@@ -2008,14 +2480,28 @@ if (-not $script:stopped -and $childObjNode) {
 		$objName18 = $child.InnerText.Trim()
 		if (-not $objName18) { continue }
 		$dirName = $childTypeDirMap[$typeName]
-		$extIdx = Get-MdIdIndex (Join-Path $configDir $dirName) $typeName $objName18 $true
+		if ($srcRoot) {
+			$ownObjFile = Join-Path (Join-Path $configDir $dirName) "$objName18.xml"
+			if ((Test-Path -LiteralPath $ownObjFile) -and -not (Test-ObjectAdopted $typeName $objName18)) {
+				$srcOwnName = Get-SourceObjectName (Join-Path $srcRoot $dirName) $objName18
+				if ($srcOwnName) {
+					Report-Error "18. ${typeName}.${objName18}: own object of the extension, but the source configuration has an object with this name (${typeName}.${srcOwnName}) — the platform loads the extension but does not update the database («Уже существует объект с именем …»). Rename the own object (add the extension prefix)"
+					$check18Ok = $false
+					if ($script:stopped) { break }
+					continue
+				}
+			}
+		}
+		$extIdx = if ($extIdxCache.ContainsKey("$typeName.$objName18")) { $extIdxCache["$typeName.$objName18"] } else { Get-MdIdIndex (Join-Path $configDir $dirName) $typeName $objName18 $true }
 		if (-not $extIdx -or $extIdx.Count -eq 0) { continue }
+		# О дубле сказано выше; советы про переименование к нему неприменимы
+		if ($dupKeys.ContainsKey("$typeName.$objName18")) { continue }
 
 		if (-not $srcRoot) {
 			foreach ($key in $extIdx.Keys) {
 				$check18Count++
 				if ($extIdx[$key] -ceq $zeroGuid) {
-					Report-Warn "18. ${key}: ExtendedConfigurationObject is zero — the platform loads the extension but does not apply it. Create the extension and borrow objects with -ConfigPath"
+					Report-Warn (Get-LinkZeroText $key $false)
 				}
 			}
 			continue
@@ -2029,13 +2515,29 @@ if (-not $script:stopped -and $childObjNode) {
 			continue
 		}
 		$srcIdx = Get-MdIdIndex (Join-Path $srcRoot $dirName) $typeName $objName18 $false
-		if ($null -eq $srcIdx) {
-			Report-Error "18. ${typeName}.${objName18}: borrowed object is missing from the source configuration ($dirName/$objName18.xml)"
+		# Сам объект: нет под этим именем или под ним другой объект — переименован (ищем по UUID связи),
+		# пересоздан или удалён. Расхождения подобъектов в этом случае — следствие, о них не говорим
+		$topKey = "$typeName.$objName18"
+		$topLink = $extIdx[$topKey]
+		$topReal = [bool]($topLink -and $topLink -cne $zeroGuid)
+		$topOther = -not $mapByName -and $topReal -and $null -ne $srcIdx -and $srcIdx[$topKey] -and $srcIdx[$topKey].ToLowerInvariant() -cne $topLink.ToLowerInvariant()
+		if ($null -eq $srcIdx -or $topOther) {
+			$renamedTo = if ($topReal) { Find-SourceObjectByUuid (Join-Path $srcRoot $dirName) $topLink } else { $null }
+			if ($renamedTo) {
+				Report-Error (Get-LinkRenamedText $topKey "$typeName.$renamedTo" ($null -ne $srcIdx))
+			} elseif ($null -eq $srcIdx) {
+				Report-Error (Get-LinkMissingText $topKey $topReal)
+			} else {
+				Report-Error (Get-LinkMismatchText $topKey $srcIdx[$topKey] $topLink)
+			}
 			$check18Ok = $false
 			continue
 		}
+		# При сопоставлении по имени здесь проверяем и сам объект. Сверку свойств пропускаем только при ошибке связи.
+		$linkBad = @{}
 		foreach ($key in $extIdx.Keys) {
 			$extId = $extIdx[$key]
+			if ($dupKeys.ContainsKey($key)) { $linkBad[$key] = $true; continue }
 			# В итог «связи совпадают» — только сверенные UUID; о незаданных сказала проверка 9
 			if ($extId) { $check18Count++ }
 			if (-not $srcIdx.Contains($key)) {
@@ -2046,12 +2548,27 @@ if (-not $script:stopped -and $childObjNode) {
 				if ($caseTwin) {
 					Report-Error "18. ${key}: the source configuration has this name in a different case ($caseTwin) — the platform loads the extension but does not apply it («контролируемое свойство Имя не совпадает»)"
 				} else {
-					Report-Error "18. ${key}: borrowed sub-object is missing from the source configuration"
+					$real = [bool]($extId -and $extId -cne $zeroGuid)
+					$nk = if ($real) { Find-IdxKeyByUuid $srcIdx $extId } else { $null }
+					if ($nk) { Report-Error (Get-LinkRenamedText $key $nk $false) }
+					else { Report-Error (Get-LinkMissingText $key $real) }
 				}
+				$linkBad[$key] = $true
 				$check18Ok = $false
 			} elseif ($extId -and $extId.ToLowerInvariant() -cne $srcIdx[$key].ToLowerInvariant()) {
-				$what = if ($extId -ceq $zeroGuid) { "zero" } else { "$extId" }
-				Report-Error "18. ${key}: ExtendedConfigurationObject is $what, but the UUID in the source configuration is $($srcIdx[$key]) — the platform loads the extension but does not apply it («ОбъектРасширяемойКонфигурации не совпадает»)"
+				if ($mapByName) {
+					Report-Warn (Get-LinkMismatchText $key $srcIdx[$key] $extId -byName $true)
+					$check18Ok = $false
+					continue
+				}
+				if ($extId -ceq $zeroGuid) {
+					Report-Error (Get-LinkZeroText $key $true)
+				} else {
+					$nk = Find-IdxKeyByUuid $srcIdx $extId
+					if ($nk) { Report-Error (Get-LinkRenamedText $key $nk $true) }
+					else { Report-Error (Get-LinkMismatchText $key $srcIdx[$key] $extId) }
+				}
+				$linkBad[$key] = $true
 				$check18Ok = $false
 			}
 			if ($script:stopped) { break }
@@ -2066,12 +2583,22 @@ if (-not $script:stopped -and $childObjNode) {
 			$check18Ok = $false
 			if ($script:stopped) { break }
 		}
+		if ($script:stopped) { break }
+		# Объявленные свойства — у элементов, которые нашлись в источнике под тем же ключом
+		$extEls = Get-MdElementMap (Join-Path (Join-Path $configDir $dirName) "$objName18.xml") "$typeName.$objName18"
+		$srcEls = Get-MdElementMap (Join-Path (Join-Path $srcRoot $dirName) "$objName18.xml") "$typeName.$objName18"
+		foreach ($k in $extEls.Keys) {
+			if (-not $srcEls.Contains($k) -or -not $extIdx.Contains($k) -or $linkBad.ContainsKey($k)) { continue }
+			if (-not (Compare-AdoptedProperties $k $extEls[$k] $srcEls[$k])) { $check18Ok = $false }
+			if ($script:stopped) { break }
+		}
 	}
 
 	if (-not $ConfigPath) {
 		Out-Line "[INFO]  18. Borrowed objects and the default language were not compared with the source configuration: -ConfigPath not set"
 	} elseif ($srcRoot -and $check18Ok -and $check18Count -gt 0) {
-		Report-OK "18. Source config: $check18Count link(s) agree (DefaultLanguage, ExtendedConfigurationObject)"
+		$propsAgree = if ($script:check18Props -gt 0) { "; $($script:check18Props) controlled property value(s) agree" } else { "" }
+		Report-OK "18. Source config: $check18Count link(s) agree (DefaultLanguage, ExtendedConfigurationObject)$propsAgree"
 	}
 }
 
@@ -2306,86 +2833,6 @@ function Get-BslKeywords {
 	}
 }
 
-# --- Check 20 (project overlay, 1c-project-template): role rights on non-securable objects (Designer hang!) ---
-# A role granting rights on CommonModule and similar types sends Designer
-# /LoadConfigFromFiles into an infinite CPU loop with no error and empty /Out
-# (verified on 8.3.27 / 8.5.1, incident 2026-07-08).
-$forbiddenRightsTypes = @(
-	"Enum","CommonModule","DefinedType","CommonPicture","CommonTemplate",
-	"Language","FunctionalOption","FunctionalOptionsParameter",
-	"EventSubscription","ScheduledJob","StyleItem","Style","Role"
-)
-$check20Ok = $true
-$rightsChecked = 0
-$rolesDir = Join-Path $configDir "Roles"
-if (Test-Path $rolesDir) {
-	foreach ($rf in (Get-ChildItem -Path $rolesDir -Recurse -Filter "Rights.xml" | Sort-Object FullName)) {
-		$rel = $rf.FullName.Substring($configDir.Length + 1)
-		try {
-			[xml]$rdoc = Get-Content $rf.FullName -Raw -Encoding UTF8
-		} catch {
-			Report-Error "20. ${rel}: XML parse failed: $($_.Exception.Message)"
-			$check20Ok = $false
-			continue
-		}
-		foreach ($obj in $rdoc.DocumentElement.ChildNodes) {
-			if ($obj.LocalName -ne "object") { continue }
-			$objName = ""
-			foreach ($c in $obj.ChildNodes) { if ($c.LocalName -eq "name") { $objName = $c.InnerText; break } }
-			if (-not $objName) { continue }
-			$rightsChecked++
-			$objType = $objName.Split(".")[0]
-			if ($objType -in $forbiddenRightsTypes) {
-				Report-Error "20. ${rel}: rights on $objName - '$objType' is not a securable object; Designer hangs in an infinite loop loading such a role"
-				$check20Ok = $false
-			}
-		}
-	}
-}
-if ($check20Ok) {
-	Report-OK "20. Role rights: $rightsChecked object(s), no non-securable types"
-}
-
-# --- Check 21 (project overlay, 1c-project-template): exchange plan content — data objects only ---
-# ExchangePlan content may include only objects that hold data. DataProcessor,
-# Subsystem, Role, HTTPService etc. in Ext/Content.xml cause load failure
-# (explicit on 8.5.1, silent misbehaviour on 8.3.27; incident 2026-07-08).
-$allowedXPlanContentTypes = @(
-	"Constant","Catalog","Document","Sequence",
-	"ChartOfCharacteristicTypes","ChartOfAccounts","ChartOfCalculationTypes",
-	"InformationRegister","AccumulationRegister","AccountingRegister",
-	"CalculationRegister","BusinessProcess","Task"
-)
-$check21Ok = $true
-$xplanItemsChecked = 0
-$xplansDir = Join-Path $configDir "ExchangePlans"
-if (Test-Path $xplansDir) {
-	foreach ($cf in (Get-ChildItem -Path $xplansDir -Recurse -Filter "Content.xml" | Sort-Object FullName)) {
-		$rel = $cf.FullName.Substring($configDir.Length + 1)
-		try {
-			[xml]$cdoc = Get-Content $cf.FullName -Raw -Encoding UTF8
-		} catch {
-			Report-Error "21. ${rel}: XML parse failed: $($_.Exception.Message)"
-			$check21Ok = $false
-			continue
-		}
-		foreach ($md in $cdoc.SelectNodes("//*[local-name()='Metadata']")) {
-			$mdName = $md.InnerText
-			if (-not $mdName) { continue }
-			$xplanItemsChecked++
-			$mdType = $mdName.Split(".")[0]
-			if ($mdType -notin $allowedXPlanContentTypes) {
-				Report-Error "21. ${rel}: '$mdName' cannot be exchange plan content - '$mdType' is not a data object type"
-				$check21Ok = $false
-			}
-		}
-	}
-}
-if ($check21Ok) {
-	Report-OK "21. ExchangePlan content: $xplanItemsChecked item(s), data objects only"
-}
-
-if ($script:stopped) { & $finalize; exit 1 }
 
 # --- Breadcrumb: controlled methods (&ИзменениеИКонтроль) drift is not checked here ---
 $extRootDir = Split-Path $resolvedPath -Parent
@@ -2399,6 +2846,216 @@ foreach ($bslFile in (Get-ChildItem -Path $extRootDir -Recurse -Filter *.bsl -Fi
 if ($ctrlCount -gt 0) {
 	Out-Line "[INFO]  Controlled methods (&ИзменениеИКонтроль): $ctrlCount — not checked for staleness here. Check with: /cfe-patch-method -Check -ExtensionPath <ext> -ConfigPath <cf>"
 }
+
+# --- Check 20: режимы контроля заимствованного против режима совместимости расширения ---
+# Замер 8.3.27 (база и расширение в одном режиме): переопределение свойства — с 8.3.14, «Предупреждать»
+# (Notify) — с 8.3.15, переопределение типа (Extended у Type, MultiState) — с 8.3.18. Ниже — отказ
+# загрузки. Пометка Extended у модуля или формы — не переопределение свойства: её нет в Properties.
+if (-not $script:stopped -and $childObjNode -and $propsNode) {
+	$cmMinor = $null
+	if ($cmText -match '^Version8_3_(\d+)$') { $cmMinor = [int]$Matches[1] }
+	elseif ($cmText -match '^Version8_[12]') { $cmMinor = 0 }
+	if ($null -ne $cmMinor -and $cmMinor -lt 18) {
+		$modeChecked = 0
+		$check20Ok = $true
+		foreach ($child in $childObjNode.ChildNodes) {
+			if ($script:stopped) { break }
+			if ($child.NodeType -ne 'Element' -or -not $childTypeDirMap.ContainsKey($child.LocalName)) { continue }
+			$n20 = $child.InnerText.Trim()
+			if (-not $n20) { continue }
+			$f20 = Join-Path (Join-Path $configDir $childTypeDirMap[$child.LocalName]) "$n20.xml"
+			if (-not (Test-Path -LiteralPath $f20)) { continue }
+			$els20 = Get-MdElementMap $f20 "$($child.LocalName).$n20"
+			foreach ($k in $els20.Keys) {
+				$el = $els20[$k]
+				$states = Get-MdPropStates $el
+				$p20 = $el.SelectSingleNode("*[local-name()='Properties']")
+				foreach ($prop in $states.Keys) {
+					$st = $states[$prop]
+					if (-not $p20 -or -not $p20.SelectSingleNode("*[local-name()='$prop']")) { continue }
+					$need = $null
+					if ($prop -ceq 'Type' -and ($st -ceq 'MultiState' -or $st -ceq 'Extended')) { $need = 18; $what = "type override" }
+					elseif ($st -ceq 'Notify') { $need = 15; $what = "mode Notify" }
+					elseif ($st -ceq 'Extended') { $need = 14; $what = "property override" }
+					if (-not $need) { continue }
+					$modeChecked++
+					if ($cmMinor -lt $need) {
+						Report-Error "20. ${k}: $prop — $what requires extension compatibility mode 8.3.$need or later (current: $cmText) — the platform rejects the extension («… недопустимо в режиме совместимости»)"
+						$check20Ok = $false
+					}
+				}
+			}
+		}
+		if ($modeChecked -gt 0 -and $check20Ok) {
+			Report-OK "20. Control modes fit the extension compatibility mode $cmText ($modeChecked)"
+		}
+	}
+	# Переопределённая нумерация документа требует объявленного (контролируемого) нумератора — иначе отказ
+	# загрузки (замер М16, 8.3.27)
+	foreach ($child in $childObjNode.ChildNodes) {
+		if ($script:stopped) { break }
+		if ($child.NodeType -ne 'Element' -or $child.LocalName -cne 'Document') { continue }
+		$n20 = $child.InnerText.Trim()
+		if (-not $n20) { continue }
+		$f20 = Join-Path (Join-Path $configDir $childTypeDirMap['Document']) "$n20.xml"
+		if (-not (Test-Path -LiteralPath $f20)) { continue }
+		$root20 = (Get-MdElementMap $f20 "Document.$n20")["Document.$n20"]
+		if (-not $root20) { continue }
+		$p20 = $root20.SelectSingleNode("*[local-name()='Properties']")
+		if (-not $p20 -or $p20.SelectSingleNode("*[local-name()='Numerator']")) { continue }
+		$states = Get-MdPropStates $root20
+		$numOv = @(@('NumberType', 'NumberLength', 'NumberAllowedLength') | Where-Object { $states[$_] -ceq 'Extended' -and $p20.SelectSingleNode("*[local-name()='$_']") })
+		if ($numOv.Count -gt 0) {
+			Report-Error "20. Document.${n20}: numbering is overridden ($($numOv -join ', ')), but Numerator is not declared — the platform rejects the extension («… отключать контролируемость свойства «Нумератор» недопустимо»). Declare Numerator with the source value"
+		}
+	}
+}
+
+# --- Check 21: заимствованный объект с собственными предопределёнными ---
+# Платформа: «Для заимствованного объекта конфигурации, имеющего собственные предопределенные
+# элементы, отключать контролируемость данного свойства недопустимо». Нужны PropertyState
+# Predefined=Extended и явные кодовые свойства источника; PropertyState появился в 2.19.
+# Только Catalog/ПВХ: у планов счетов/видов расчёта состав предопределённых и свойства кода
+# другие — их проверка будет отдельной.
+if ($versionRank -ge 219 -and $childObjNode) {
+	$check21Count = 0
+	$check21Ok = $true
+	foreach ($c21Child in $childObjNode.ChildNodes) {
+		if ($script:stopped) { break }
+		if ($c21Child.NodeType -ne 'Element') { continue }
+		$c21Type = $c21Child.LocalName
+		if ($c21Type -notin @('Catalog','ChartOfCharacteristicTypes')) { continue }
+		if (-not $childTypeDirMap.ContainsKey($c21Type)) { continue }
+		$c21Name = $c21Child.InnerText.Trim()
+		if (-not $c21Name) { continue }
+		$c21Dir = Join-Path $configDir $childTypeDirMap[$c21Type]
+		$c21ObjFile = Join-Path $c21Dir "$c21Name.xml"
+		$c21PdFile = Join-Path (Join-Path (Join-Path $c21Dir $c21Name) "Ext") "Predefined.xml"
+		if (-not (Test-Path -LiteralPath $c21ObjFile) -or -not (Test-Path -LiteralPath $c21PdFile)) { continue }
+		if (-not (Test-ObjectAdopted $c21Type $c21Name)) { continue }
+
+		$check21Count++
+		$c21Map = Get-MdElementMap $c21ObjFile "$c21Type.$c21Name"
+		$c21El = $c21Map["$c21Type.$c21Name"]
+		if (-not $c21El) { continue }
+		$c21States = Get-MdPropStates $c21El
+		$c21StateKey = @($c21States.Keys | Where-Object { $_ -ieq 'Predefined' })[0]
+		$c21Shown = if ($c21StateKey) { $c21States[$c21StateKey] } else { '(missing)' }
+		if ($c21Shown -cne 'Extended') {
+			Report-Error "21. $c21Type.${c21Name}: Ext/Predefined.xml is present, but <xr:PropertyState> for Predefined is $c21Shown (expected Extended) — the platform refuses to apply the extension («… отключать контролируемость данного свойства недопустимо»). Run /meta-edit add-predefined"
+			$check21Ok = $false
+		}
+		$c21Props = $c21El.SelectSingleNode("*[local-name()='Properties']")
+		$c21Need = if ($c21Type -eq 'Catalog') { @('CodeLength','CodeType','CodeAllowedLength') } else { @('CodeLength','CodeAllowedLength') }
+		$c21Missing = @()
+		foreach ($c21Prop in $c21Need) {
+			$c21PropNode = if ($c21Props) { $c21Props.SelectSingleNode("*[local-name()='$c21Prop']") } else { $null }
+			if (-not $c21PropNode -or -not $c21PropNode.InnerText.Trim()) { $c21Missing += $c21Prop }
+		}
+		if ($c21Missing.Count -gt 0) {
+			Report-Error "21. $c21Type.${c21Name}: Ext/Predefined.xml is present, but Properties does not declare $($c21Missing -join ', ') — declare the source values with /meta-edit modify-property"
+			$check21Ok = $false
+		}
+		$c21PdDoc = New-Object System.Xml.XmlDocument
+		try { $c21PdDoc.Load($c21PdFile) } catch { continue }
+		$c21Bad = 0
+		foreach ($c21Item in $c21PdDoc.SelectNodes("//*[local-name()='Item']")) {
+			$c21Has = $false
+			foreach ($c21Gc in $c21Item.ChildNodes) {
+				if ($c21Gc.NodeType -eq 'Element' -and $c21Gc.LocalName -eq 'ExtensionState') { $c21Has = $true; break }
+			}
+			if (-not $c21Has) { $c21Bad++ }
+		}
+		if ($c21Bad -gt 0) {
+			Report-Warn "21. $c21Type.${c21Name}: $c21Bad item(s) in Ext/Predefined.xml have no <ExtensionState> — extension items must be Native"
+			$check21Ok = $false
+		}
+	}
+	if ($check21Count -gt 0 -and $check21Ok) {
+		Report-OK "21. Borrowed predefined: Predefined=Extended and code properties are declared ($check21Count checked)"
+	}
+}
+
+# --- Check 22 (project overlay, 1c-project-template): role rights on non-securable objects (Designer hang!) ---
+# A role granting rights on CommonModule and similar types sends Designer
+# /LoadConfigFromFiles into an infinite CPU loop with no error and empty /Out
+# (verified on 8.3.27 / 8.5.1, incident 2026-07-08).
+$forbiddenRightsTypes = @(
+	"Enum","CommonModule","DefinedType","CommonPicture","CommonTemplate",
+	"Language","FunctionalOption","FunctionalOptionsParameter",
+	"EventSubscription","ScheduledJob","StyleItem","Style","Role"
+)
+$check22Ok = $true
+$rightsChecked = 0
+$rolesDir = Join-Path $configDir "Roles"
+if (Test-Path $rolesDir) {
+	foreach ($rf in (Get-ChildItem -Path $rolesDir -Recurse -Filter "Rights.xml" | Sort-Object FullName)) {
+		$rel = $rf.FullName.Substring($configDir.Length + 1)
+		try {
+			[xml]$rdoc = Get-Content $rf.FullName -Raw -Encoding UTF8
+		} catch {
+			Report-Error "22. ${rel}: XML parse failed: $($_.Exception.Message)"
+			$check22Ok = $false
+			continue
+		}
+		foreach ($obj in $rdoc.DocumentElement.ChildNodes) {
+			if ($obj.LocalName -ne "object") { continue }
+			$objName = ""
+			foreach ($c in $obj.ChildNodes) { if ($c.LocalName -eq "name") { $objName = $c.InnerText; break } }
+			if (-not $objName) { continue }
+			$rightsChecked++
+			$objType = $objName.Split(".")[0]
+			if ($objType -in $forbiddenRightsTypes) {
+				Report-Error "22. ${rel}: rights on $objName - '$objType' is not a securable object; Designer hangs in an infinite loop loading such a role"
+				$check22Ok = $false
+			}
+		}
+	}
+}
+if ($check22Ok) {
+	Report-OK "22. Role rights: $rightsChecked object(s), no non-securable types"
+}
+
+# --- Check 23 (project overlay, 1c-project-template): exchange plan content — data objects only ---
+# ExchangePlan content may include only objects that hold data. DataProcessor,
+# Subsystem, Role, HTTPService etc. in Ext/Content.xml cause load failure
+# (explicit on 8.5.1, silent misbehaviour on 8.3.27; incident 2026-07-08).
+$allowedXPlanContentTypes = @(
+	"Constant","Catalog","Document","Sequence",
+	"ChartOfCharacteristicTypes","ChartOfAccounts","ChartOfCalculationTypes",
+	"InformationRegister","AccumulationRegister","AccountingRegister",
+	"CalculationRegister","BusinessProcess","Task"
+)
+$check23Ok = $true
+$xplanItemsChecked = 0
+$xplansDir = Join-Path $configDir "ExchangePlans"
+if (Test-Path $xplansDir) {
+	foreach ($cf in (Get-ChildItem -Path $xplansDir -Recurse -Filter "Content.xml" | Sort-Object FullName)) {
+		$rel = $cf.FullName.Substring($configDir.Length + 1)
+		try {
+			[xml]$cdoc = Get-Content $cf.FullName -Raw -Encoding UTF8
+		} catch {
+			Report-Error "23. ${rel}: XML parse failed: $($_.Exception.Message)"
+			$check23Ok = $false
+			continue
+		}
+		foreach ($md in $cdoc.SelectNodes("//*[local-name()='Metadata']")) {
+			$mdName = $md.InnerText
+			if (-not $mdName) { continue }
+			$xplanItemsChecked++
+			$mdType = $mdName.Split(".")[0]
+			if ($mdType -notin $allowedXPlanContentTypes) {
+				Report-Error "23. ${rel}: '$mdName' cannot be exchange plan content - '$mdType' is not a data object type"
+				$check23Ok = $false
+			}
+		}
+	}
+}
+if ($check23Ok) {
+	Report-OK "23. ExchangePlan content: $xplanItemsChecked item(s), data objects only"
+}
+
+if ($script:stopped) { & $finalize; exit 1 }
 
 # --- Final output ---
 & $finalize

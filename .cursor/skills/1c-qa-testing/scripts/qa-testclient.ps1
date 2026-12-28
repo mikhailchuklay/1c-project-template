@@ -37,7 +37,7 @@ param(
     # Name of the environment variable that holds the 1C password; never the password itself.
     [string]$PasswordEnv,
     [switch]$Hidden,
-    # Platform version, e.g. 8.3.27.2130; the newest installed one by default.
+    # Optional exact version. Prefer the configured installation, then the newest standard one.
     [string]$Version,
     # capture: PNG path; default %TEMP%\mcp_qa_testclient\<port>-<time>.png
     [string]$Out,
@@ -431,28 +431,109 @@ function Get-Listener {
     Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue | Select-Object -First 1
 }
 
+function Read-QaLogTail([string]$Path, [int]$TailLines = 5) {
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return '' }
+    $bytes = [System.IO.File]::ReadAllBytes($Path)
+    if ($bytes.Length -eq 0) { return '' }
+    if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
+        $text = [System.Text.Encoding]::UTF8.GetString($bytes, 3, $bytes.Length - 3)
+    } elseif ($bytes.Length -ge 2 -and $bytes[0] -eq 0xFF -and $bytes[1] -eq 0xFE) {
+        $text = [System.Text.Encoding]::Unicode.GetString($bytes, 2, $bytes.Length - 2)
+    } else {
+        try {
+            $text = (New-Object System.Text.UTF8Encoding($false, $true)).GetString($bytes)
+        } catch {
+            $text = [System.Text.Encoding]::GetEncoding(1251).GetString($bytes)
+        }
+    }
+    $lines = @($text -split "`r?`n" | Where-Object { $_ -ne '' })
+    if ($lines.Count -gt $TailLines) { $lines = $lines[($lines.Count - $TailLines)..($lines.Count - 1)] }
+    return ($lines -join ' ')
+}
+
+function Resolve-QaPath([string]$Value, [string]$ParamName, [switch]$UnwrapFileConn) {
+    if (-not $Value) { return $Value }
+    $v = $Value.Trim()
+    if ($v.Length -ge 2 -and $v[0] -eq $v[-1] -and ($v[0] -eq '"' -or $v[0] -eq "'")) {
+        $v = $v.Substring(1, $v.Length - 2).Trim()
+    }
+    if ($UnwrapFileConn -and $v -match '^(?i)File\s*=') {
+        if ($v -match '^(?i)File\s*=\s*"([^"]+)"\s*;?$') {
+            $v = $Matches[1].Trim()
+        } elseif ($v -match '^(?i)File\s*=\s*([^;"'']+)\s*;?$') {
+            $v = $Matches[1].Trim()
+        } else {
+            throw "$ParamName expects a file infobase directory path (or bare File=`"...`"), not a compound connection string: $Value"
+        }
+    }
+    if ($v -match '^[A-Za-z]:(?![\\/])') {
+        throw "$ParamName is relative to the current directory of drive $($v.Substring(0, 2)) ($Value) - pass a full path"
+    }
+    if ($v.Contains('"')) {
+        throw "$ParamName contains a quote character: $Value"
+    }
+    if ($v -notmatch '^([A-Za-z]:[\\/]|[\\/]{2})') {
+        $baseDir = (Get-Location).ProviderPath
+        $joined = if ($v -match '^[\\/]') { [System.IO.Path]::GetPathRoot($baseDir).TrimEnd('\', '/') + $v } else { [System.IO.Path]::Combine($baseDir, $v) }
+        $v = [System.IO.Path]::GetFullPath($joined)
+    }
+    while ($v.Length -gt 3 -and ($v[-1] -eq '\' -or $v[-1] -eq '/')) { $v = $v.Substring(0, $v.Length - 1) }
+    return $v
+}
+
 function Find-Client {
+    $settingsHelper = Join-Path $PSScriptRoot '..\..\1c-metadata-manage\tools\_common\DevEnv.ps1'
+    if (Test-Path -LiteralPath $settingsHelper -PathType Leaf) {
+        . $settingsHelper
+        $platformPath = Get-1CDevEnvValue 'PLATFORM_PATH'
+        if ($platformPath) {
+            if (-not (Split-Path -Path $platformPath -IsAbsolute)) {
+                $platformPath = Join-Path (Split-Path -Parent (Find-1CDevEnvFile)) $platformPath
+            }
+            $platformPath = $platformPath.TrimEnd('\', '/')
+            $client = Get-Item -LiteralPath (Join-Path $platformPath 'bin\1cv8c.exe') -ErrorAction SilentlyContinue
+            if ($client -is [IO.FileInfo]) {
+                $parsed = $null
+                if (-not [version]::TryParse($client.VersionInfo.FileVersion, [ref]$parsed)) {
+                    [void][version]::TryParse($client.Directory.Parent.Name, [ref]$parsed)
+                }
+                if (-not $Version -or $parsed -eq [version]$Version) {
+                    return [pscustomobject]@{ Version = $parsed; Exe = $client.FullName }
+                }
+            }
+        }
+    }
     $found = foreach ($root in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) {
         if (-not $root) { continue }
-        Get-ChildItem -Path (Join-Path $root '1cv8') -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+        Get-ChildItem -LiteralPath (Join-Path $root '1cv8') -Directory -ErrorAction SilentlyContinue | ForEach-Object {
             $parsed = $null
             $exe = Join-Path $_.FullName 'bin\1cv8c.exe'
-            if ([version]::TryParse($_.Name, [ref]$parsed) -and (Test-Path -LiteralPath $exe)) {
+            if ([version]::TryParse($_.Name, [ref]$parsed) -and (Test-Path -LiteralPath $exe -PathType Leaf)) {
                 [pscustomobject]@{ Version = $parsed; Exe = $exe }
             }
         }
     }
     if ($Version) { $found = $found | Where-Object { $_.Version -eq [version]$Version } }
     $pick = $found | Sort-Object Version -Descending | Select-Object -First 1
-    if (-not $pick) { throw "1cv8c.exe $Version not found under Program Files\1cv8" }
+    if (-not $pick) { throw "1cv8c.exe $Version not found in the configured installation or under Program Files\1cv8" }
     return $pick
 }
 
 function Start-TestClient {
     if (-not $Base -and -not $Server) { throw 'Pass -Base <file infobase> or -Server <server\infobase>' }
+    if ($Base) {
+        $Base = Resolve-QaPath $Base '-Base' -UnwrapFileConn
+    }
+    if ($Server) {
+        $Server = $Server.Trim()
+        if ($Server.Length -ge 2 -and $Server[0] -eq $Server[-1] -and ($Server[0] -eq '"' -or $Server[0] -eq "'")) {
+            $Server = $Server.Substring(1, $Server.Length - 2).Trim()
+        }
+        if ($Server.Contains('"')) { throw "-Server contains a quote character: $Server" }
+    }
     if ($Execute) {
+        $Execute = Resolve-QaPath $Execute '-Execute'
         if (-not (Test-Path -LiteralPath $Execute -PathType Leaf)) { throw "External file not found: $Execute" }
-        $Execute = [IO.Path]::GetFullPath($Execute)
     }
     $state = Read-State
     if ($state) {
@@ -464,17 +545,17 @@ function Start-TestClient {
 
     $client = Find-Client
     $arguments = @('ENTERPRISE')
-    if ($Base) { $arguments += "/F`"$Base`"" } else { $arguments += "/S`"$Server`"" }
-    if ($User) { $arguments += "/N`"$User`"" }
+    if ($Base) { $arguments += "/F `"$Base`"" } else { $arguments += "/S `"$Server`"" }
+    if ($User) { $arguments += "/N`"$($User.Replace('"', '""'))`"" }
     if ($PasswordEnv) {
         $password = [Environment]::GetEnvironmentVariable($PasswordEnv)
-        if ($password) { $arguments += "/P`"$password`"" }
+        if ($password) { $arguments += "/P`"$($password.Replace('"', '""'))`"" }
     }
-    New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
+    [void][System.IO.Directory]::CreateDirectory($StateDir)
     # Start-up errors (licence, sign-in) are not shown with /DisableStartupDialogs; 1C writes them here.
     $log = Join-Path $StateDir "$Port.log"
     $arguments += @('/TestClient', "-TPort$Port", '/DisableStartupDialogs', '/DisableStartupMessages', "/Out `"$log`"")
-    if ($Execute) { $arguments += "/Execute`"$Execute`"" }
+    if ($Execute) { $arguments += "/Execute `"$Execute`"" }
     $workDir = Split-Path -Parent $client.Exe
 
     $desktop = ''
@@ -484,11 +565,12 @@ function Start-TestClient {
         $desktopHandle = [QaTestClientNative]::OpenHiddenDesktop($desktop)
     }
     try {
+        $argLine = $arguments -join ' '
         if ($Hidden) {
-            $commandLine = "`"$($client.Exe)`" " + ($arguments -join ' ')
+            $commandLine = "`"$($client.Exe)`" $argLine"
             $processId = [QaTestClientNative]::Spawn($desktop, $commandLine, $workDir)
         } else {
-            $processId = (Start-Process -FilePath $client.Exe -ArgumentList $arguments -WorkingDirectory $workDir -PassThru).Id
+            $processId = (Start-Process -FilePath $client.Exe -ArgumentList $argLine -WorkingDirectory $workDir -PassThru).Id
         }
         $state = [ordered]@{
             pid = $processId; port = $Port; hidden = [bool]$Hidden; desktop = $desktop
@@ -520,7 +602,7 @@ function Start-TestClient {
         $ready = $false
         while ((Get-Date) -lt $deadline) {
             if (-not (Test-Alive $processId)) {
-                $message = if (Test-Path -LiteralPath $log) { (Get-Content -LiteralPath $log -Tail 5) -join ' ' } else { '' }
+                $message = Read-QaLogTail $log 5
                 Stop-Watchdog $state
                 Remove-Item -LiteralPath $StateFile -Force -ErrorAction SilentlyContinue
                 throw "The client exited during start-up. $message"
@@ -557,10 +639,13 @@ function Save-Capture {
     }
     if (-not $Out) {
         $dir = Join-Path $env:TEMP 'mcp_qa_testclient'
-        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        [void][System.IO.Directory]::CreateDirectory($dir)
         $Out = Join-Path $dir ("{0}-{1}.png" -f $Port, (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    } else {
+        $Out = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine((Get-Location).ProviderPath, $Out))
+        $outParent = Split-Path -Parent $Out
+        if ($outParent) { [void][System.IO.Directory]::CreateDirectory($outParent) }
     }
-    $Out = [IO.Path]::GetFullPath($Out)
     # 8.5 must not be painted while maximised; the version comes from the client's executable.
     $exe = (Get-Process -Id $processId -ErrorAction SilentlyContinue).Path
     $fileVersion = $null

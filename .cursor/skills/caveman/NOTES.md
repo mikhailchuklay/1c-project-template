@@ -39,7 +39,7 @@ Good: «Какой `РежимСовместимости`? От него зав�
 
 The skill loads into almost every development session under `CAVEMAN=auto`, so it was cut from ~10 KB to ≤4 KB and its description to ≤300 B (`tools/validate-rules.ps1` description budget). The rules kept their meaning; the illustrations and owner pointers below moved here.
 
-- **Canon of the setting** — `.cursor/rules/dev-standards-env.mdc → "CAVEMAN — caveman auto-activation"`; toggle — `.cursor/commands/caveman.md`.
+- **Canon of the setting** — `.cursor/rules/dev-standards-env-process.mdc → "CAVEMAN — caveman auto-activation"`; toggle — `.cursor/commands/caveman.md`.
 - **`auto` scope, long form.** On: writing / editing BSL, metadata XML, forms; refactoring; bug fixing; shell, deploy, infobase loads; lint / syntax triage; short technical Q&A. Off: PRDs, specifications, OpenSpec artifacts, user / admin docs, codemaps, API references, code / architecture / rule review, audit reports, handoffs, summaries and explanations longer than a couple of sentences, "why" / "compare" / "trade-offs" answers.
 - **Force phrases, full list.** On: "caveman please", "как пещерный", "use caveman", "be brief", "коротко", "меньше токенов", `/caveman`. Off: "stop caveman", "normal mode", "обычный режим". Example of a non-trigger: «что делает caveman?». Level commands tolerate case and trailing punctuation (`/caveman Ultra.`).
 - **Drop — Russian examples.** Filler: «просто», «в целом», «фактически», «по сути», «так сказать». Pleasantries: «конечно», «безусловно», «с радостью помогу», «хороший вопрос». Hedging: «возможно», «вероятно», «как правило», «скорее всего». Meta-narration: «сейчас я сделаю…», «далее я расскажу…», «подытоживая, …».

@@ -83,7 +83,7 @@ python3 tools/dsh-setup.py --apply
 | папка проекта | `$DSH_HOME/storages/workspace.json` | проект в списке рабочих областей; пока DSH запущен, шаг пропускается — закройте DSH и повторите |
 | `.cursor/rules/*.mdc`, команды, скиллы | хранилище DSH (штатный импорт `context-import --source=cursor`) | DSH не подключает `.mdc` по `alwaysApply`/`globs` сам |
 
-`AGENTS.md`, `USER-RULES.md` и `LLM-RULES.md` DSH читает сам. Слэш-команды Cursor, которых у DSH нет, агент выполняет по файлу `.cursor/commands/<имя>.md` (`AGENTS.md` → «Path convention»). `/updaterules` (`tools/update-from-template.sh`) после синхронизации обновляет импорт правил (`--import-only`, отключить — `--no-dsh-import`); на машине без DSH шаг пропускается. Профиль модели DeepSeek V4 — `/rulesmodel deepseek4`.
+`AGENTS.md`, `USER-RULES.md` и `LLM-RULES.md` DSH читает сам. Слэш-команды Cursor, которых у DSH нет, агент выполняет по файлу `.cursor/commands/<имя>.md` (`AGENTS.md` → «Path convention»). `/updaterules` (`tools/update-from-template.sh`) после синхронизации обновляет импорт правил (`--import-only`, отключить — `--no-dsh-import`); на машине без DSH шаг пропускается. Профиль модели DeepSeek V4 — `/rulesmodel deepseekglmqwen` (прежнее `deepseek4` принимается).
 
 Не запускайте в проекте шаблона `/rules1c deploy` DSH: он раскладывает канон ai_rules_1c заново (`.dsh/rules-1c`, `.dsh/commands-1c`) и заменяет `AGENTS.md` указателем, без оверлеев шаблона. По `.ai-rules.json` (канон разложен для Cursor) DSH сам откажется обновлять.
 

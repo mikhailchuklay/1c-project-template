@@ -245,6 +245,38 @@ step "Sync .cursor/skills (exclude Platform Tools)"; sync_tree .cursor/skills "$
 step "Sync .cursor/agents";   sync_tree .cursor/agents
 step "Sync .cursor/commands"; sync_tree .cursor/commands
 
+# Хуки Cursor. Скрипты шаблона лежат в своём каталоге .cursor/hooks/1c-rules: файлы проекта в .cursor/hooks не
+# затрагиваются. Файл .cursor/hooks.json у проекта один на всех, поэтому перезаписывается, только если все его
+# записи вызывают скрипты шаблона; с записями проекта (или пустой) он принадлежит проекту и остаётся как есть.
+HOOKS_JSON=.cursor/hooks.json
+HOOK_COMMAND_RE='"command"[[:space:]]*:[[:space:]]*"([^"\\]|\\.)*"'
+hook_commands() { { grep -oE "$HOOK_COMMAND_RE" "$1" || true; } | sed -E 's/^"command"[[:space:]]*:[[:space:]]*//' | sort -u; }
+
+hooks_json_is_template_owned() {
+	local commands; commands="$(hook_commands "$1")"
+	[[ -n "$commands" ]] || return 1
+	! grep -qE '"prompt"[[:space:]]*:' "$1" || return 1
+	! grep -qvE '^"node \.cursor/hooks/1c-rules/[a-z.-]+( [a-z-]+)?"$' <<<"$commands"
+}
+
+sync_hooks() {
+	local src="$CACHE/$HOOKS_JSON" dst="$PROJECT_ROOT/$HOOKS_JSON" missing
+	if [[ ! -f "$src" ]]; then echo "  no hooks in the template - skipped"; return 0; fi
+	sync_tree .cursor/hooks/1c-rules
+	if [[ ! -e "$dst" ]] || hooks_json_is_template_owned "$dst"; then
+		copy_file "$HOOKS_JSON" && echo "  OK $HOOKS_JSON"
+		return 0
+	fi
+	report "skip $HOOKS_JSON local-differs"
+	missing="$(comm -23 <(hook_commands "$src") <(hook_commands "$dst"))"
+	if [[ -n "$missing" ]]; then
+		warn "$HOOKS_JSON has the project's own hooks - kept. To use the template hooks add their entries manually (template: $src)"
+	else
+		echo "  $HOOKS_JSON has the project's own hooks and the template entries - kept"
+	fi
+}
+step "Sync .cursor/hooks.json and .cursor/hooks/1c-rules"; sync_hooks
+
 if ((!SKIP_AGENTS)); then step "Sync AGENTS.md"; copy_file AGENTS.md && echo "  OK AGENTS.md"; fi
 if ((!SKIP_ENV_EXAMPLE)); then step "Sync .dev.env.example"; copy_file .dev.env.example && echo "  OK .dev.env.example"; fi
 
@@ -402,7 +434,8 @@ fi
 cat <<'EOF'
 
 Preserved (not overwritten):
-  .dev.env, memory.md, USER-RULES.md, .cursor/mcp.json, src/, build/, openspec/specs, openspec/changes
+  .dev.env, memory.md, USER-RULES.md, .cursor/mcp.json, src/, build/, openspec/specs, openspec/changes,
+  .cursor/hooks.json with the project's own hooks, other files in .cursor/hooks
 
 Next:
   1. Diff AGENTS.md / .dev.env.example / .gitattributes if you had local edits.

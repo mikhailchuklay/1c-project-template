@@ -1,7 +1,9 @@
-﻿# template-remove v1.9 — Remove template from 1C object
+﻿# template-remove v1.10 — Remove template from 1C object
 # Source: https://github.com/Nikolay-Shirokov/cc-1c-skills
 # Local: preflight parse, atomic root-XML write and -DryRun / -Force safety gate (refusal
-#   without -Force exits 2) on top of upstream v1.9; PositionalBinding=$false as in every other writing tool
+#   without -Force exits 2) on top of upstream v1.10. As upstream, -Force removes the
+#   template although other files reference it; the plan names those references, and a
+#   failed search is a warning. PositionalBinding=$false as in every other writing tool
 #   (upstream left this one out).
 [CmdletBinding(PositionalBinding=$false)]
 param(
@@ -27,7 +29,7 @@ $ErrorActionPreference = "Stop"
 
 $rootXmlPath = Join-Path $SrcDir "$ObjectName.xml"
 if (-not (Test-Path $rootXmlPath)) {
-	Write-Error "Корневой файл обработки не найден: $rootXmlPath"
+	Write-Error "Root object XML not found: $rootXmlPath"
 	exit 1
 }
 
@@ -37,9 +39,19 @@ $templateMetaPath = Join-Path $templatesDir "$TemplateName.xml"
 $templateDir = Join-Path $templatesDir $TemplateName
 
 if (-not (Test-Path $templateMetaPath)) {
-	Write-Error "Метаданные макета не найдены: $templateMetaPath"
+	Write-Error "Template metadata not found: $templateMetaPath"
 	exit 1
 }
+
+# Каноническое имя макета из метаданных: на Windows аргумент может отличаться регистром и всё
+# равно найти файл, а ссылки ниже сравниваются с учётом регистра.
+$templateNameActual = $TemplateName
+try {
+	$templateMetaDoc = New-Object System.Xml.XmlDocument
+	$templateMetaDoc.Load((Resolve-Path -LiteralPath $templateMetaPath).ProviderPath)
+	$templateMetaName = $templateMetaDoc.SelectSingleNode("/*[local-name()='MetaDataObject']/*[local-name()='Template']/*[local-name()='Properties']/*[local-name()='Name']")
+	if ($templateMetaName -and $templateMetaName.InnerText.Trim() -eq $TemplateName) { $templateNameActual = $templateMetaName.InnerText.Trim() }
+} catch { }
 
 # --- Preflight: parse and modify XML in memory before deleting anything ---
 
@@ -51,11 +63,24 @@ $xmlDoc.Load($rootXmlFull.ProviderPath)
 $nsMgr = New-Object System.Xml.XmlNamespaceManager($xmlDoc.NameTable)
 $nsMgr.AddNamespace("md", "http://v8.1c.ru/8.3/MDClasses")
 
+# Вид и имя объекта: из них строится полная ссылка на макет.
+$typeNode = $null
+foreach ($c in $xmlDoc.DocumentElement.ChildNodes) {
+	if ($c.NodeType -eq [System.Xml.XmlNodeType]::Element) { $typeNode = $c; break }
+}
+if (-not $typeNode) {
+	Write-Error "Cannot determine object kind in $rootXmlPath"
+	exit 1
+}
+$nameNode = $typeNode.SelectSingleNode("md:Properties/md:Name", $nsMgr)
+$objMetaName = if ($nameNode -and $nameNode.InnerText.Trim()) { $nameNode.InnerText.Trim() } else { [System.IO.Path]::GetFileNameWithoutExtension($rootXmlPath) }
+$templateRef = "$($typeNode.LocalName).$objMetaName.Template.$templateNameActual"
+
 # Удалить <Template>TemplateName</Template> из ChildObjects
 $templateNodes = $xmlDoc.SelectNodes("//md:ChildObjects/md:Template", $nsMgr)
 $templateNodeFound = $false
 foreach ($node in $templateNodes) {
-	if ($node.InnerText -eq $TemplateName) {
+	if ($node.InnerText -eq $templateNameActual) {
 		$templateNodeFound = $true
 		$parent = $node.ParentNode
 		# Удалить предшествующий whitespace
@@ -72,15 +97,16 @@ foreach ($node in $templateNodes) {
 	}
 }
 if (-not $templateNodeFound) {
-	Write-Error "Template is not registered in ChildObjects: $TemplateName"
+	Write-Error "Template is not registered in ChildObjects: $templateNameActual"
 	exit 1
 }
 
 # Очистить MainDataCompositionSchema если указывала на этот макет
+$mainDcsCleared = $false
 $mainDCS = $xmlDoc.SelectSingleNode("//md:MainDataCompositionSchema", $nsMgr)
-if ($mainDCS -and $mainDCS.InnerText -match "Template\.$([regex]::Escape($TemplateName))$") {
-	$mainDCS.InnerText = ""
-	Write-Host "[PLAN] Clear MainDataCompositionSchema"
+if ($mainDCS -and $mainDCS.InnerText -match "Template\.$([regex]::Escape($templateNameActual))$") {
+	$mainDCS.IsEmpty = $true   # <Tag/>, как пишет Конфигуратор; InnerText = "" дал бы пару тегов
+	$mainDcsCleared = $true
 }
 
 # Serialize in memory now, so a serialization failure stops before anything is touched.
@@ -113,12 +139,75 @@ $xmlText = [regex]::Replace($xmlText, '(?s)<!\[CDATA\[.*?\]\]>|<!--.*?-->|<\?.*?
 $targetEol = if ([System.IO.File]::ReadAllText($rootXmlFull.ProviderPath) -notmatch "`r`n") { "`n" } else { "`r`n" }
 $xmlText = ($xmlText -replace "`r`n", "`n") -replace "`n", $targetEol
 
+# --- Ссылки на макет из других файлов ---
+#
+# Корень конфигурации — -SrcDir или один из трёх его родителей с Configuration.xml. Без него
+# (внешняя обработка, часть выгрузки) просматривается только каталог самого объекта.
+
+function Get-LongPath([string]$path) {
+	if (-not (Test-Path -LiteralPath $path)) { return "" }
+	return (Get-Item -LiteralPath $path -Force).FullName.TrimEnd('\', '/')
+}
+
+$scanRoot = $null
+$probe = Get-LongPath $SrcDir
+for ($depth = 0; $depth -lt 4 -and $probe; $depth++) {
+	if (Test-Path -LiteralPath (Join-Path $probe "Configuration.xml")) { $scanRoot = $probe; break }
+	$probe = Split-Path $probe
+}
+$configFound = [bool]$scanRoot
+if (-not $scanRoot) { $scanRoot = Get-LongPath $processorDir }
+
+$skipFiles = @((Get-LongPath $rootXmlFull.ProviderPath), (Get-LongPath $templateMetaPath))
+$templateDirPrefix = Get-LongPath $templateDir
+if ($templateDirPrefix) { $templateDirPrefix += [System.IO.Path]::DirectorySeparatorChar }
+$refPattern = '<([A-Za-z0-9_.]+)>' + [regex]::Escape($templateRef) + '</'
+$references = @()
+$scanError = ""
+try {
+foreach ($fp in [System.IO.Directory]::EnumerateFiles($scanRoot, "*.xml", [System.IO.SearchOption]::AllDirectories)) {
+	if ($skipFiles -contains $fp) { continue }
+	if ($templateDirPrefix -and $fp.StartsWith($templateDirPrefix, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+	$rel = $fp.Substring($scanRoot.Length + 1)
+	if ($rel -eq "ConfigDumpInfo.xml") { continue }
+	$content = [System.IO.File]::ReadAllText($fp, [System.Text.Encoding]::UTF8)
+	if (-not $content.Contains($templateRef)) { continue }
+	foreach ($m in [regex]::Matches($content, $refPattern)) {
+		$references += [pscustomobject]@{ Rel = $rel; Tag = $m.Groups[1].Value }
+	}
+}
+} catch { $scanError = $_.Exception.Message }   # поиск справочный: его сбой не мешает удалению
+
 # --- Safety gate ---
 
 Write-Host "Planned changes:"
-Write-Host "  modify: $rootXmlPath (remove ChildObjects/Template '$TemplateName')"
+Write-Host "  modify: $rootXmlPath (remove ChildObjects/Template '$templateNameActual')"
+if ($mainDcsCleared) { Write-Host "  modify: $rootXmlPath (clear MainDataCompositionSchema)" }
 Write-Host "  delete: $templateMetaPath"
-if (Test-Path $templateDir) { Write-Host "  delete: $templateDir (recursive)" }
+if (Test-Path -LiteralPath $templateDir) {
+	$templateFiles = @(Get-ChildItem -LiteralPath $templateDir -Recurse -File -Force | Sort-Object FullName)
+	Write-Host "  delete: $templateDir (recursive, $($templateFiles.Count) file(s))"
+	foreach ($file in $templateFiles) { Write-Host "    $($file.FullName.Substring($templateDirPrefix.Length))" }
+}
+if ($references.Count -gt 0) {
+	Write-Host "[WARN] Found $($references.Count) reference(s) to $templateRef from other files:"
+	foreach ($grp in ($references | Group-Object { "$($_.Rel)|$($_.Tag)" } | Sort-Object Name)) {
+		$suffix = if ($grp.Count -gt 1) { " x$($grp.Count)" } else { "" }
+		Write-Host "  [unresolved] $($grp.Group[0].Rel) <$($grp.Group[0].Tag)>$suffix"
+	}
+	if ($Force) {
+		Write-Host "[WARN] -Force: these references will NOT be modified and will remain broken."
+	} else {
+		Write-Host "  -Force would remove the template but would NOT fix these references; they would remain broken."
+	}
+} elseif ($configFound -and -not $scanError) {
+	Write-Host "[OK] No references from other files."
+}
+if ($scanError) { Write-Host "[WARN] The reference search did not finish, the list may be incomplete: $scanError" }
+if (-not $configFound) {
+	Write-Host "[WARN] Configuration.xml not found within three levels above -SrcDir: only $scanRoot was checked for references."
+}
+Write-Host "[INFO] XML references only; BSL calls (e.g. ПолучитьМакет) are not scanned."
 
 if ($DryRun) {
 	Write-Host "[DRY-RUN] No files changed."
@@ -132,14 +221,30 @@ if (-not $Force) {
 
 # Write a temporary file first and move it over the root XML: the registration
 # change is committed atomically before any template file is deleted.
+$__winFs = Join-Path $PSScriptRoot '../../_common/WindowsFs.ps1'
+$__hasWinFs = Test-Path -LiteralPath $__winFs
+if ($__hasWinFs) { . $__winFs }
+
 $tempRootXml = $rootXmlFull.ProviderPath + ".remove-template.tmp"
 [System.IO.File]::WriteAllText($tempRootXml, $xmlText, $encBom)
-Move-Item -LiteralPath $tempRootXml -Destination $rootXmlFull.ProviderPath -Force
+if ($__hasWinFs) {
+	Move-1CPathWithLockDiag -Source $tempRootXml -Destination $rootXmlFull.ProviderPath -Force -Operation 'обновление корневого XML-файла объекта'
+} else {
+	Move-Item -LiteralPath $tempRootXml -Destination $rootXmlFull.ProviderPath -Force
+}
 
-if (Test-Path $templateDir) {
-	Remove-Item -Path $templateDir -Recurse -Force
+if (Test-Path -LiteralPath $templateDir) {
+	if ($__hasWinFs) {
+		Remove-1CPathWithLockDiag -Path $templateDir -Recurse -Operation 'удаление каталога макета'
+	} else {
+		Remove-Item -LiteralPath $templateDir -Recurse -Force
+	}
 	Write-Host "[OK] Removed directory: $templateDir"
 }
-Remove-Item -Path $templateMetaPath -Force
+if ($__hasWinFs) {
+	Remove-1CPathWithLockDiag -Path $templateMetaPath -Operation 'удаление XML-файла макета'
+} else {
+	Remove-Item -LiteralPath $templateMetaPath -Force
+}
 Write-Host "[OK] Removed file: $templateMetaPath"
-Write-Host "[OK] Template $TemplateName removed from $rootXmlPath"
+Write-Host "[OK] Template $templateNameActual removed from $rootXmlPath"
