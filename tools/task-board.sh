@@ -8,21 +8,25 @@
 # Что лежит на доске:
 #   tasks   очередь работ и карточка задачи: issue, приоритет, архитектор-сессия, исполнитель
 #           (контейнер/харнес), стенд/база, состояние; круги ревью, прогоны агента, время,
-#           токены и $ агента (если известны), хотфиксы после релиза, заметки;
+#           токены и $ агента (если известны), хотфиксы после релиза, заметки; состояние агента
+#           по последней проверке архитектора (check): что делает, с какого времени ждёт;
 #   stands  занятость стендов и временных копий: IB id, публикации, кто держит, с какого времени.
 #
 # Заменяет согласование стенда сообщениями между сессиями: перед запуском агента и загрузкой
 # на стенд — `list`, затем `claim`; после — `release`.
 #
 # Переменные: TASK_BOARD_FILE — другой путь к файлу доски (для проверки на копии);
-#   AGENT_SSH_HOST (по умолчанию dev-workplaces-via-services), AGENT_EXEC_USER (dev) — для команды usage.
+#   AGENT_SSH_HOST (по умолчанию dev-workplaces-via-services), AGENT_EXEC_USER (dev) — для команд usage и check;
+#   TASK_BOARD_CHECK_STALE_MIN — через сколько минут без проверки агента list пишет «ПРОВЕРЬ АГЕНТА» (20).
 set -euo pipefail
 
 usage() {
 	cat <<'EOF'
 Использование: tools/task-board.sh <команда> [аргументы]
 
-  list [--all] [--json]          очередь (без закрытых, --all — все) и занятость стендов
+  list [--all] [--json]          очередь (без закрытых, --all — все) и занятость стендов; у задач в работе —
+                                 состояние агента по последней проверке (check): «ждёт (review) с …» и
+                                 «ПРОВЕРЬ АГЕНТА», если проверки не было дольше 20 минут
   set <issue> поле=значение…     создать/изменить задачу; поля:
                                  title priority architect executor harness model stand ib state
                                  pr release tokens cost_usd note
@@ -37,6 +41,11 @@ usage() {
                                  забрать расход агента (usage из agent-status.json задачи в контейнере:
                                  номер N -> dev-agent<N>) в tokens/cost_usd/api_equiv_usd; задач у issue
                                  может быть несколько — суммируются; --file — локальный agent-status.json
+  check <issue> <контейнер> <задача> [--file путь]
+                                 проверка агента: записать на доску его состояние из agent-status.json
+                                 (state, с какого времени — updated_at) и время проверки; печатает строку
+                                 «агент: …». Запускать при каждой проверке агента (docs/headless-agent.md,
+                                 «Наблюдение за агентом»); --file — локальный agent-status.json
   version reserve <issue> [--patch] [--from X.Y.Z.W] [--first X.Y.Z.W] [--ttl часы] [--branch ветка]
                                  слот слияния и номер выпуска: следующий от последнего тега в origin
                                  (MINOR, --patch — PATCH; --from — хотфикс от указанного выпуска;
@@ -81,6 +90,12 @@ TASK_FIELDS = {"title", "priority", "architect", "executor", "harness", "model",
                "pr", "release", "tokens", "cost_usd", "api_equiv_usd", "note"}
 STATES = {"queued", "working", "question", "review", "accepted", "released", "closed"}
 COUNTERS = {"review_rounds", "agent_runs", "hotfixes"}
+WATCHED_STATES = {"working", "question", "review"}  # состояния задачи, при которых агента проверяют
+AGENT_WAITING = {"question", "review", "error"}  # агент остановился и ждёт архитектора
+try:
+    CHECK_STALE_MIN = int(os.environ.get("TASK_BOARD_CHECK_STALE_MIN") or 20)
+except ValueError:
+    CHECK_STALE_MIN = 20
 
 
 def now():
@@ -257,6 +272,40 @@ def cmd_release(args):
             print(f"{name}: свободен")
 
 
+def parse_stamp(stamp):
+    """Отметка времени доски (ISO со смещением) или agent-status.json (UTC, «…Z»); None — не разобрать."""
+    try:
+        when = dt.datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    return when if when.tzinfo else when.replace(tzinfo=dt.timezone.utc)
+
+
+def ago(stamp):
+    """«N мин» или «N.N ч» от отметки до текущего времени; None — отметки нет."""
+    when = parse_stamp(stamp)
+    if when is None:
+        return None
+    minutes = max(0, (dt.datetime.now().astimezone() - when).total_seconds() / 60)
+    return minutes, (f"{minutes:.0f} мин" if minutes < 90 else f"{minutes / 60:.1f} ч")
+
+
+def agent_note(t):
+    """Состояние агента по последней проверке: что делает, с какого времени ждёт, давно ли проверяли."""
+    watched = t.get("state") in WATCHED_STATES
+    checked = ago(t.get("agent_checked_at"))
+    if checked is None:
+        return "агент: ПРОВЕРЬ АГЕНТА — на доске нет ни одной проверки (check)" if watched else ""
+    state, since = t.get("agent_state") or "?", ago(t.get("agent_since"))
+    what = f"ждёт ({state})" if state in AGENT_WAITING else state
+    if since:
+        what += f" с {t['agent_since']}, {since[1]}"
+    note = f"агент: {what}; проверен {checked[1]} назад"
+    if watched and checked[0] > CHECK_STALE_MIN:
+        note += " — ПРОВЕРЬ АГЕНТА"
+    return note
+
+
 def fmt_task(t):
     return (f"#{t['issue']:<5} p{t.get('priority', '-')!s:<3} {t.get('state', ''):<9} "
             f"исп={t.get('executor', '—')}/{t.get('harness', '—')}{('/' + t['model']) if t.get('model') else ''} стенд={t.get('stand', '—')} "
@@ -276,6 +325,8 @@ def cmd_list(args):
         print("Очередь:" if tasks else "Очередь: пусто")
         for t in tasks:
             print("  " + fmt_task(t))
+            if agent_note(t):
+                print("         " + agent_note(t))
         print("Стенды и временные копии:" if data["stands"] else "Стенды: нет записей")
         for name, s in sorted(data["stands"].items()):
             who = f"занят {s['holder']} с {s.get('since')} (issue {s.get('issue') or '—'})" if s.get("holder") else "свободен"
@@ -368,14 +419,13 @@ def container_name(c):
     return f"dev-agent{c}" if c.isdigit() else f"dev-agent-{c}"
 
 
-def cmd_usage(args):
-    opts, rest = parse_opts(args)
-    if len(rest) != 3:
-        die("usage <issue> <контейнер> <задача> [--file путь]")
-    issue, cont, task = rest
-    if opts.get("file"):
-        raw = open(opts["file"], encoding="utf-8").read()
+def agent_status(cont, task, file=None):
+    """agent-status.json задачи агента: из локального файла или из контейнера по ssh (только чтение)."""
+    if file:
+        raw = open(file, encoding="utf-8").read()
     else:
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", task) or not re.fullmatch(r"[a-z0-9-]+", cont):
+            die("Недопустимое имя задачи или контейнера")
         host = os.environ.get("AGENT_SSH_HOST", "dev-workplaces-via-services")
         user = os.environ.get("AGENT_EXEC_USER", "dev")
         path = f"/home/{user}/tasks/{task}/agent-status.json"
@@ -385,7 +435,40 @@ def cmd_usage(args):
         if r.returncode != 0:
             die(f"Не прочитан {path} в {container_name(cont)}: {r.stderr.strip()[:200]}", 1)
         raw = r.stdout
-    u = json.loads(raw).get("usage")
+    try:
+        status = json.loads(raw)
+    except ValueError:
+        die(f"agent-status.json задачи {task} не разобран", 1)
+    if not isinstance(status, dict):
+        die(f"agent-status.json задачи {task} не разобран", 1)
+    return status
+
+
+def cmd_check(args):
+    opts, rest = parse_opts(args)
+    if len(rest) != 3:
+        die("check <issue> <контейнер> <задача> [--file путь]")
+    issue, cont, task = rest
+    status = agent_status(cont, task, opts.get("file"))
+    state = status.get("state")
+    if not state:
+        die(f"В статусе задачи {task} нет state", 1)
+    with Board(True) as data:
+        t = task_of(data, issue, create=False)
+        if t.get("agent_state") != state or t.get("agent_task") != task:
+            t.setdefault("log", []).append({"at": now(), "event": "agent",
+                                            "note": f"{task}: {state} с {status.get('updated_at') or '?'}"})
+        t.update({"agent_task": task, "agent_state": state, "agent_since": status.get("updated_at") or "",
+                  "agent_checked_at": now()})
+        print(f"#{t['issue']} {agent_note(t)}")
+
+
+def cmd_usage(args):
+    opts, rest = parse_opts(args)
+    if len(rest) != 3:
+        die("usage <issue> <контейнер> <задача> [--file путь]")
+    issue, cont, task = rest
+    u = agent_status(cont, task, opts.get("file")).get("usage")
     if not isinstance(u, dict):
         die(f"В статусе задачи {task} нет usage (прогоны до образа с учётом токенов не считаются)", 1)
     with Board(True) as data:
@@ -554,7 +637,7 @@ def main(argv):
     cmd, args = argv[0], argv[1:]
     handlers = {"list": cmd_list, "set": cmd_set, "inc": cmd_inc, "claim": cmd_claim,
                 "release": cmd_release, "card": cmd_card, "scorecard": cmd_scorecard, "usage": cmd_usage,
-                "version": cmd_version}
+                "check": cmd_check, "version": cmd_version}
     if cmd == "path":
         print(PATH)
         return

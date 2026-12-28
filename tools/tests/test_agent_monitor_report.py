@@ -57,13 +57,14 @@ class Report(unittest.TestCase):
         self.task("t-live", "working", 30 * 24, pid=os.getpid())
         self.task("t-fresh-question", "question", 1, message="Какой вариант?")
         self.task("t-done", "committed", 400)
-        self.task("t-review", "review", 400)
+        self.task("t-review", "review", 0)
         rc, out = self.report()
         self.assertEqual(rc, 0, out)
         self.assertIn("== dev-agent1", out)
         self.assertIn("ИТОГО       замечаний: 0", out)
         self.assertNotIn("ЗАВИСЛА", out)
         self.assertNotIn("БЕЗ ОТВЕТА", out)
+        self.assertNotIn("ЖДЁТ РЕВЬЮ", out)
         self.assertIn("ДИСК", out)
 
     def test_working_without_process(self):
@@ -83,6 +84,18 @@ class Report(unittest.TestCase):
         self.assertNotIn("t-new", out)
         rc, out = self.report("--question-hours", "1")
         self.assertIn("t-new", out)
+
+    def test_old_review(self):
+        """Агент сдал и стоит: review старше порога — замечание с временем, с которого он ждёт (#201)."""
+        self.task("t-waits", "review", 10)
+        self.task("t-just", "review", 0)
+        rc, out = self.report()
+        self.assertEqual(rc, 4, out)
+        self.assertRegex(out, r"ЖДЁТ РЕВЬЮ\s+t-waits\s+review 10 ч, с \d{4}-\d\d-\d\dT")
+        self.assertNotIn("t-just", out)
+        rc, out = self.report("--review-hours", "24")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("t-waits", out)
 
     def test_disk_warning(self):
         res = subprocess.run(["bash", str(TOOL), "--report", "--disk-stop-gb", "100000000", "1"], env=self.env,

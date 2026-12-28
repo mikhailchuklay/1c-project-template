@@ -21,6 +21,7 @@
 # Отчёт по контейнерам (--report) — то, чего не видно из ожидания одной задачи (#166):
 #   ЗАВИСЛА   задача в working, а процесса агента (pid из agent-status.json) нет;
 #   БЕЗ ОТВЕТА задача в question дольше порога (--question-hours, по умолчанию 4 часа);
+#   ЖДЁТ РЕВЬЮ задача в review дольше порога (--review-hours, по умолчанию 1 час): агент сдал и стоит (#201);
 #   ДИСК      свободное место на диске данных контейнера (~/tasks, ~/work): предупреждение, когда до порога
 #             остановки (--disk-stop-gb, по умолчанию 20 ГБ — workspace-hygiene) осталось меньше 10 ГБ.
 # Запускать перед выдачей задачи и раз в день вместе с tools/agent-tasks-audit.sh.
@@ -34,7 +35,7 @@ set -uo pipefail
 usage() {
 	cat <<EOF
 Использование: $0 [--once | --exit-on-idle] <контейнер> <task> [idle-минуты] [рабочее-дерево]
-               $0 --report [--question-hours N] [--disk-stop-gb N] <контейнер>...
+               $0 --report [--question-hours N] [--review-hours N] [--disk-stop-gb N] <контейнер>...
   контейнер       номер контейнера агента: 1, 2, 3 (контейнер dev-agent<N>) или полное имя
   task            идентификатор задачи agent-state
   idle-минуты     порог предупреждения IDLE, по умолчанию 25
@@ -43,14 +44,16 @@ usage() {
   --once          один замер, вывод «state возраст процессы», без ожидания
   --exit-on-idle  выйти с кодом 3 при первом IDLE (по умолчанию — предупредить и ждать дальше)
   --report        отчёт по контейнерам вместо ожидания задачи: задачи в working без процесса агента,
-                  задачи в question без ответа дольше порога, свободное место на диске данных
+                  задачи в question без ответа и в review без ревью дольше порога, свободное место
+                  на диске данных
   --question-hours N  порог «question без ответа», часов (по умолчанию 4)
+  --review-hours N    порог «review без ответа архитектора», часов (по умолчанию 1)
   --disk-stop-gb N    порог остановки записи на диск, ГБ (по умолчанию 20); предупреждение — когда
                       свободного места меньше порога плюс 10 ГБ
 
 Коды возврата: 0 — задача в review/question/error/committed; 3 — IDLE (с --exit-on-idle);
 1 — ssh fail при --once; 2 — ошибка аргументов.
-С --report: 0 — замечаний нет; 4 — есть зависшие задачи или мало места; 1 — нет связи с контейнером.
+С --report: 0 — замечаний нет; 4 — есть зависшие или ждущие задачи либо мало места; 1 — нет связи с контейнером.
 
 Переменные окружения:
   AGENT_SSH_HOST          ssh-алиас хоста контейнеров (по умолчанию dev-workplaces-via-services)
@@ -65,6 +68,7 @@ ONCE=0
 EXIT_ON_IDLE=0
 REPORT=0
 QUESTION_HOURS=4
+REVIEW_HOURS=1
 DISK_STOP_GB=20
 while [[ "${1:-}" == -* ]]; do
 	case "$1" in
@@ -72,6 +76,7 @@ while [[ "${1:-}" == -* ]]; do
 		--exit-on-idle) EXIT_ON_IDLE=1; shift ;;
 		--report) REPORT=1; shift ;;
 		--question-hours) [[ "${2:-}" =~ ^[0-9]+$ ]] || { usage >&2; exit 2; }; QUESTION_HOURS=$2; shift 2 ;;
+		--review-hours) [[ "${2:-}" =~ ^[0-9]+$ ]] || { usage >&2; exit 2; }; REVIEW_HOURS=$2; shift 2 ;;
 		--disk-stop-gb) [[ "${2:-}" =~ ^[0-9]+$ ]] || { usage >&2; exit 2; }; DISK_STOP_GB=$2; shift 2 ;;
 		-h|--help) usage; exit 0 ;;
 		*) echo "Неизвестный параметр: $1" >&2; usage >&2; exit 2 ;;
@@ -97,6 +102,7 @@ EXEC_USER=${AGENT_EXEC_USER:-dev}
 REPORT_PY=$(cat <<'PY'
 import datetime, json, os, sys
 question_hours = int(os.environ.get("QUESTION_HOURS") or 4)
+review_hours = int(os.environ.get("REVIEW_HOURS") or 1)
 stop_gb = int(os.environ.get("DISK_STOP_GB") or 20)
 margin_gb = 10
 home = os.path.expanduser("~")
@@ -140,6 +146,9 @@ for t in sorted(os.listdir(tasks) if os.path.isdir(tasks) else []):
         found += 1
         first = ((st.get("message") or "").strip().splitlines() or [""])[0][:120]
         print("БЕЗ ОТВЕТА  %-36s question %s%s" % (t, shown(hours), (": " + first) if first else ""))
+    elif state == "review" and (hours is None or hours >= review_hours):
+        found += 1
+        print("ЖДЁТ РЕВЬЮ  %-36s review %s, с %s" % (t, shown(hours), st.get("updated_at") or "?"))
 seen = set()
 for path in (tasks, os.path.join(home, "work")):
     try:
@@ -172,7 +181,7 @@ if ((REPORT)); then
 		echo "== $c"
 		# shellcheck disable=SC2029  # имена контейнера и пользователя раскрываются локально намеренно
 		ssh -o ConnectTimeout=20 -o BatchMode=yes "$SSH_HOST" \
-			docker exec -u "$EXEC_USER" -e QUESTION_HOURS="$QUESTION_HOURS" -e DISK_STOP_GB="$DISK_STOP_GB" -i "$c" python3 - <<<"$REPORT_PY"
+			docker exec -u "$EXEC_USER" -e QUESTION_HOURS="$QUESTION_HOURS" -e REVIEW_HOURS="$REVIEW_HOURS" -e DISK_STOP_GB="$DISK_STOP_GB" -i "$c" python3 - <<<"$REPORT_PY"
 		r=$?
 		case $r in 0) ;; 4) rc=4 ;; *) echo "ssh fail ($c, код $r)" >&2; exit 1 ;; esac
 	done
