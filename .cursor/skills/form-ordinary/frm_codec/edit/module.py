@@ -15,7 +15,10 @@ from .globals import GLOBAL_METHODS, GLOBAL_PROPERTIES
 # ── Модуль формы ──
 
 def append_procedure(text, name, params=(), body=(), unverified=False):
-    """Дописывает процедуру в конец `form.bsl`. Принимает и возвращает байты.
+    """Дописывает процедуру в `form.bsl`. Принимает и возвращает байты.
+
+    Место — после последней процедуры или функции. Обычно это конец файла, но когда за ней идут операторы тела
+    модуля, процедура встаёт перед ними (`body_place`): объявление после операторов платформа не компилирует.
 
     Работа идёт с байтами, а не со строкой, чтобы сохранить BOM и перевод строк файла: LF, если в файле только он,
     иначе CRLF. Модуль без переводов строк (пустой модуль платформа пишет одним BOM) получает CRLF, как непустые
@@ -71,7 +74,91 @@ def append_procedure(text, name, params=(), body=(), unverified=False):
     head = f"Процедура {name}({', '.join(params)})".encode("utf-8")
     lines = [b""] + [head] + [("\t" + line).encode("utf-8") for line in body] \
         + ["КонецПроцедуры".encode("utf-8"), b""]
+    place = body_place(raw)
+    if place is not None:
+        return raw[:place].rstrip(b"\r\n") + newline + newline.join(lines) + newline + raw[place:].lstrip(b"\r\n")
     return raw.rstrip(b"\r\n") + newline + newline.join(lines)
+
+
+_DIRECTIVE_RE = _re.compile(r"^\s*#[^\n]*$", _re.MULTILINE)
+_IF_RE = _re.compile(r"^\s*#\s*(если|if|конецесли|endif)(?!\w)", _re.IGNORECASE | _re.MULTILINE)
+
+
+def body_place(raw):
+    """Смещение в байтах, куда вставить процедуру, если в конце модуля есть операторы тела; `None` — операторов нет.
+
+    Платформа 8.3.27 отвечает на объявление после операторов тела: «Определения процедур и функций должны размещаться
+    перед операторами тела модуля», и форма не открывается. Место — начало строки, следующей за концом последнего
+    метода; в модуле без методов — начало строки первого оператора, который не `Перем`. Директивы (`#Если`,
+    `#КонецЕсли`, `#Область`) операторами не считаются. Если строку с местом делят два оператора или место лежит
+    внутри `#Если` модуля без методов, это отказ: место называет человек или агент, а не редактор."""
+    raw = bytes(raw)
+    text = raw.decode("utf-8", errors="surrogateescape")
+    lines = text.splitlines(keepends=True)
+    starts, parts, at = [], [], 0
+    for _number, code, _outside in _code_lines(text.lstrip("\ufeff")):
+        starts.append(at)
+        parts.append(code)
+        at += len(code) + 1
+    code = _DIRECTIVE_RE.sub(lambda m: " " * len(m.group()) if "\n" not in m.group()
+                             else _re.sub(r"[^\n]", " ", m.group()), "\n".join(parts))
+    ends = list(_METHOD_END_RE.finditer(code))
+    refusal = ("за процедурами модуля идут операторы тела, а место перед ними не отделить от соседнего кода "
+               "(строка {}): допишите процедуру в form.bsl сами, до этих операторов")
+    if ends:
+        after = code[ends[-1].end():]
+        if not after.strip(" \t\r\n;"):
+            return None
+        line = _bisect.bisect_right(starts, ends[-1].start())
+        if after.split("\n", 1)[0].strip(" \t;"):
+            raise EditError(refusal.format(line))
+    else:
+        at = 0
+        while True:
+            at += len(code[at:]) - len(code[at:].lstrip(" \t\r\n;"))
+            variable = _VARIABLE_RE.match(code, at)
+            if not variable:
+                break
+            end = code.find(";", at)
+            at = len(code) if end < 0 else end + 1
+        if at >= len(code):
+            return None
+        line = _bisect.bisect_right(starts, at) - 1
+        depth = sum(1 if m.group(1).casefold() in ("если", "if") else -1
+                    for m in _IF_RE.finditer("\n".join(parts[:line])))
+        if code[starts[line]:at].strip() or depth:
+            raise EditError(refusal.format(line + 1))
+    return len("".join(lines[:line]).encode("utf-8", errors="surrogateescape"))
+
+
+STALE_SHOWN = 10
+
+
+def stale_name_lines(ops, module):
+    """Предупреждения `edit` о модуле, который обращается к убранному или переименованному элементу.
+
+    `remove_element` и `rename_element` модуль не правят. Обращение к прежнему имени платформа найдёт только при
+    выполнении строки: форма откроется, а обработчик упадёт. Имя ищется целым словом вне комментариев и строк, поэтому
+    среди найденного бывает одноимённый реквизит или переменная."""
+    if module is None:
+        return []
+    names = []
+    for op in ops:
+        if isinstance(op, dict) and op.get("op") in ("remove_element", "rename_element"):
+            old = op.get("name") if op["op"] == "remove_element" else op.get("old")
+            if isinstance(old, str) and old not in names:
+                names.append(old)
+    code = _code_lines(bytes(module).decode("utf-8", errors="replace").lstrip("\ufeff"))
+    out = []
+    for name in names:
+        word = _re.compile(rf"(?<!\w){_re.escape(name)}(?!\w)", _re.IGNORECASE)
+        found = [(number, text.strip()) for number, text, _outside in code if word.search(text)]
+        if found:
+            shown = "; ".join(f"строка {number}: `{text}`" for number, text in found[:STALE_SHOWN])
+            more = f"; и ещё {len(found) - STALE_SHOWN}" if len(found) > STALE_SHOWN else ""
+            out.append(f"Предупреждение: модуль формы обращается к имени «{name}», а элемент убран или переименован: "
+                       f"{shown}{more}. Модуль операция не правит: исправьте эти строки.")
+    return out
 
 
 # Зарезервированные слова встроенного языка взяты из таблицы справочника (`1c8-doc`, «Формат исходных текстов

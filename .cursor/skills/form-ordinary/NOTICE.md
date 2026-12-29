@@ -28,10 +28,19 @@ configurations); `frm_json.py selftest` is the shipped self-check.
   `index.json` (names, codes, GUIDs, sizes) stays: the codec needs it at import;
 - in `SKILL.md`, the section *Ruleset integration* is replaced by *Use in this
   template*: all operations stay available, edits go through a scratch copy, a
-  read-back by the second codec, the test infobase and a person's review;
+  read-back by the second codec, and the test infobase, run by the agent;
 - paths point to `.cursor/skills/form-ordinary/`.
 
-No code file is changed.
+Code changes of this template (re-apply after a re-sync; checked by `selftest`):
+
+- `frm_codec/edit/module.py`: `append_procedure` puts the procedure before the
+  module body statements (`body_place`) — upstream appended it to the end of the
+  file, and a form whose module ends with statements stopped opening;
+- `frm_codec/edit/module.py`, `frm_json.py`: `edit` warns when the form module
+  still uses the name of a removed or renamed element (`stale_name_lines`);
+- the matching export, self-check and wording in `frm_codec/edit/__init__.py`,
+  `frm_codec/selftest.py`, `frm_codec/brief/editing.py`, `docs/edit-rules.md`,
+  `docs/edit-module-data.md`.
 
 **Changes made by `comol/ai_rules_1c` — `SKILL.md` and companion `tools/` only:**
 
@@ -52,7 +61,7 @@ No code file is changed.
     presets (`100%`, `+25%`, `+50%`, `min`, `max`), multi-page tab switching,
     integrated diagnostics, and `--before` visual diff.
 
-Everything else — the rest of `SKILL.md`, `FORMAT.md`, `docs/`, `schema/`,
+Apart from the changes listed above, everything else — the rest of `SKILL.md`, `FORMAT.md`, `docs/`, `schema/`,
 `frm_json.py`, `frm_codec/` — is upstream's and stays in Russian, as upstream
 wrote it; do not translate or edit it here, so that a re-sync stays a clean copy.
 

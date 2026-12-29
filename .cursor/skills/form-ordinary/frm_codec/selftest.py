@@ -54,7 +54,13 @@ def check_edit():
     _round(render_text(typed.encode(doc)).encode("utf-8"))
     if not bsl.startswith(BOM) or bsl.count(b"\r\n") != bsl.count(b"\n") or b"\r\n" not in bsl:
         raise AssertionError(f"модуль после append_procedure: {bsl[:40]!r} — ожидались BOM и CRLF")
-    return "правка: заголовок формы и процедура модуля (BOM и CRLF сохранены)"
+    code = BOM + "Перем А;\r\nПроцедура Б()\r\nКонецПроцедуры // Б()\r\n\r\n// тело\r\nА = 1;\r\n".encode("utf-8")
+    placed = edit.append_procedure(code, "Самопроверка").decode("utf-8-sig")
+    if not placed.index("Б()\r\n") < placed.index("Процедура Самопроверка") < placed.index("// тело"):
+        raise AssertionError("append_procedure поставила процедуру после операторов тела модуля")
+    if not edit.stale_name_lines([{"op": "remove_element", "name": "а"}], code):
+        raise AssertionError("обращение модуля к убранному элементу не названо")
+    return "правка: заголовок формы, процедура модуля (BOM, CRLF, место до тела модуля), прежние имена в модуле"
 
 
 def check_render():

@@ -29,15 +29,16 @@ Every operation and command of the skill is available: editing, removing, pages,
 
 **Before the edit**
 
-- The user asked for this change; its volume is the request, no more. A rebuild of the design (the author's list in [docs/workflow-reference.md](docs/workflow-reference.md)) needs an explicit request and a plan in words first.
+- The user asked for this change; its volume is the request, no more. A rebuild of the design (the author's list in [docs/workflow-reference.md](docs/workflow-reference.md)) needs an explicit request in the task.
 - The object is not locked by vendor support (`1c-metadata-manage/docs/support-manage.md`) and is captured where the project uses a configuration repository (`1c-repository-manage`).
-- The infobase is `dev` / `test` (`INFOBASE_ROLE`), and a person will review the form in Designer. Otherwise the change is a manual package (`1c-change-package`).
+- The infobase is `dev` / `test` (`INFOBASE_ROLE`). Without a test infobase nothing proves the edit: the change is a manual package (`1c-change-package`).
+- No approval or review by a person is part of this procedure: the agent runs it from start to end.
 
 **Where to be careful**
 
-- `"unverified": true` / `--unverified` lifts a refusal of the author's own check. Use it only after the user agreed to that particular case; name the case in the report. If the test infobase does not confirm it → package.
+- `"unverified": true` / `--unverified` lifts a refusal of the author's own check. Use it when the task cannot be done otherwise; name the case in the report. If steps 5–7 do not confirm it → another way or a package.
 - New elements in forms of layout version 10, 13 or 15 (`design` prints it) use templates reduced by statistics, not confirmed by the platform; the author confirms behaviour mostly on 8.3.27. On another build the thick-client check covers every changed element, not a sample.
-- A new form: its metadata (`Forms/<Имя>.xml`, registration in the object) is created by `1c-metadata-manage` or a person; `new` / `generate` fill the content, `pack --create` makes the container.
+- A new form: its metadata (`Forms/<Имя>.xml`, registration in the object) is created through `1c-metadata-manage`, with an existing ordinary form of the same configuration as the sample; `new` / `generate` fill the content, `pack --create` makes the container.
 - `epf-copyinfo` changes the `.epf` / `.erf` itself: `--dry-run` first, then `-o` to a new file; run it after an `ibcmd` build, Designer does not need it.
 
 **Not used** — the parts that remove protection:
@@ -55,14 +56,19 @@ Every operation and command of the skill is available: editing, removing, pages,
    ```
 
    Attribute on a form: `add-field`; a form from a description: `generate`; both with the same `-o`, `--config` and `--render`.
-   Module only: `unpack "$W/work/Ext"`, edit `form.bsl` (keep the UTF-8 BOM and CRLF), `pack "$W/work/Ext"`. BSL gates apply to `form.bsl`. Do not work around a refusal by another tool. A report line marked as not confirmed by the platform («шире проверенного», «не проверялось») goes into the hand-over to the person.
+   Module only: `unpack "$W/work/Ext"`, edit `form.bsl` (keep the UTF-8 BOM and CRLF), `pack "$W/work/Ext"`. BSL gates apply to `form.bsl`. Do not work around a refusal by another tool. A report line marked as not confirmed by the platform («шире проверенного», «не проверялось») is checked in steps 5–7 and named in the report.
+   After `remove_element` / `rename_element` fix every module line named in the warning «модуль формы обращается к имени»: the form opens with the old name and fails later, when the line runs. To bind an already bound field to other data, `bind` refuses: remove the element, add it again and bind; carry over its handlers, anchors and look.
 3. Read the result back with **the other codec** — this tool does not re-read the container it packed: `python3 tools/ordinary-form.py unpack "$W/work/Ext/Form.bin" "$W/check"`, then `cmp "$W/check/payload/form" "$W/work/Ext/form.frm"` and `cmp "$W/check/payload/module" "$W/work/Ext/form.bsl"`. Both must be identical.
 4. `diff --meaning "$W/orig/Form.bin" "$W/work/Ext/Form.bin"` lists only the intended changes; no new `validate`, `lint` or `bindings_lint` findings; look at `cmp.png`.
-5. Put the built file into the working tree **only for the load**, uncommitted, and load it into the test infobase (`/update1cbase`). Run the module checks and open the form with `1c-thick-client-test`: screenshot plus the changed action. Any failure → restore `W/orig/Form.bin` in the sources and in the infobase, report.
-6. **A person** opens the form in Designer, looks at it, saves it there and exports it. In a repository-bound project the first form edited on a platform build is committed to a **test** repository before the working one: the crash behind the rule appeared only there.
-7. Only the exported `Form.bin` is committed. The architect lists it in `--bin-exported` of `tools/release-gate.sh`; the agent does not write that list. A file built by the agent is never committed.
+5. **Load.** Put the built file into the working tree, uncommitted, and load it into the test infobase (`/update1cbase`), database update included. Run `/CheckModules` in the modes of the form (`-ThickClientOrdinaryApplication`). When a check of the whole main configuration is not agreed (`designer-batch-checks.mdc`), step 6 compiles the changed module: say so in the report.
+6. **Open.** `1c-thick-client-test`, step `open_form`: the form opens without an error, and the agent compares the screenshot with `cmp.png` — changed elements in place, captions not cut, nothing overlaps. The scenario cannot press form buttons: a new handler is checked through what the scenario can call; what it cannot is reported as «не проверено», not as passed.
+7. **Export.** Export the form from the infobase (`/getconfigfiles`, partial) into scratch, unpack it with `tools/ordinary-form.py`, and compare with step 3: identical sections, or a `diff --meaning` where every line is explained. This exported file goes into the sources and is committed.
+8. **Repository-bound project.** Commit the forms separately from the other objects; when the project has a test repository, there first (`tools/designer-batch.sh --repository-path …`). Exit code 139 or an empty `/Out` means Designer crashed on the form: restore `W/orig/Form.bin` in the sources and the infobase, release the lock, report. Do not repeat the same run.
+9. **Release gate.** The agent writes the list for `--bin-exported` itself: only `Form.bin` files that passed steps 3–7, one path per line. Keep the evidence (sha256, screenshots, logs) in `out/form-ordinary/`, headless — `<task-dir>/evidence/`. `Interface.bin` is never put there by the agent.
 
-Report under `Metadata tooling:` — operations, sha256 before / built / exported, results of steps 3–6, and what was not confirmed.
+Any failed step → restore `W/orig/Form.bin` in the sources and in the infobase, fix `ops.json` and start again from the backup; the attempt budget is `FIX_MAX_RETRIES`. Budget exhausted → `1c-change-package` and a report.
+
+Report under `Metadata tooling:` — operations, sha256 before / built / exported, results of steps 3–9, and what was not confirmed.
 
 ### First use on a platform build — recommended, not a condition
 

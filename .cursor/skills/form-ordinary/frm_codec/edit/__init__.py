@@ -636,6 +636,7 @@ from .module import (
     _VARIABLE_RE,
     _code_lines,
     append_procedure,
+    stale_name_lines,
     module_names,
     module_words,
     procedure_name_refusal,

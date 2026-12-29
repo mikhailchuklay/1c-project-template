@@ -148,7 +148,7 @@
     },
     ".cursor/rules/forms.mdc": {
       "source": "content/rules/forms.md",
-      "installedHash": "b4e8ce4aa715f832abcd30618e6d4ecd7b4fde3d5393348ff83c6aed053a42ea",
+      "installedHash": "5d9d75d24d8906c10218ab151aa7a86f45ae13295080c45b94ab6f489ecf184a",
       "owners": [
         "cursor"
       ],
@@ -222,7 +222,7 @@
     },
     ".cursor/rules/metadata-xml-workarounds.mdc": {
       "source": "content/rules/metadata-xml-workarounds.md",
-      "installedHash": "d5f36700124a5af6ebbcb8b1458f0e8df368c425897446d05e499c9e282412c4",
+      "installedHash": "2d17f4426c86c0a3176c91140b197dfc8dfceb9719936221b8ad182dd577e46b",
       "owners": [
         "cursor"
       ],
@@ -341,7 +341,7 @@
     },
     ".cursor/rules/subagent-core.mdc": {
       "source": "content/rules/subagent-core.md",
-      "installedHash": "353939e5ecd332aed99a25c2fb15692c0157e5c94683a8870912e153b94973f6",
+      "installedHash": "93993b8c8e649c7b2d2a527868bdf1b189a0d85f8c156b12b381e300743c1f28",
       "owners": [
         "cursor"
       ],
@@ -404,7 +404,7 @@
     },
     ".cursor/rules/verification-delivery.mdc": {
       "source": "content/rules/verification-delivery.md",
-      "installedHash": "7473fa417868e80b6b68b2c140a1374abb72d3e398f0792c520bdfac35c80209",
+      "installedHash": "49faf5604844e97274f02be94287fcf291fed528bcc81314750dabb04a70e80f",
       "owners": [
         "cursor"
       ],
@@ -847,7 +847,7 @@
     },
     ".cursor/skills/1c-form-inspect/SKILL.md": {
       "source": "content/skills/1c-form-inspect/SKILL.md",
-      "installedHash": "0f7b17e035aadf0042de5608d16987409288724f606b1d94aeaf248e725bbc62",
+      "installedHash": "dc4690de1a7e24dec962d57db9d32926e1a4806eebae074d8c7cf7d266bbdbf8",
       "owners": [
         "cursor"
       ],
@@ -885,7 +885,7 @@
     },
     ".cursor/skills/1c-metadata-manage/SKILL.md": {
       "source": "content/skills/1c-metadata-manage/SKILL.md",
-      "installedHash": "417dfcf108f07e8c9e29da5cc766ac592d952875d64194b0e70ae5e8f34fbe3e",
+      "installedHash": "23e2d1e992a13f9ace570a01d442ccdc0a8a7079ca171417446e923424513624",
       "owners": [
         "cursor"
       ],
@@ -2190,7 +2190,7 @@
     },
     ".cursor/skills/v8unpack-cf/SKILL.md": {
       "source": "content/skills/v8unpack-cf/SKILL.md",
-      "installedHash": "a2b678d7a182eb9ba495c4c4b3c3908e8fe0f1000e2f3f8f3213202fc498ce4b",
+      "installedHash": "27ab2a8b2975b864ff5d820cc5ae9a2e5f465ede617bb0794a639f1bc760216f",
       "owners": [
         "cursor"
       ],
@@ -2915,7 +2915,7 @@
     },
     ".cursor/skills/form-ordinary/NOTICE.md": {
       "source": "content/skills/form-ordinary/NOTICE.md",
-      "installedHash": "47d202092976e356a3560f59a954b6591b20bac76c76c9b894024a38587bff00",
+      "installedHash": "9177a3ad173db63e03614e35e657994b7f7eefbbfe9e37814367289a29803853",
       "owners": [
         "cursor"
       ],
@@ -2923,7 +2923,7 @@
     },
     ".cursor/skills/form-ordinary/SKILL.md": {
       "source": "content/skills/form-ordinary/SKILL.md",
-      "installedHash": "9537552a2b42f6a81d1167bb1e123dc78d0212a0faad9fc34de67eccc6615e5a",
+      "installedHash": "dd43aab5d53e143c496de625214e2b8a505b88b39add9fd624df64a9487748ae",
       "owners": [
         "cursor"
       ],
@@ -3022,17 +3022,19 @@
     },
     ".cursor/skills/form-ordinary/docs/edit-module-data.md": {
       "source": "content/skills/form-ordinary/docs/edit-module-data.md",
-      "installedHash": "75397c1dc312ff28ca9ebcd6963ca94ced4c840ab30261c2f11659fc5008a0b3",
+      "installedHash": "02907a3e588cee19b853c166306f7d4e46b939729d6bff094b5691a93731056c",
       "owners": [
         "cursor"
-      ]
+      ],
+      "userModified": true
     },
     ".cursor/skills/form-ordinary/docs/edit-rules.md": {
       "source": "content/skills/form-ordinary/docs/edit-rules.md",
-      "installedHash": "4c09d40b9b3ac849bee00868e8055e0491e36f5eb39529831ea0558699b780e0",
+      "installedHash": "a791e16ffd02409d14ea34fcde3c8b6ca1e39da15cc187eef3bcedfa68651f76",
       "owners": [
         "cursor"
-      ]
+      ],
+      "userModified": true
     },
     ".cursor/skills/form-ordinary/docs/edit-setprop.md": {
       "source": "content/skills/form-ordinary/docs/edit-setprop.md",
@@ -3211,10 +3213,11 @@
     },
     ".cursor/skills/form-ordinary/frm_codec/brief/editing.py": {
       "source": "content/skills/form-ordinary/frm_codec/brief/editing.py",
-      "installedHash": "2d3d3d39baa011c77e43fc0fa0dc4a42699b7c3d0a7c8f22d0b8c0dfdcc26fcd",
+      "installedHash": "b2f56034c43e57972984cb948129ba64f1d49d4abbc3657d174ebde76be7a042",
       "owners": [
         "cursor"
-      ]
+      ],
+      "userModified": true
     },
     ".cursor/skills/form-ordinary/frm_codec/brief/facts.py": {
       "source": "content/skills/form-ordinary/frm_codec/brief/facts.py",
@@ -3946,10 +3949,11 @@
     },
     ".cursor/skills/form-ordinary/frm_codec/edit/__init__.py": {
       "source": "content/skills/form-ordinary/frm_codec/edit/__init__.py",
-      "installedHash": "4dfb1f8c70bbf14f3e29865377a453450a3baed948b65c2a3389861c65030d83",
+      "installedHash": "722af39aee6cbed237c8bc80a2523a9ef6ae4cee3e6e5994f0aead483b2543a1",
       "owners": [
         "cursor"
-      ]
+      ],
+      "userModified": true
     },
     ".cursor/skills/form-ordinary/frm_codec/edit/autobar.py": {
       "source": "content/skills/form-ordinary/frm_codec/edit/autobar.py",
@@ -4128,10 +4132,11 @@
     },
     ".cursor/skills/form-ordinary/frm_codec/edit/module.py": {
       "source": "content/skills/form-ordinary/frm_codec/edit/module.py",
-      "installedHash": "68cd387de3d5cc8956026011a8b6c62709f21022afda00f81d0ca107b1835089",
+      "installedHash": "dda47d29672b06bfd2b34b2aa18f85d05902ff5f61ddcc946408abab75b70242",
       "owners": [
         "cursor"
-      ]
+      ],
+      "userModified": true
     },
     ".cursor/skills/form-ordinary/frm_codec/edit/names.py": {
       "source": "content/skills/form-ordinary/frm_codec/edit/names.py",
@@ -4800,10 +4805,11 @@
     },
     ".cursor/skills/form-ordinary/frm_codec/selftest.py": {
       "source": "content/skills/form-ordinary/frm_codec/selftest.py",
-      "installedHash": "6b65a2bcc4f5eeafd597d5cd2985650e7f27888d9f9a3070a43d3ad93ab15fb3",
+      "installedHash": "23f705622c566062b382c957a8ec6984d2641c093ed280ec2a3d9f43ff8fe54e",
       "owners": [
         "cursor"
-      ]
+      ],
+      "userModified": true
     },
     ".cursor/skills/form-ordinary/frm_codec/shell.py": {
       "source": "content/skills/form-ordinary/frm_codec/shell.py",
@@ -4905,10 +4911,11 @@
     },
     ".cursor/skills/form-ordinary/frm_json.py": {
       "source": "content/skills/form-ordinary/frm_json.py",
-      "installedHash": "a9bbdf8292aa9e1c01194b6094f30e494af36d420c9676a0208d18d6a6a262e5",
+      "installedHash": "462c4d034e4b19bb13a5bda75b4a31915f9508d394e4dd5a683106efa567f853",
       "owners": [
         "cursor"
-      ]
+      ],
+      "userModified": true
     },
     ".cursor/skills/form-ordinary/schema/describe.schema.json": {
       "source": "content/skills/form-ordinary/schema/describe.schema.json",
