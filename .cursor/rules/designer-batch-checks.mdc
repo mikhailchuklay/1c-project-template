@@ -26,6 +26,8 @@ A Designer batch run reports through three independent channels, and **any one o
 | `/DumpResult {RESULT_PATH}` | the file holds the batch result as a **number**; `0` = success | any non-zero number, or the file was never written |
 | `/Out {LOG_PATH}` | diagnostics text | any error line in every launch; a warning line fails a check launch (the ladder below) and is reported, not failed, in a load / dump / apply launch (see the trap below) |
 
+**A command that writes a file has a fourth check: the file.** All three signals can be clean while `/DumpCfg`, `/DumpDBCfg`, `/DumpIB`, `/LoadExternalDataProcessorOrReportFromFiles`, `/ConfigurationRepositoryDumpCfg` or `/ConfigurationRepositoryReport` leaves an older file in place. `tools/designer-batch.sh` has the platform write into a temporary directory beside the target and replaces the target only after a clean verdict and with a non-empty file; otherwise it exits 1 and keeps the previous file. The disk needs room for both copies. `ibcmd` has no such wrapper: give it a new file name and check the result with `test -s`.
+
 `/DumpResult` is the cheapest of the three; every batch launch carries it next to `/Out`. Exit code 0 with a non-zero `/DumpResult` is a routine outcome for a failed check.
 
 **One batch command per launch.** A Designer command line runs only its **last** batch command and silently drops the others: `/LoadConfigFromFiles … /CheckCanApplyConfigurationExtensions` in one line exits 0 with an empty log, and nothing is loaded (upstream measurement on 8.3.24). Run every check of the ladder as its own launch; `tools/designer-batch.sh` refuses more than one.

@@ -9,7 +9,7 @@ Vendored from `dreamadv81/form-ordinary` at `a0f5294` (MIT) through `comol/ai_ru
 
 - **Scope.** Ordinary forms only: `Forms/<Имя>/Ext/Form.bin` with `<FormType>Ordinary</FormType>` in the sidecar. Managed `Form.xml` → `1c-metadata-manage`; a whole CF / CFE / EPF → `v8unpack-cf`. `Ext/Interface.bin` is not a form: this skill does not read it and never edits it.
 - **Runtime.** Python ≥ 3.12, standard library only: `python3 .cursor/skills/form-ordinary/frm_json.py …`. Once per machine or image run `selftest`; a failure closes the skill there — report it and fall back to `tools/ordinary-form.py unpack` for reading. PNG needs `rsvg-convert` or ImageMagick; without them take SVG.
-- **Platform pictures are not shipped** (they belong to «1С»): standard icons are drawn as grey squares or stubs, and the output says so. To see them, set `FRM_PLATFORM_PICTURES` to a local directory with the files named as in `frm_codec/data/platform_pictures/index.json`; never commit it.
+- **Platform pictures** (299 PNG and SVG files of 8.3.27) lie in `frm_codec/data/platform_pictures/`; the render uses them for standard icons. Their rights belong to «1С», the MIT licence does not cover them ([NOTICE.md](NOTICE.md)). To draw another set, point `FRM_PLATFORM_PICTURES` to a directory with the same file names.
 - **Outputs go to a scratch directory** (`~/scratch/<task>/`, headless `<task-dir>`), never to `src/`: always pass `-o`. The default output of `brief` is a directory beside the form, and `unpack` writes `form.frm`, `form.bsl`, `info.txt` beside `Form.bin` — run it only on a scratch copy.
 
 ### Reading — allowed everywhere
