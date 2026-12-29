@@ -26,7 +26,7 @@ From the template clone into the **current project**:
 - `tools/ordinary-form.py` (local `Form.bin` unpack / verified build for projects without a code-index MCP, `v8unpack-cf` skill)
 - `.gitattributes` — only when the project has none; an existing one is never overwritten, a difference is reported for a manual merge
 
-Files retired from the template (the Windows-only scripts and skills removed on 29.12.2026, list `REMOVED_FROM_TEMPLATE` in the script) are deleted from the project and reported as `owned`; commit the deletions together with the sync.
+Files retired from the template (the Windows-only scripts and skills removed on 29.12.2026 and files renamed since, list `REMOVED_FROM_TEMPLATE` in the script) are deleted from the project and reported as `owned`; commit the deletions together with the sync.
 
 Executable bit: for every synced file that is `100755` in the template (shell scripts in `tools/`, `qa-testclient.sh`), the script sets `+x` in the project git index (`update-index --chmod=+x`, new files — `git add --chmod=+x`). Commit the resulting mode changes together with the sync.
 

@@ -319,7 +319,9 @@ copy_file docs/dev-env-guard.md && echo "  OK docs/dev-env-guard.md"
 # точные пути, которые раньше приносила эта же синхронизация (она и так перезаписывала их целиком), и каталоги,
 # ставшие пустыми. Новый убранный из шаблона файл дописывается сюда; список невозвращаемых — docs/linux-compat.md.
 REMOVED_FROM_TEMPLATE=(
+	.cursor/commands/install-windows-mcp.md
 	.cursor/commands/installfilesupdatescript.md
+	.cursor/rules/model-deepseek4.mdc
 	.cursor/skills/1c-metadata-manage/docs/mxl-render.md
 	.cursor/skills/1c-metadata-manage/tools/1c-cfe-manage/scripts/cfe-update-from-bin.ps1
 	.cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-cfe-admin.ps1
