@@ -113,6 +113,8 @@ In both branches, never create the root as a side effect: do not run `openspec i
    - Determine what changes would be applied (adds, modifications, removals, renames)
    - Continue assessing the remaining capabilities even when one is sync-blocked. Show a combined summary before prompting.
 
+   *Project overlay:* when the task already covers the full cycle (`1commerce-agent-autonomy.mdc`), do not prompt: no capability sync-blocked → take "Sync now" (or "Archive now" when already synced) and report it. Prompt only for a sync-blocked capability.
+
    **Prompt options:**
    - If any capability is sync-blocked: explain why and offer only "Archive without syncing", "Cancel"
    - Otherwise, if changes needed: "Sync now (recommended)", "Archive without syncing"

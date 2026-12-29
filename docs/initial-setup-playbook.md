@@ -150,8 +150,15 @@ INFOBASE_KIND=server
 INFOBASE_PATH={SERVER}:{PORT}/{PROJECT_SLUG}
 IB_USER=ваш_пользователь
 IB_PASSWORD=ваш_пароль
-INFOBASE_PUBLISH_URL=http://{PROD_HOST}/{PROJECT_SLUG}/
+INFOBASE_ROLE=dev
+# Только публикация базы разработки. Адрес рабочей базы сюда не вписывать:
+INFOBASE_PUBLISH_URL=http://{DEV_HOST}/{PROJECT_SLUG}/
+# Рабочая база — для справки и для защиты от случайного обращения:
+INFOBASE_PUBLISH_URL_PROD=
+INFOBASE_DATA_MCP_URL_PROD=
 ```
+
+`INFOBASE_ROLE` (`dev` / `test` / `prod`) обязательна, если задан `INFOBASE_PATH`: без неё инструменты шаблона отказывают. Проверка настройки — `tools/dev-env-check.sh`.
 
 **Хранилище конфигурации (обязательный вопрос при init):** спросите один раз, ведётся ли проект через хранилище 1С. Да → `REPOSITORY_PATH` + `REPOSITORY_USER` / `REPOSITORY_PASSWORD`. Нет → `REPOSITORY_PATH` пустой. Подробно: `TEMPLATE.md` §2, `AGENTS.md`, skill `1c-repository-manage`.
 
@@ -253,10 +260,10 @@ ls .cursor/rules/*.mdc .cursor/skills/*/SKILL.md .cursor/agents/*.md | wc -l
 
 ### 7.1. `1c-data-mcp`
 
-URL берётся из `INFOBASE_PUBLISH_URL` в `.dev.env`:
+URL — `INFOBASE_DATA_MCP_URL` из `.dev.env`, а если он пуст — `INFOBASE_PUBLISH_URL` + `hs/mcp`. Это всегда база разработки, не рабочая:
 
 ```text
-http://{PROD_HOST}/{PROJECT_SLUG}/hs/mcp
+http://{DEV_HOST}/{PROJECT_SLUG}/hs/mcp
 ```
 
 Чтобы нативные инструменты Cursor появились сами, эндпоинт должен быть доступен **без пароля** (отдельная публикация со встроенным пользователем). Публикации создаёт Devbox MCP; образец состава — `deploy/mcp-publish/`.
@@ -290,9 +297,9 @@ Devbox принимает только личный токен, входа че�
 
 ### 8.1. Навыки Platform Tools (команды и MCP)
 
-В репозитории уже лежат в `.cursor/skills/` (12 навыков `1c-platform-tools-*`).
+В репозитории шаблона их нет: 12 навыков `1c-platform-tools*` ставит расширение **1C: Platform Tools**. Они нужны, только если вы пользуетесь этим расширением.
 
-На **новой** машине или после обновления расширения:
+На новой машине или после обновления расширения:
 
 1. **Инструменты 1С → Навыки → Добавить навыки расширения (команды и MCP)**  
    или **Ctrl+Shift+P → `1C: Навыки: Добавить навыки расширения`**
@@ -329,7 +336,7 @@ Devbox принимает только личный токен, входа че�
 ls .cursor/skills/1c-platform-tools*/SKILL.md | wc -l
 ```
 
-Ожидается **12** файлов `SKILL.md` с префиксом `1c-platform-tools`.
+Если навыки расширения установлены, ожидается **12** файлов `SKILL.md` с префиксом `1c-platform-tools`.
 
 После добавления навыков перезагрузка окна не обязательна — агент подхватывает их при следующем запросе.
 
@@ -357,7 +364,7 @@ git config --global user.email "ваш_email@example.com"
 2. В панели **Инструменты 1С → Конфигурация** выберите **Выгрузить в src/cf**.
 3. Дождитесь завершения в терминале.
 
-Альтернатива — слэш-команда `/getconfigfiles` или MCP-инструмент
+Альтернатива — слэш-команда `/loadfrom1cbase full` или MCP-инструмент
 `configuration_dumpToSrc`.
 
 ## 11. Проверочный чеклист
@@ -373,7 +380,7 @@ git config --global user.email "ваш_email@example.com"
 | Devbox MCP | Settings → MCP; попросить агента показать список баз | `devbox` connected, список получен (токен — [раздел 7.2](#72-devbox-mcp-личный-токен)) |
 | 1c-rules | `ls .ai-rules.json memory.md` | файлы есть |
 | Rules и skills | `ls .cursor/rules/*.mdc .cursor/skills/*/SKILL.md` | список не пуст |
-| Skills PT | `ls .cursor/skills/1c-platform-tools*/SKILL.md` | 12 файлов |
+| Skills PT | `ls .cursor/skills/1c-platform-tools*/SKILL.md` | 12 файлов, если установлены навыки расширения |
 | Выгрузка | «Выгрузить в src/cf» | каталог `src/cf/` заполнен |
 
 ## 12. Типичные проблемы

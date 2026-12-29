@@ -11,7 +11,7 @@
 `docs/initial-setup-playbook.md`, раздел 7.2).
 Если Devbox MCP подключён, сначала получить существующие базы и кластеры через
 `infobase_list` / `cluster_list`, сверив схему инструментов. Адреса хранилищ получить
-через `storage_web_status`, публикации баз — через `web_list`; связывать записи
+через `storage_web-status`, публикации баз — через `web_list`; связывать записи
 по реальному проекту/базе/кластеру. Отсутствующие данные не выдумывать и не считать
 выключенной функцией. Уточнить выбор личной
 базы у разработчика; взять сборку платформы и порты из найденного кластера.
@@ -28,7 +28,7 @@
 
 ```bash
 cd {PROJECT_ROOT}
-Select-String -Path . -Pattern '\{PROJECT_SLUG\}|\{PROJECT_NAME\}|\{INFOBASE_PUBLISH_URL\}' -Recurse -Exclude @('.git')
+grep -rnE '\{(PROJECT_SLUG|PROJECT_NAME|INFOBASE_PUBLISH_URL)\}' . --exclude-dir=.git
 ```
 
 ## 2. Параметры окружения
@@ -44,13 +44,14 @@ Platform Tools/RLM должны быть запущены, а URL data MCP — �
 При начальной настройке агент обязан также пройти [настройку персонального RLM](docs/rlm-setup.md): спросить, подключать ли его, предложить зарегистрировать проект и отдельно согласовать построение индекса. Не пропускать эти вопросы из-за доступности graph/code-metadata.
 
 ```bash
-Copy-Item .dev.env.example .dev.env
-# Заполните: PLATFORM_VERSION, PLATFORM_PATH, INFOBASE_PATH, PREFIX, COMPANY, DEVELOPER
+cp .dev.env.example .dev.env
+# Заполните: PLATFORM_VERSION, PLATFORM_PATH, INFOBASE_PATH, INFOBASE_ROLE, PREFIX, COMPANY, DEVELOPER
+# INFOBASE_ROLE (dev | test | prod) обязательна при заданном INFOBASE_PATH; проверка — tools/dev-env-check.sh
 # Для DEV standalone: STANDALONE_PORT, STANDALONE_HTTP_BASE, INFOBASE_PUBLISH_URL
 # Хранилище конфигурации — см. блок ниже (агент обязан спросить явно)
-Copy-Item env.json.example env.json
+cp env.json.example env.json
 # Заполните --ibconnection и --v8version
-Copy-Item tools\vrunner.init.json.example tools\vrunner.init.json
+cp tools/vrunner.init.json.example tools/vrunner.init.json
 # При необходимости — серверная ИБ
 ```
 
@@ -103,7 +104,7 @@ Skills `1c-platform-tools*` появятся из расширения, не и�
 pwsh -NoLogo -NonInteractive -File tools/init-project-structure.ps1   # повторный запуск безопасен
 ```
 
-Выгрузите конфигурацию в `src/cf` (Platform Tools или `/getconfigfiles`).
+Выгрузите конфигурацию в `src/cf`: Platform Tools или `/loadfrom1cbase full`. `/getconfigfiles` — только для отдельных объектов поверх уже сделанной полной выгрузки.
 
 ## 6. DEV standalone (опционально)
 

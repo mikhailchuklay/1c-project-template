@@ -19,16 +19,16 @@ Tools come with the images `onec-desktop` / `onec-agent` from `20261119-screensh
 
 ## Commands
 
-`<skill-dir>` is `.cursor/skills/instruction-screenshots/`.
+`<skill-dir>` is `.cursor/skills/instruction-screenshots/`; `$WORK` is the task's work directory **outside the repository** (raw captures may show personal data).
 
 ```bash
 # the 1C window by part of its title (activated first), or the active window, or a region
-python3 <skill-dir>/scripts/shot.py capture --window "Бухгалтерия предприятия" -o docs/instructions/img/raw/01.png
-python3 <skill-dir>/scripts/shot.py capture --active -o raw/02.png --delay 0.5
-python3 <skill-dir>/scripts/shot.py capture --region 900x600+100+80 --display :99 -o raw/03.png
+python3 <skill-dir>/scripts/shot.py capture --window "Бухгалтерия предприятия" -o "$WORK/raw/01.png"
+python3 <skill-dir>/scripts/shot.py capture --active -o "$WORK/raw/02.png" --delay 0.5
+python3 <skill-dir>/scripts/shot.py capture --region 900x600+100+80 --display :99 -o "$WORK/raw/03.png"
 
 # markup: JSON list of operations, coordinates in pixels of the source image
-python3 <skill-dir>/scripts/shot.py annotate raw/01.png -o img/01-open-document.png --spec '[
+python3 <skill-dir>/scripts/shot.py annotate "$WORK/raw/01.png" -o img/01-open-document.png --spec '[
   {"blur":  [420, 210, 640, 236]},
   {"frame": [180, 300, 520, 330], "n": 1, "label": "Выберите организацию"},
   {"arrow": [700, 120, 530, 305]},

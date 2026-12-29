@@ -45,6 +45,8 @@ Before running, resolve the source directory for the selected main configuration
 
 ## Step 1. Choose tool: `ibcmd` or Designer
 
+*Project overlay:* the project's choice is the table in `.cursor/skills/1c-metadata-manage/docs/db-manage.md`. File infobase → `ibcmd` (extension — `tools/deploy-extension.sh`, it runs Step 2c itself); server infobase → `vrunner` when it is available. The Designer templates below run through `tools/designer-batch.sh` and are the fallback for both.
+
 1. Check whether the utility exists: `test -x "{PLATFORM_PATH}/ibcmd"`.
 2. Check whether `IBCMD_CONFIG` is filled in `.dev.env`.
 3. If **both conditions are true**, use **Steps 2a and 3a (`ibcmd`)**.
@@ -82,6 +84,8 @@ Remove empty optional keys (`--user`, `--password`, `--extension`). On errors, s
 
 `--session-terminate=force` is allowed only after the dev/test gate of Step 0. When an extension is loaded through `ibcmd`, run **Step 2c** (Designer batch check against the same infobase) before this step — `ibcmd` has no applicability check of its own.
 
+*Project overlay:* if the base is served by the standalone server `ibsrv`, run `bash tools/dev-standalone/restart.sh` after every apply and only then MCP calls or tests: otherwise the session pool keeps the old code (`docs/dev-environment.md`). There the apply uses `--dynamic=force`, as in `tools/deploy-extension.sh`.
+
 Continue to **Step 4**.
 
 ## Step 2b. Load configuration from files through Designer (fallback)
@@ -115,7 +119,7 @@ tools/designer-batch.sh -- /CheckModules -ThinClient -Server -ExternalConnection
 
 then the same with `/CheckCanApplyConfigurationExtensions -Extension "{EXTENSION_NAME}"`, then with `/CheckConfig -ConfigLogIntegrity -IncorrectReferences -ThinClient -Server -ExternalConnection -HandlersExistence -ExtendedModulesCheck -Extension "{EXTENSION_NAME}"` — three launches, one batch command each. Read the verdict from all three signals after each launch; a warning line fails these check launches; stop at the first failure and do not run Step 3. An interceptor pointing at a method the vendor renamed loads without complaint and only fails at apply time — or silently stops intercepting; this check is the only step in the pipeline that names it. The check is the same in single-extension and full-snapshot runs, and it is what `/deploy-and-test`, `/restore-testbase` and `/build-release` inherit by calling this procedure.
 
-For the main configuration alone, always run `/CheckModules` after the load. Add `/CheckConfig` (without `-Extension`) only when the change is large (whole-snapshot deploy, large refactor, release build); a full Configurator check is not required for every routine edit, and unavailable MCP validators do not replace the mandatory module check. *Project overlay:* a main-configuration check of a vendor configuration on a shared agent host is a heavy run and needs the approval described in `.cursor/rules/designer-batch-checks.mdc → Heavy runs on a shared host`; without it report the module check as unverified.
+For the main configuration alone, always run `/CheckModules` after the load: `tools/designer-batch.sh --main-config -- /CheckModules -ThinClient -Server -ExternalConnection` (without `--main-config` the wrapper refuses when `EXTENSION_NAME` is set; an agent needs the architect's approval for it). Add `/CheckConfig` (without `-Extension`) only when the change is large (whole-snapshot deploy, large refactor, release build); a full Configurator check is not required for every routine edit, and unavailable MCP validators do not replace the mandatory module check. *Project overlay:* a main-configuration check of a vendor configuration on a shared agent host is a heavy run and needs the approval described in `.cursor/rules/designer-batch-checks.mdc → Heavy runs on a shared host`; without it report the module check as unverified.
 
 ## Step 3b. Update DB structure through Designer
 

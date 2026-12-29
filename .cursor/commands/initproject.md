@@ -21,6 +21,8 @@ Parameters, classes and defaults — `.cursor/rules/dev-standards-env.mdc §1`; 
 
 **Environment check (mandatory, issue #140).** When `INFOBASE_PATH` is filled, ask the user once for `INFOBASE_ROLE` (`dev` | `test` | `prod`) and write exactly the stated value — never guess it from a path or a name. Ask whether the base has a web publication: if it has, `INFOBASE_PUBLISH_URL` is that publication and `INFOBASE_DATA_MCP_URL` stays empty or lies under it; if it has not, set `TOOL_DATA=off` and leave both empty. The production addresses go only into `INFOBASE_PUBLISH_URL_PROD` / `INFOBASE_DATA_MCP_URL_PROD`. Then run `tools/dev-env-check.sh` and show its output. Exit code `2` stops the initialization until the user fixes `.dev.env` ([`docs/dev-env-guard.md`](../../docs/dev-env-guard.md)); a repository over an http(s) proxy is a warning — recommend a direct `tcp://` address.
 
+**Configuration repository (asked once).** Ask whether the project works through a 1C configuration repository. Yes → write `REPOSITORY_PATH` and `REPOSITORY_USER`; the user enters `REPOSITORY_PASSWORD` in `.dev.env`. No → leave `REPOSITORY_PATH` empty and do not raise it again.
+
 ## Step 1. Choose the source scenario
 
 Resolve from the argument, or ask once when ambiguous:

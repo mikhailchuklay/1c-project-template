@@ -30,7 +30,7 @@ Read `<EXISTING>/config.env` into memory (parsed key=value); these are the **cur
 
 ### 2. Download the fresh distribution
 
-Download and unpack — `/installmcp` → *1.1. Distribution download flow* (`.cursor/commands/installmcp.md`): Tilda credentials from `memory.md` or asked once (storage only with consent — the policy is owned there), stub → `POST /api/login/` → `POST /api/getpage/` → Yandex Disk public link → Yandex Disk Public API → `Invoke-WebRequest`, with the browser-automation / manual fallback. Run it with two update-specific differences:
+Download and unpack — `/installmcp` → *1.1. Distribution download flow* (`.cursor/commands/installmcp.md`): Tilda credentials from `.dev.env` or asked once (storage only with consent — the policy is owned there), stub → `POST /api/login/` → `POST /api/getpage/` → Yandex Disk public link → Yandex Disk Public API → `Invoke-WebRequest`, with the browser-automation / manual fallback. Run it with two update-specific differences:
 
 #### 2.1. Change check before the download
 
@@ -218,7 +218,7 @@ Short user summary:
 
 - The command **does not invent** update steps that are not in `<EXISTING>/INSTALL.md` and `<EXISTING>/servers/*.md`. If the bundled instruction lacks something, ask the user instead of filling gaps from memory.
 - The command **does not echo or persist license keys / API tokens** in chat, in the repo, or in any committed file. Keys live only in `<EXISTING>/config.env` and in container environment variables.
-- Tilda member-area credentials (`tilda_login`, `tilda_password`) are reused from `memory.md` or asked once; the storage / consent policy is owned by `/installmcp` → *Limits* and *1.1. Distribution download flow*.
+- Tilda member-area credentials (`MCP_DISTR_LOGIN`, `MCP_DISTR_PASSWORD`) are reused from `.dev.env` or asked once; the storage / consent policy is owned by `/installmcp` → *Limits* and *1.1. Distribution download flow*.
 - The command **does not install** servers that are not already in `docker ps -a` — use `/installmcp` for that.
 - The command **does not change the image variant** without the user's explicit request, whatever the fresh archive's `config.env` defaults to, and never installs a `*-beta` tag.
 - The command **does not run** `docker pull` / `docker compose up` / `docker rm` / `docker volume rm` without explicit user confirmation.

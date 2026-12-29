@@ -77,6 +77,8 @@ Remove empty optional keys (`--user`, `--password`, `--extension`). On errors, s
 
 Read `{LOG_PATH}`. On errors, show the relevant log fragment and **do not run** UI tests. Continue to **Step 4**.
 
+*Project overlay:* if the base is served by the standalone server `ibsrv`, run `bash tools/dev-standalone/restart.sh` after every apply and only then MCP calls or tests: otherwise the session pool keeps the old code (`docs/dev-environment.md`). There the apply uses `--dynamic=force`, as in `tools/deploy-extension.sh`.
+
 ## Step 2b. Load configuration through Designer (fallback)
 
 ```bash

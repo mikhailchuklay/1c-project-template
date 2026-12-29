@@ -109,7 +109,7 @@ Server infobase: `vrunner` `cf_load`, or `cfe_load` with the option that skips t
 
 ### 7. Load Configuration from XML
 
-> A full load **replaces the entire configuration**. Ask for confirmation.
+> A full load **replaces the entire configuration**. With `INFOBASE_ROLE=dev`/`test` the role is the confirmation (`dev-standards-env.mdc` §1) — do not ask again; `prod` is refused. First make sure the infobase has no changes absent from the sources (`config-sync-contract.mdc`); if it has, ask.
 
 ```bash
 # full

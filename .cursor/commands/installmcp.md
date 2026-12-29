@@ -121,13 +121,13 @@ The Tilda Members API used here is the same one their own frontend uses (`tilda-
 
 ##### Step 1.1.a — Obtain Tilda credentials
 
-Look up the `memory.md` entry titled `MCP Distribution — vibecoding1c.ru credentials` (`tilda_login` + `tilda_password`). If present — reuse silently.
+Read `MCP_DISTR_LOGIN` and `MCP_DISTR_PASSWORD` from `.dev.env` (it is not under Git). Both filled — reuse silently.
 
 If absent — ask the user in chat, in a single message:
 
-> Для скачивания дистрибутива MCP нужно войти в личный кабинет `https://vibecoding1c.ru/`. Введите email (логин) и пароль. Сохранить их в `memory.md`, чтобы на следующих запусках входить автоматически? (Чувствительность низкая — это доступ только к публичной ссылке на дистрибутив, не к платёжным данным.)
+> Для скачивания дистрибутива MCP нужно войти в личный кабинет `https://vibecoding1c.ru/`. Введите email (логин) и пароль. Сохранить их в `.dev.env`, чтобы на следующих запусках входить автоматически? (Чувствительность низкая — это доступ только к публичной ссылке на дистрибутив, не к платёжным данным.)
 
-If the user agrees to save — write the entry to `memory.md` per the template in step 1.1.g. If declined — keep credentials only for the current session.
+If the user agrees to save — write the two keys to `.dev.env` per step 1.1.g. If declined — keep credentials only for the current session.
 
 ##### Step 1.1.b — Extract `projectid` and `pageid` from the Tilda stub
 
@@ -161,7 +161,7 @@ $loginResp = Invoke-RestMethod -Uri 'https://members.tildaapi.com/api/login/' -M
     -Body $loginBody -ContentType 'application/json; charset=UTF-8' -Headers $headers
 
 if ($loginResp.status -ne 'ok') {
-    throw "Tilda login failed: status=$($loginResp.status), code=$($loginResp.code). Drop the cached credentials in memory.md and ask the user again, or fall back to step 1.1.f (browser path)."
+    throw "Tilda login failed: status=$($loginResp.status), code=$($loginResp.code). Clear MCP_DISTR_LOGIN / MCP_DISTR_PASSWORD in .dev.env and ask the user again, or fall back to step 1.1.f (browser path)."
 }
 $token = $loginResp.data.token
 ```
@@ -237,18 +237,16 @@ When the headless flow above fails (captcha, login_blocked, Tilda API change, or
 
 If no browser-automation MCP is available either, ask the user to open `https://vibecoding1c.ru/mcpserver` manually, copy the URL of the Yandex Disk tab that opens after clicking "Скачать", paste it back, then continue with step 1.1.e.
 
-##### Step 1.1.g — Save credentials to `memory.md` (consent-only)
+##### Step 1.1.g — Save credentials to `.dev.env` (consent-only)
 
-Add the credentials entry **only** if the user explicitly agreed in step 1.1.a. The user has flagged these credentials as low-sensitivity (access to a public distribution link), so plaintext in `memory.md` is acceptable per their explicit consent. Do **not** add the entry silently. Replace any previous entry with the same title — keep only the latest.
+Only if the user explicitly agreed in step 1.1.a, set the two keys in `.dev.env` (add them when absent, replace old values):
 
-```markdown
-## YYYY-MM-DD — MCP Distribution — vibecoding1c.ru credentials
-
-- **Scope:** `/installmcp`, `/updatemcp` slash commands. Used by the headless Tilda Members API flow (`POST /api/login/` → `POST /api/getpage/`) and, on fallback, by any browser-automation MCP (e.g. `cursor-ide-browser` in Cursor).
-- **Rule:** authenticate to `https://vibecoding1c.ru/` with `tilda_login=<email>` and `tilda_password=<password>`. Both flows need fresh credentials on every run (no long-lived session is cached here on purpose — the token is re-issued each time).
-- **Why:** the user explicitly authorized storing these credentials in `memory.md` on `<YYYY-MM-DD>`, noting the access scope is limited to fetching a public MCP distribution link.
-- **Source:** user during `/installmcp`.
+```ini
+MCP_DISTR_LOGIN=<email>
+MCP_DISTR_PASSWORD=<password>
 ```
+
+Never write them to `memory.md` or a memory server: `project-memory.mdc` allows no secrets there. An old `memory.md` entry `MCP Distribution — vibecoding1c.ru credentials` — move its values to `.dev.env` and delete the entry, after telling the user.
 
 ##### Step 1.1.h — Unpack into the target directory
 
@@ -377,13 +375,13 @@ Canonical fragments (Cursor / Claude Code — `mcpServers`):
 ```json
 {
   "mcpServers": {
-    "1c-docs-mcp":          { "url": "http://localhost:8003/mcp", "connection_id": "1c_docs_service_001" },
+    "1C-docs-mcp":          { "url": "http://localhost:8003/mcp", "connection_id": "1c_docs_service_001" },
     "1c-graph-metadata-mcp":{ "url": "http://localhost:8006/mcp", "connection_id": "1c_graph_metadata_001" },
     "1c-code-metadata-mcp": { "url": "http://localhost:8000/mcp", "connection_id": "1c_metadata_service_001" },
     "1c-ssl-mcp":           { "url": "http://localhost:8008/mcp", "connection_id": "1c_ssl_service_001" },
     "1c-templates-mcp":     { "url": "http://localhost:8004/mcp", "connection_id": "1c_templates_service_001", "headers": { "Authorization": "Bearer <value from MCP_OPERATOR_TOKEN>" } },
     "1c-syntax-checker-mcp":{ "url": "http://localhost:8002/mcp", "connection_id": "1c_lsp_service_001" },
-    "1c-code-checker-mcp":  { "url": "http://localhost:8007/mcp", "connection_id": "1c_code_checker_001" }
+    "1c-code-check-mcp":  { "url": "http://localhost:8007/mcp", "connection_id": "1c_code_checker_001" }
   }
 }
 ```
@@ -393,13 +391,13 @@ Kilo Code (`mcp` key, per-server `type` + `enabled`, see https://kilo.ai/docs/au
 ```json
 {
   "mcp": {
-    "1c-docs-mcp":           { "type": "remote", "url": "http://localhost:8003/mcp", "enabled": true },
+    "1C-docs-mcp":           { "type": "remote", "url": "http://localhost:8003/mcp", "enabled": true },
     "1c-graph-metadata-mcp": { "type": "remote", "url": "http://localhost:8006/mcp", "enabled": true },
     "1c-code-metadata-mcp":  { "type": "remote", "url": "http://localhost:8000/mcp", "enabled": true },
     "1c-ssl-mcp":            { "type": "remote", "url": "http://localhost:8008/mcp", "enabled": true },
     "1c-templates-mcp":      { "type": "remote", "url": "http://localhost:8004/mcp", "headers": { "Authorization": "Bearer <value from MCP_OPERATOR_TOKEN>" }, "enabled": true },
     "1c-syntax-checker-mcp": { "type": "remote", "url": "http://localhost:8002/mcp", "enabled": true },
-    "1c-code-checker-mcp":   { "type": "remote", "url": "http://localhost:8007/mcp", "enabled": true }
+    "1c-code-check-mcp":   { "type": "remote", "url": "http://localhost:8007/mcp", "enabled": true }
   }
 }
 ```
@@ -427,7 +425,7 @@ Qwen Code (merge only `mcpServers` into `.qwen/settings.json`; HTTP uses `httpUr
 ```json
 {
   "mcpServers": {
-    "1c-docs-mcp":           { "httpUrl": "http://localhost:8003/mcp" },
+    "1C-docs-mcp":           { "httpUrl": "http://localhost:8003/mcp" },
     "1c-graph-metadata-mcp": { "httpUrl": "http://localhost:8006/mcp" },
     "1c-code-metadata-mcp": { "httpUrl": "http://localhost:8000/mcp" },
     "1c-ssl-mcp":            { "httpUrl": "http://localhost:8008/mcp" },
@@ -461,7 +459,7 @@ Short user summary:
 
 - The command **does not invent** installation steps that are not in `<TARGET>/INSTALL.md` and `<TARGET>/servers/*.md`. If the bundled instruction lacks something, ask the user instead of filling gaps from memory.
 - The command **does not echo or persist license keys / API tokens** in chat, in the repo, or in any committed file. Keys live only in `<TARGET>/config.env` and in container environment variables.
-- The command **may** store Tilda member-area credentials (`tilda_login`, `tilda_password`) in `memory.md`, but **only** after explicit user consent on the run that introduced them (canon for the credentials policy — `/updatemcp` points here). Treat the credentials as low-sensitivity per the user's own statement — scope is access to a public distribution link, not payment / billing. Credentials are re-used by every `/installmcp` / `/updatemcp` run (the Tilda session token is short-lived and obtained fresh each time, not cached).
+- The command **may** store Tilda member-area credentials (`MCP_DISTR_LOGIN`, `MCP_DISTR_PASSWORD`) in `.dev.env`, but **only** after explicit user consent on the run that introduced them (canon for the credentials policy — `/updatemcp` points here). Treat the credentials as low-sensitivity per the user's own statement — scope is access to a public distribution link, not payment / billing. Credentials are re-used by every `/installmcp` / `/updatemcp` run (the Tilda session token is short-lived and obtained fresh each time, not cached).
 - The command **does not run** `docker run` / `docker compose up` / `docker pull` without explicit user confirmation; images may be several GB.
 - The command **never installs a `*-beta` tag**: those tags are no longer published.
 - The graph server (`1c-graph-metadata-mcp`) requires Neo4j and the Compose stack from `<TARGET>/Graph_metadata_search/`. Execute it strictly by `servers/02_GraphMetadataSearch.md`, not by generic recipes from `/checkmcp`.

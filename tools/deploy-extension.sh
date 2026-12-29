@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Загрузка расширения в DEV-ИБ: частичная (import files) или полная.
 #
-# Порядок (docs/dev-environment.md): stop ibsrv → import → apply → restart.
+# Порядок (docs/dev-environment.md): stop ibsrv → import → проверка применимости → apply → restart.
+# Проверка не прошла — apply не выполняется, ibsrv поднимается с прежней конфигурацией БД.
+# Только файловая база: ibcmd работает с её каталогом (--db-path). Серверная — vrunner (headless-agent.mdc §2а).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -19,6 +21,7 @@ dev_env_standalone_defaults "$ROOT"
 OUT="${ROOT}/build/out"
 LOG="${LOG_PATH:-${TMPDIR:-/tmp}/deploy-extension.log}"
 IB_USER="${IB_USER:-}"
+IB_PASSWORD="${IB_PASSWORD:-}"
 EXT="${EXTENSION_NAME:-}"
 
 MODE=partial
@@ -28,11 +31,12 @@ usage() {
 	cat <<EOF
 Использование: $0 [--full | --list FILE]
 
-  --full          полный import каталога src/cfe/<EXTENSION_NAME>
+  --full          полный import каталога расширения <EXTENSIONS_PATH>/<EXTENSION_NAME>
   --list FILE     частичный import files по списку путей
   (без флагов)    build/out/extension-partial-load-<EXTENSION_NAME>.txt
 
-EXTENSION_NAME задаётся в .dev.env.
+EXTENSION_NAME задаётся в .dev.env. EXTENSIONS_PATH пуст — берётся src/cfe, затем cfe.
+Между import и apply — /CheckModules и /CheckCanApplyConfigurationExtensions (tools/designer-batch.sh).
 EOF
 }
 
@@ -50,7 +54,24 @@ if [[ -z "$EXT" ]]; then
 	exit 1
 fi
 
-BASE="${ROOT}/src/cfe/${EXT}"
+if [[ "${INFOBASE_KIND:-file}" == server || "${INFOBASE_PATH}" == /S* ]]; then
+	echo "deploy-extension.sh работает только с файловой базой. Серверную загружает vrunner: cfe load, проверка, infobase update (headless-agent.mdc §2а)." >&2
+	exit 2
+fi
+
+BASE=""
+for dir in "${EXTENSIONS_PATH:-}" src/cfe cfe; do
+	[[ -n "$dir" ]] || continue
+	[[ "$dir" == /* ]] || dir="${ROOT}/${dir}"
+	if [[ -f "${dir}/${EXT}/Configuration.xml" ]]; then
+		BASE="${dir}/${EXT}"
+		break
+	fi
+done
+if [[ -z "$BASE" ]]; then
+	echo "Не найден Configuration.xml расширения ${EXT} (EXTENSIONS_PATH, src/cfe, cfe)" >&2
+	exit 1
+fi
 IBCMD="$(dev_env_platform_exe ibcmd)"
 
 if [[ "$MODE" == partial && -z "$LIST" ]]; then
@@ -71,11 +92,6 @@ if [[ "$MODE" == partial ]]; then
 	fi
 fi
 
-if [[ "$MODE" == full && ! -d "$BASE" ]]; then
-	echo "Каталог расширения не найден: $BASE" >&2
-	exit 1
-fi
-
 log() {
 	echo "[$(date '+%H:%M:%S')] $*" | tee -a "$LOG"
 }
@@ -94,6 +110,9 @@ if pgrep -f "ibcmd.*--extension=${EXT}" >/dev/null 2>&1; then
 	sleep 1
 fi
 
+# Отказ на любом шаге до restart: поднять ibsrv обратно, чтобы база осталась доступной.
+trap 'rc=$?; if ((rc != 0)); then log "Сбой (код ${rc}): поднимаем ibsrv, конфигурация БД не менялась, если сбой до config apply"; bash "${SCRIPT_DIR}/dev-standalone/restart.sh" >>"$LOG" 2>&1 || true; fi' EXIT
+
 START=$SECONDS
 
 if [[ "$MODE" == full ]]; then
@@ -101,6 +120,7 @@ if [[ "$MODE" == full ]]; then
 	"$IBCMD" infobase config import \
 		"--db-path=${INFOBASE_PATH}" \
 		${IB_USER:+--user="$IB_USER"} \
+		${IB_PASSWORD:+--password="$IB_PASSWORD"} \
 		"--extension=${EXT}" \
 		"$BASE" 2>&1 | tee -a "$LOG"
 else
@@ -109,15 +129,22 @@ else
 	"$IBCMD" infobase config import files \
 		"--db-path=${INFOBASE_PATH}" \
 		${IB_USER:+--user="$IB_USER"} \
+		${IB_PASSWORD:+--password="$IB_PASSWORD"} \
 		"--base-dir=${BASE}" \
 		"--extension=${EXT}" \
 		<"$LIST" 2>&1 | tee -a "$LOG"
 fi
 
+log "=== проверка применимости ==="
+CHECK_OUT="${LOG%.log}-check.log"   # свой /Out: по умолчанию обёртка пишет в LOG_PATH и затёрла бы этот журнал
+bash "${SCRIPT_DIR}/designer-batch.sh" --out "$CHECK_OUT" -- /CheckModules -ThinClient -Server -ExternalConnection -Extension "$EXT" 2>&1 | tee -a "$LOG"
+bash "${SCRIPT_DIR}/designer-batch.sh" --out "$CHECK_OUT" -- /CheckCanApplyConfigurationExtensions -Extension "$EXT" 2>&1 | tee -a "$LOG"
+
 log "=== config apply ==="
 "$IBCMD" infobase config apply \
 	"--db-path=${INFOBASE_PATH}" \
 	${IB_USER:+--user="$IB_USER"} \
+	${IB_PASSWORD:+--password="$IB_PASSWORD"} \
 	"--extension=${EXT}" \
 	--force --dynamic=force --session-terminate=force 2>&1 | tee -a "$LOG"
 

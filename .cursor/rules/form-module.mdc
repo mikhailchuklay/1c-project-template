@@ -98,4 +98,4 @@ In 1C form modules, local variables **must not** be named after standard form-el
 
 ## Module Structure
 
-The region template for form modules — `module-structure.md → Form Module`; its regions are mandatory even when empty.
+The region template for form modules — `module-structure.md → Form Module`; its regions are mandatory even when empty (except in «1С:Совместимо» projects).

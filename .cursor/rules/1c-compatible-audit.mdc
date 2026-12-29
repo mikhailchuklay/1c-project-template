@@ -7,14 +7,14 @@ alwaysApply: false
 
 Load when preparing a configuration or extension for **«1С:Совместимо»** certification, running a formal standards audit, or standardizing Russian/English metadata and code terminology.
 
-> **Authoritative texts:** this file stores only pointers (`#stdNNN`) and concise audit checks. Read the full text before a blocking compliance verdict: `v8std_get_page(id_or_alias_or_url="stdNNN")` on `v8std-mcp` (an adapted copy of the ITS standards), project rules — `standards(name="…")` on `1C-docs-mcp`. The normative source is ITS (`https://its.1c.ru/db/v8std#content:NNN:hdoc`): `its_help` / `fetch_its` currently return no ITS materials, so never present their answer as ITS text — when the exact wording decides the verdict, mark the item «требует сверки с ИТС» and give the user the link. A check without a number is a review convention, not a cited standard: report it as a recommendation.
+> **Authoritative texts:** this file stores only pointers (`#stdNNN`) and concise audit checks. Read the full text before a blocking compliance verdict: `v8std_get_page(id_or_alias_or_url="stdNNN")` on `v8std` (an adapted copy of the ITS standards), project rules — `standards(name="…")` on `1C-docs-mcp`. The normative source is ITS (`https://its.1c.ru/db/v8std#content:NNN:hdoc`): `its_help` / `fetch_its` currently return no ITS materials, so never present their answer as ITS text — when the exact wording decides the verdict, mark the item «требует сверки с ИТС» and give the user the link. A check without a number is a review convention, not a cited standard: report it as a recommendation.
 
 ## Certification Audit Checklist
 
 | Area | Check | Reference |
 |---|---|---|
 | Metadata & naming | Singular/plural naming conventions, synonyms without `ё`, no auto-generated names (`Реквизит1`, `Группа1`), no forbidden renames of published modules | `#std474`, `#std550`, `#std706`, `dev-standards-change-markers.mdc` |
-| Module structure | Mandatory BSP regions (`ПрограммныйИнтерфейс`, `СлужебныйПрограммныйИнтерфейс`, `ОбработчикиСобытий`, `СлужебныеПроцедурыИФункции`), proper common-module flags | `#std455`, `#std469`, `module-structure.mdc` |
+| Module structure | BSP regions in the standard order, **no empty ones** (`#std455` §1.8 outranks the project's "keep empty regions" rule here) (`ПрограммныйИнтерфейс`, `СлужебныйПрограммныйИнтерфейс`, `ОбработчикиСобытий`, `СлужебныеПроцедурыИФункции`), proper common-module flags | `#std455`, `#std469`, `module-structure.mdc` |
 | Client / server | Strict `&НаКлиенте` / `&НаСервере` / `&НаСервереБезКонтекста` separation; minimize server round-trips; no modal calls (`Предупреждение`, `Вопрос`, `ВвестиСтроку`) | `#std487`, `#std703`, `async-methods.mdc` |
 | Forms (`Form.xml`) | Explicit window title, `LockOwnerWindow` only for mandatory dialogs, max 1 default button, every input bound to `DataPath`, horizontal groups ≤ 4 controls, handler names `ЭлементСобытие` | `#std589`, `#std620`, `#std742` (owner-window blocking, default button); the rest — `forms.mdc` |
 | Queries & locks | No queries in loops, parameterized queries, virtual-table filters in parameters, `ПЕРВЫЕ N` with `УПОРЯДОЧИТЬ ПО`, explicit managed lock order, no nested transactions inside handlers | `#std412`, `#std436`, `#std460`, `#std648`, `#std656`, `#std657`, `#std783`, `query-design.mdc`, `locks-and-transactions.mdc` |

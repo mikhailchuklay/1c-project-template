@@ -20,7 +20,7 @@ Arguments are in each tool's schema. The collection call forms (catalogue, `name
 
 ## Response contract 4.1
 
-Envelope `schema_version: "4.1"`. Read `outcome` first; `not_found` is a finished answer, not a failure — do not retry it. Follow `next_cursor` with the same arguments when you need the rest.
+Envelope `schema_version: "4.1"`. Read `outcome` first; `not_found` is a finished answer, not a failure — do not repeat the same query (one reformulation is allowed — `mcp-policy.mdc` → C). Follow `next_cursor` with the same arguments when you need the rest.
 
 ## Notes
 

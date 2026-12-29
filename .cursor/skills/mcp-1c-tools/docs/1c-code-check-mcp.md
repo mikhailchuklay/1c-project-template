@@ -57,7 +57,7 @@ The tool result is a JSON object: `answer` (Markdown prose of the AI reviewer), 
 
 Real records: `its_help` → `fetch_its` for each ID, continue with `offset = page.next_offset` while `page.has_more`. `records` empty, `structured_records_available: false` or `content_origin: model_answer` → the text is the model's, **not ITS**: do not cite it, do not call a rule confirmed by it, do not repeat the query. Take the rule text from `standards(...)` (`1C-docs-mcp`) or `v8std_get_page`; nothing there — the claim stays unverified.
 
-For BSLLS / ACC / EDT diagnostic codes (e.g. from `syntaxcheck`), prefer `v8std_explain_diagnostics` on `v8std-mcp` first for navigation to standard ids, then `v8std_get_page` for the text of the standard. See [`docs/v8std-mcp.md`](v8std-mcp.md).
+For BSLLS / ACC / EDT diagnostic codes (e.g. from `syntaxcheck`), prefer `v8std_explain_diagnostics` on `v8std` first for navigation to standard ids, then `v8std_get_page` for the text of the standard. See [`docs/v8std-mcp.md`](v8std-mcp.md).
 
 ## Notes on AI tools
 

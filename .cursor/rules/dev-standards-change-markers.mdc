@@ -31,6 +31,8 @@ Removed typical code — **comment out, DO NOT delete**:
 {COMMENT_CLOSE}
 ```
 
+`tools/check-1c-standards.py` (Gate 7, `CommentedCode`) skips commented code between an opening `// +++` and a closing `// ---` marker. Without the banners put `// check-1c:ignore CommentedCode — типовой код, заменён в доработке` on the line above. Commented-out code of our own is still an error: delete it.
+
 ### New Procedures in Typical Modules
 Comment is placed **inside** the procedure, after the header:
 
@@ -67,7 +69,7 @@ In modules of new objects (with `{PREFIX}`) — markers per method are **NOT NEE
 - Attributes, tabular sections, form elements, commands, procedures — **WITHOUT prefix**
 
 - Place all new objects into subsystems
-- Composite types used repeatedly — via `DefinedType`
+- Composite types used repeatedly — via `DefinedType` (in an extension — with the limits of `metadata-xml-workarounds.mdc`)
 
 ### Object Type Selection
 

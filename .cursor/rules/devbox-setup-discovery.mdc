@@ -11,7 +11,7 @@ actual cluster/server relationship; never derive ports or versions from a folder
 name or the configuration release number.
 
 Also resolve configuration repositories and web publications from Devbox before
-asking the user to re-enter known addresses: `storage_web_status` returns repository
+asking the user to re-enter known addresses: `storage_web-status` returns repository
 addresses by platform build, and `web_list` returns database publication addresses,
 modes and state. Match the actual database/project/cluster, not just a shared
 platform build. Use `resources_list` and `platform_list` when resource addresses

@@ -178,6 +178,19 @@ class BslChecks(Base):
         res = self.run_check()
         self.assertEqual((res.returncode, res.stdout), (0, ""), res.stderr)
 
+    def test_commented_typical_code_between_markers_is_quiet(self):
+        marked = ("Процедура Тест()\n\t// +++ Компания; Разработчик; 29.12.2026; T-1\n\t// ТиповаяПроцедура(А, Б);\n"
+                  "\tНоваяПроцедура(А, Б);\n\t// --- Компания; Разработчик; 29.12.2026; T-1\nКонецПроцедуры\n")
+        self.write(MODULE, marked)
+        res = self.run_check()
+        self.assertEqual((res.returncode, res.stdout), (0, ""), res.stderr)
+
+    def test_commented_code_outside_or_after_unclosed_marker_is_reported(self):
+        self.write(MODULE, "Процедура Тест()\n\t// +++ Компания; Разработчик\n\tА = 1;\n\t// --- Компания; Разработчик\n"
+                           "\t// Б = 2;\n\tВ = 3;\n\t// +++ Метка без пары\n\t// Г = 4;\nКонецПроцедуры\n")
+        res = self.run_check()
+        self.assertEqual(self.findings(res), [f"ERROR CommentedCode {MODULE}:5", f"ERROR CommentedCode {MODULE}:8"])
+
     def test_select_all_in_multiline_query(self):
         self.write(MODULE, MULTILINE_QUERY)
         res = self.run_check()

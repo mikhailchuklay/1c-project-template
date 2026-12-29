@@ -26,7 +26,7 @@ If `REPOSITORY_PATH` is non-empty in `.dev.env`, also follow the `1c-repository-
 
 ## Steps
 
-**Step 1.** Follow `.cursor/rules/config-sync-contract.mdc` and the `.dev.env`, dirty-directory and EDT preflight in `.cursor/commands/loadfrom1cbase.md`. Compose `repoobjects.txt` from verified metadata identifiers (not synonyms), in the notation accepted by the selected tool and platform help; do not assume that an MCP's Russian display name is already the Designer list syntax. Build the list via `metadatasearch` or `search_metadata` (see `.cursor/skills/mcp-1c-tools/SKILL.md`). Write UTF-8, one object per line, remove blank entries and duplicates, and reject an empty selection before launching the platform.
+**Step 1.** Follow `.cursor/rules/config-sync-contract.mdc` and the `.dev.env`, dirty-directory and EDT preflight in `.cursor/commands/loadfrom1cbase.md`. Compose `repoobjects.txt` from verified metadata identifiers (not synonyms), in the notation accepted by the selected tool and platform help; do not assume that an MCP's Russian display name is already the Designer list syntax. Build the list via `metadatasearch` or `search_metadata` (see `.cursor/skills/mcp-1c-tools/SKILL.md`). Write UTF-8, one object per line, remove blank entries and duplicates, and reject an empty selection before launching the platform. **Prerequisite:** the directory already holds a full dump (`ConfigDumpInfo.xml`); into an empty one the wrapper refuses — the first dump is `/loadfrom1cbase full`.
 
 ### Minimal closure — expand the list from evidence, not from guessing
 

@@ -63,8 +63,7 @@ $commits = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/commits?si
 
 **If MCP is not connected** — no running `comol/*` containers **and** no 1C MCP tools in the current session (`syntaxcheck` / `templatesearch` / `metadatasearch` / `search_metadata` / `check_1c_code` / `ssl_search` / `docsearch`) — Part B has nothing to compare. Do not present that as "images are up to date". Write in the report that MCP is not connected, and if at the same time `SUPPORT_KEY` in `.dev.env` is empty and there is no `integrations.mcp.mode = "external"` — add the reminder:
 
-> Правила работают наиболее эффективно с MCP-серверами для 1С: https://vibecoding1c.ru/mcp_server
-> Комплект уже куплен — `/installtools` или `/installmcp`. Нет комплекта — страница покупки по ссылке. Установщик правил ключ MCP не выдаёт.
+> MCP не подключены: серверы 1commerce — `https://mcp.1commerce.ru/…`, адреса в `.cursor/mcp.json`; проверка — `/checkmcp`, затем перезапуск клиента. Локальный комплект вендора не нужен.
 
 If the key or an external install is present but there are no tools in the session — briefly: MCP is not connected, `/installmcp` or a client restart; do not repeat the purchase link. Do not go further in Part B.
 

@@ -24,7 +24,7 @@ For the full MCP playbook see `tooling-playbooks.md → Integrations`.
 ## 3. HTTP client
 
 - Use platform `HTTPСоединение` / `HTTPЗапрос` or the БСП wrapper. Third-party COM objects are forbidden (see `standards(name="dev-standards-architecture") §3 → "Cross-Platform Compatibility"`).
-- Connection timeout and read timeout MUST be set **explicitly** — take the values from a constant or a settings register, not magic numbers in code.
+- The timeout MUST be set **explicitly** and be non-zero: `HTTPСоединение` has one parameter, `Таймаут`, for both the connection and the operations (`0` — no timeout). Take the value from a constant or a settings register, not magic numbers in code.
 - Any response code different from the expected one MUST be turned into a meaningful exception with `ПодробноеПредставлениеОшибки(ИнформацияОбОшибке())` written to the event log. See `standards(name="dev-standards-architecture") §3 → "Error Handling"`.
 
 ## 4. Serialization and data contract
@@ -35,7 +35,7 @@ For the full MCP playbook see `tooling-playbooks.md → Integrations`.
 
 ## 5. Security
 
-- Credentials, tokens, API keys — only via the БСП safe storage (`БезопасноеХранилище`; confirm the API with `ssl_search`). A configuration without БСП needs an explicit decision on secret storage (`CONFUSION`), not a plain constant. Hardcoding is forbidden (`standards(name="dev-standards-architecture") §3 → "Security"`).
+- Credentials, tokens, API keys — only via the БСП safe storage (`БезопасноеХранилище`; confirm the API with `ssl_search`). A configuration without БСП needs an explicit decision on secret storage (`CONFUSION`), not a plain constant (project rule: it outranks the "write-protected constants" option of the cited standard). Hardcoding is forbidden (`standards(name="dev-standards-architecture") §3 → "Security"`).
 - Validate the token/session before each request; implement token refresh centrally.
 
 ## 6. Idempotency and retries

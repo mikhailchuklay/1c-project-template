@@ -62,12 +62,11 @@ pwsh -NoLogo -NonInteractive -File tools/init-project-structure.ps1
 
 ## Проверка
 
-```powershell
-@('docs','examples','features','fixtures','lib','src/cf','src/cfe','tasks','tests','tools','vendor') |
-  ForEach-Object { Test-Path "x:\dev-projects\{PROJECT_SLUG}\$_" }
+```bash
+for d in docs examples features fixtures lib src/cf src/cfe tasks tests tools vendor; do [ -d "$d" ] || echo "нет каталога: $d"; done
 ```
 
-Все значения должны быть `True`.
+Команда из корня репозитория не должна ничего вывести.
 
 ## Связанные материалы
 

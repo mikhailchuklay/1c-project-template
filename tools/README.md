@@ -11,7 +11,7 @@
 | `prepare-objlist.sh` | Разбор `objlist.txt` → `build/out/*.txt` |
 | `load-objlist-config.sh` | Частичная загрузка `src/cf` через ibcmd |
 | `load-objlist-extensions.sh` | Частичная загрузка `src/cfe/*` через ibcmd |
-| `deploy-extension.sh` | stop → import → apply → restart для CFE |
+| `deploy-extension.sh` | stop → import → проверка применимости → apply → restart для CFE; только файловая база |
 | `ordinary-form.py` | Обычная форма `Ext/Form.bin` без MCP индекса: `unpack` в рабочий каталог (`payload/`, `decoded/`, манифест) и `build --verify` с проверкой записей (`match`); контракт `ordinary-form/1` навыка `v8unpack-cf`, нужен пакет `v8unpack`; тесты — `tools/tests/test_ordinary_form.py` |
 | `designer-batch.sh` | Пакетный Конфигуратор на Linux: свой виртуальный экран, флаги, тайм-аут, вердикт по трём сигналам, проверка файла выгрузки (`designer-batch-checks.mdc`) |
 | `dev-env-check.sh` | Состояние окружения: роль базы, публикация, на какую базу смотрит data-MCP, хранилище; вердикт защиты окружения (`docs/dev-env-guard.md`) |

@@ -44,6 +44,7 @@ The round corresponds exactly to the `## Genuine blockers` block of the opening 
 A mid-loop pause-and-ask is justified **only** by:
 
 - **A new fact from the live state conflicting with a locked artifact decision** — a metadata object missing from this configuration, a `CompatibilityMode` mismatch, an absent БСП subsystem, a typical-form structure or actual attribute type that blocks the planned approach. State the conflict concretely as a `CONFUSION` block.
+- **A material fork from `AGENTS.md` → CONFUSION** (data integrity, transactions/posting, metadata shape, public contracts, security/RLS, hard-to-reverse choices) that the artifacts do not settle.
 - **User-explicit re-open** of a previously locked decision.
 
 Everything else is handled without pausing: a `.dev.env` field the preflight did not cover because its task was outside the session plan — defer that task (`deferred-to-user` in `tasks.md`), continue with the rest, surface the deferred block once in the closing summary; an Open Question triggered by a task outside the session plan — almost always a session-planning defect, widen the next preflight instead of pausing; routine ambiguity (helper name, function vs procedure, log level) — make a codebase-consistent choice, record it via `remember` (`project-memory.md`) when it should hold for later sessions, move on.
