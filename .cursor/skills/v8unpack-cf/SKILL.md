@@ -41,7 +41,7 @@ python3 .cursor/skills/v8unpack-cf/scripts/unpack_efd.py --tmp "<scratch_dir>" "
 
 ## Ordinary forms — `Form.bin`
 
-> **Fallback route, read-only for the agent (owner decision 25.12.2026).** The primary route is `.cursor/skills/form-ordinary/SKILL.md`. An agent never puts a rebuilt `Form.bin` into project sources, the module inside it included: a person changes the form in Designer and it comes back by export (`.cursor/skills/1c-metadata-manage/SKILL.md → Hard rule`). The only editing exception is `.cursor/skills/form-ordinary/SKILL.md → Editing`; `build` of this route is not part of it. Of what follows the agent uses only the reading half (`unpack_ordinary_form`, `tools/ordinary-form.py unpack`); the `build` half describes the codec and is not a way to change a form.
+> **Fallback route, read-only for the agent (owner decision 25.12.2026).** The primary route is `.cursor/skills/form-ordinary/SKILL.md`. An agent never puts a `Form.bin` rebuilt by this route into project sources, the module inside it included (`.cursor/skills/1c-metadata-manage/SKILL.md → Hard rule`). A form is changed by the agent through `.cursor/skills/form-ordinary/SKILL.md → Editing`; `build` of this route is not part of it. Of what follows the agent uses only the reading half (`unpack_ordinary_form`, `tools/ordinary-form.py unpack`); the `build` half describes the codec and is not a way to change a form.
 
 Before any ordinary-form tool call, read [ordinary-forms.md](docs/ordinary-forms.md): exact contract, workspace, workflow and warnings.
 

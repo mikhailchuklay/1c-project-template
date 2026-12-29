@@ -38,6 +38,9 @@ Every operation and command of the skill is available: editing, removing, pages,
 
 - `"unverified": true` / `--unverified` lifts a refusal of the author's own check. Use it when the task cannot be done otherwise; name the case in the report. If steps 5–7 do not confirm it → another way or a package.
 - New elements in forms of layout version 10, 13 or 15 (`design` prints it) use templates reduced by statistics, not confirmed by the platform; the author confirms behaviour mostly on 8.3.27. On another build the thick-client check covers every changed element, not a sample.
+- A panel with `auto_fill` takes the texts of its standard buttons from the platform: `set_button_text` on such a button (the «Действия» submenu) changes the file but not the screen. Add a button of your own instead.
+- Changing an element type (`change_type`) or removing an element: common modules of the configuration may address it by properties of the old type, and the skill reads only the form module. Search the code that receives the form; step 6 opens it.
+- Build with the commands of `frm_json.py`, not with a script over `frm_codec`: such a script once wrote a second BOM into the section, Designer loaded the form without a remark, and the client failed with «Ошибка формата потока». `validate` refuses such a file.
 - A new form: its metadata (`Forms/<Имя>.xml`, registration in the object) is created through `1c-metadata-manage`, with an existing ordinary form of the same configuration as the sample; `new` / `generate` fill the content, `pack --create` makes the container.
 - `epf-copyinfo` changes the `.epf` / `.erf` itself: `--dry-run` first, then `-o` to a new file; run it after an `ibcmd` build, Designer does not need it.
 

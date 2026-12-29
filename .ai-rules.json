@@ -2190,7 +2190,7 @@
     },
     ".cursor/skills/v8unpack-cf/SKILL.md": {
       "source": "content/skills/v8unpack-cf/SKILL.md",
-      "installedHash": "27ab2a8b2975b864ff5d820cc5ae9a2e5f465ede617bb0794a639f1bc760216f",
+      "installedHash": "c84231d82ac5e93e362851a0bb876ef738e0860c018333b742eee00808bfb1dc",
       "owners": [
         "cursor"
       ],
@@ -2923,7 +2923,7 @@
     },
     ".cursor/skills/form-ordinary/SKILL.md": {
       "source": "content/skills/form-ordinary/SKILL.md",
-      "installedHash": "dd43aab5d53e143c496de625214e2b8a505b88b39add9fd624df64a9487748ae",
+      "installedHash": "0d38df321290fbbd40a939a726c6cff0fb636167ef327368199c41613df4b30c",
       "owners": [
         "cursor"
       ],
