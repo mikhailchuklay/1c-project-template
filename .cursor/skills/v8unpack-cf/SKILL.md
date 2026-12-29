@@ -1,6 +1,6 @@
 ---
 name: v8unpack-cf
-description: "Read 1C binaries without the platform: unpack / rebuild a whole CF / CFE / EPF via the `v8unpack` CLI; extract a `.efd` distribution to `.cf` / `.cfu`. A single ordinary `Form.bin` uses form-ordinary. Use for `.efd` or a binary with no infobase / Designer / `ibcmd`."
+description: "Read 1C binaries without the platform: unpack / rebuild a whole CF / CFE / EPF via the `v8unpack` CLI, read an external report ERF (`.erf`); extract a `.efd` distribution to `.cf` / `.cfu`. A single ordinary `Form.bin` uses form-ordinary. Use for `.efd` or a binary with no infobase / Designer / `ibcmd`."
 ---
 
 # v8unpack-cf — 1C binary artifacts without the platform
@@ -11,7 +11,8 @@ Three workflows live here, and they are not variants of one thing:
 |---|---|---|
 | One **ordinary form** — `.../Forms/<Форма>/Ext/Form.bin` | Skill `form-ordinary`. Fallback, **read only:** MCP `unpack_ordinary_form`; no such MCP for the project, or the server cannot see the file → local `tools/ordinary-form.py unpack` (same contract) | *Ordinary forms — `Form.bin`* |
 | A **`.efd`** supply / update distribution archive (`1cv8.efd` → `.cf` / `.cfu`) | bundled `scripts/unpack_efd.py` (Python 3.8+ stdlib only, no `v8unpack` needed) | *Distribution archives — `.efd`* |
-| A whole **CF / CFE / EPF** binary | `v8unpack` CLI (`-E` / `-B`) | *Whole binaries — CF / CFE / EPF* |
+| A whole **CF / CFE / EPF** binary | `v8unpack` CLI (`-E` / `-B`) | *Whole binaries — CF / CFE / EPF / ERF* |
+| An external report **`.erf`** | `v8unpack` CLI (`-E`), version 1.2.13+ | *Whole binaries — CF / CFE / EPF / ERF* |
 
 Use this skill when the 1C:Enterprise platform is not at hand. When the configuration
 lives in an infobase, extract it through the platform instead — see the
@@ -23,6 +24,13 @@ an infobase — `.cursor/rules/platform-versions.mdc → Batch Configuration Com
 - **`.efd` unpacking:** Python 3.8+ standard library only (`scripts/unpack_efd.py`); no `pip`, GUI or `v8unpack`.
 - **CF / CFE / EPF and `Form.bin`:** the `v8unpack` Python package — `pip install "v8unpack>=1.2.6,<2"`. Verify with
   `python -m v8unpack --help`.
+- **`.erf` needs `v8unpack` 1.2.13 or newer:** 1.2.6 stops with `Not supported type ExternalReport`. Install
+  `"v8unpack>=1.2.13,<2"`.
+- **No package and no `pip` in the system** (a workplace container without it): a private environment needs no root —
+  `python3 -m venv ~/.venvs/v8unpack && ~/.venvs/v8unpack/bin/pip install "v8unpack>=1.2.13,<2"`, then run
+  `~/.venvs/v8unpack/bin/python -m v8unpack …`.
+- **Before reporting that the platform is absent, look at `/opt/1cv8/x86_64/<version>/`:** `1cv8` and `ibcmd` are
+  normally not in `PATH`.
 - Both MCP servers declare it in their own requirements, so the tools work in a
   built image. The agent image `onec-agent` ships it too, for `tools/ordinary-form.py`. When it is missing they answer `status="error"`,
   `error_code="dependency_missing"` with the install line in `hint` — that is the
@@ -52,7 +60,10 @@ Pick the route by what the project has, not by habit:
   `python3 tools/ordinary-form.py unpack "<Form.bin>" "<workspace>"`. It prints the same JSON result.
   A missing `v8unpack` is `error_code="dependency_missing"` — report it, do not hand-parse the container.
 
-## Whole binaries — CF / CFE / EPF
+## Whole binaries — CF / CFE / EPF / ERF
+
+**`-E` deletes the destination and `--temp` folders with everything in them before it writes.** Give it two new
+folders of their own, never `src/` or another folder with files in it.
 
 Before whole-binary extraction, build, indexing or Python API use, read [whole-binaries.md](docs/whole-binaries.md). Use `--processes 1` unless parallel processing is validated for the artifact. A rebuilt current-configuration `.cf` is not a loadable substitute for a platform-written file; the limitations below apply.
 

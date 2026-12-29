@@ -1050,7 +1050,8 @@
       "installedHash": "e4e96ad832e0c0162d44bdfad86517dc77a57b81f76561eab8e537f204588764",
       "owners": [
         "cursor"
-      ]
+      ],
+      "userModified": true
     },
     ".cursor/skills/1c-metadata-manage/docs/web-manage.md": {
       "source": "content/skills/1c-metadata-manage/docs/web-manage.md",
@@ -2027,7 +2028,8 @@
       "installedHash": "228f6c39828e7193ebce19965d4e4f6e5a4e7014e68ba00d70ddee14e5e4f1aa",
       "owners": [
         "cursor"
-      ]
+      ],
+      "userModified": true
     },
     ".cursor/commands/opsx-apply.md": {
       "source": "content/openspec-bundle/cursor/.cursor/commands/opsx-apply.md",

@@ -1,4 +1,4 @@
-# Whole binaries — CF / CFE / EPF
+# Whole binaries — CF / CFE / EPF / ERF
 
 ### CLI commands
 
@@ -10,9 +10,9 @@ python -m v8unpack -E "<file.cf>" "<sources_dir>" --temp "<temp_dir>"
 
 | Parameter | Description |
 |-----------|-------------|
-| `<file.cf>` | Path to a CF, CFE or EPF file |
-| `<sources_dir>` | Destination for the unpacked sources (created automatically) |
-| `--temp <path>` | Folder for intermediate data (kept, not deleted — useful for debugging) |
+| `<file.cf>` | Path to a CF, CFE, EPF or ERF file (ERF — `v8unpack` 1.2.13+) |
+| `<sources_dir>` | Destination for the unpacked sources (created automatically). **An existing folder is deleted with its contents first** (kept only with `--descent`) |
+| `--temp <path>` | Folder for intermediate data (kept after the run — useful for debugging). **An existing folder is deleted with its contents first** |
 | `--processes N` | Number of worker processes (default: `cpu_count - 2`) |
 | `--descent XYYZZZ` | Extension versioning mode (configuration version suffix) |
 | `--auto_include` | Build the table of contents dynamically from the folder, not from the header |
@@ -95,6 +95,25 @@ python -m v8unpack -B "<project>/src" "<project>/1Cv8_new.cf"
 ```bash
 python -m v8unpack -E "MyDataProcessor.epf" "src_epf"
 ```
+
+#### Read an external report (`.erf`)
+
+```bash
+python -m v8unpack -E "MyReport.erf" "<new_empty_dir>" --temp "<another_new_dir>" --processes 1
+```
+
+Checked 29.12.2026 with `v8unpack` 1.2.15 on two reports (9 KB and 108 KB). What comes out:
+
+| File | Content |
+|------|---------|
+| `ExternalDataProcessor.obj.bsl` | Object module. The name is the same as for an EPF: the library handles a report as a data processor |
+| `ExternalDataProcessor.json` | Report properties, raw arrays |
+| `ReportForm/<Форма>/ReportForm.obj.bsl` | Form module |
+| `Template/<Макет>/Template.bin` | Template. For a data composition schema (СКД) it is a short binary prefix followed by plain UTF-8 XML; the query texts are in `<query>`: `grep -a -A40 "<query>" Template.bin` |
+
+This route is for reading. To change a report, dump it to XML and build it back through the platform:
+`.cursor/skills/1c-metadata-manage/docs/epf-manage.md` (the Designer commands there take an `.erf` too).
+Building an `.erf` with `-B` was not checked.
 
 #### Extract an extension
 
