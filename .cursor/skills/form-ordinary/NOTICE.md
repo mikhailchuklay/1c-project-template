@@ -35,9 +35,17 @@ Code changes of this template (re-apply after a re-sync; checked by `selftest`):
   file, and a form whose module ends with statements stopped opening;
 - `frm_codec/edit/module.py`, `frm_json.py`: `edit` warns when the form module
   still uses the name of a removed or renamed element (`stale_name_lines`);
+- `frm_codec/edit/module.py`, `frm_codec/edit/ops.py`: operation
+  `insert_into_procedure` — code lines at the end of an existing procedure found by
+  name, with `КонецПроцедуры // Имя()` recognised as its end;
+- `frm_codec/edit/module.py`, `frm_codec/formsource.py` (`read_module`),
+  `frm_json.py`: `diff` and `diff --meaning` also compare the form modules and list
+  the changed procedures — upstream compares the layout only; the totals read
+  «Изменений разметки» / «Смысловых изменений разметки»;
 - the matching export, self-check and wording in `frm_codec/edit/__init__.py`,
   `frm_codec/selftest.py`, `frm_codec/brief/editing.py`, `docs/edit-rules.md`,
-  `docs/edit-module-data.md`.
+  `docs/edit-module-data.md`, `docs/editing-reference.md`,
+  `docs/commands-reference.md`.
 
 **Changes made by `comol/ai_rules_1c` — `SKILL.md` and companion `tools/` only:**
 

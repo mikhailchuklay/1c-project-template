@@ -1,9 +1,10 @@
-"""Модуль формы: добавление процедур и разбор имён.
+"""Модуль формы: добавление процедур, вставка в процедуру, сравнение модулей и разбор имён.
 
 Часть редактора. Все имена доступны через `frm_codec.edit`."""
 
 import re as _re
 import bisect as _bisect
+import difflib as _difflib
 
 from .. import design as _design
 
@@ -514,3 +515,203 @@ def module_words(before, kwargs):
 MODULE_VARIABLE_TWINS = ("пример — модуль типовой библиотеки подсистем (Перем ЭтоГлобальнаяОбработка и Функция "
                          "ЭтоГлобальнаяОбработка()) и модуль обычной формы (Перем Флаг Экспорт и Процедура "
                          "Флаг())")
+
+
+# ── Вставка в существующую процедуру и сравнение модулей (правка шаблона, см. NOTICE.md) ──
+
+_EXPORT_RE = _re.compile(r"\s*(?:экспорт|export)(?!\w)", _re.IGNORECASE)
+_RETURN_LAST_RE = _re.compile(r"(?<![\w.])(?:возврат|return)\s*;$", _re.IGNORECASE)
+CHANGED_SHOWN = 10
+LINE_SHOWN = 160
+
+
+def module_methods(raw):
+    """Процедуры и функции модуля в порядке записи — список словарей.
+
+    `name` — имя, как написано; `kind` — «процедура» или «функция»; `first` и `last` — номера строк объявления и конца
+    метода (с 1); `closed` — конец найден; `end_alone` — слово конца стоит на строке первым; `body` — код метода без
+    комментариев и строковых литералов, от конца объявления до слова конца.
+
+    Конец метода — ключевое слово, а не строка целиком: `КонецПроцедуры // ПриОткрытии()`, `конецпроцедуры;` и
+    `EndProcedure` тоже концы. Поиск строки, равной `КонецПроцедуры`, проскакивает такой конец и попадает в следующую
+    процедуру."""
+    text = bytes(raw).decode("utf-8", errors="surrogateescape").lstrip("\ufeff")
+    starts, parts, at = [], [], 0
+    for _number, code, _outside in _code_lines(text):
+        starts.append(at)
+        parts.append(code)
+        at += len(code) + 1
+    code = "\n".join(parts)
+    events = sorted([(m.start(), True, m) for m in _METHOD_RE.finditer(code)]
+                    + [(m.start(), False, m) for m in _METHOD_END_RE.finditer(code)], key=lambda event: event[0])
+    out, current, body_at = [], None, 0
+    for position, opens, match in events:
+        line = _bisect.bisect_right(starts, position)
+        if opens:
+            if current is not None:                     # конца нет: метод тянется до следующего объявления
+                current["last"] = max(current["first"], line - 1)
+                current["body"] = code[body_at:position]
+            current = {"name": match.group(2), "kind": _METHOD_KINDS[match.group(1).casefold()], "first": line,
+                       "last": len(parts), "closed": False, "end_alone": False, "body": ""}
+            out.append(current)
+            close = code.find(")", match.end())
+            body_at = close + 1 if close >= 0 else match.end()
+            export = _EXPORT_RE.match(code, body_at)
+            body_at = export.end() if export else body_at
+        elif current is not None:
+            current.update(last=line, closed=True, body=code[body_at:position],
+                           end_alone=not code[starts[line - 1]:position].strip())
+            current = None
+    if current is not None:
+        current["body"] = code[body_at:]
+    return out
+
+
+def insert_into_procedure(text, name, body):
+    """Вставляет строки `body` в конец существующей процедуры `name`. Принимает и возвращает байты модуля.
+
+    Место — после последней непустой строки процедуры, перед её `КонецПроцедуры`; границы ищет `module_methods`, поэтому
+    конец с комментарием (`КонецПроцедуры // ПриОткрытии()`) распознаётся. Прежний текст, BOM и перевод строк не меняются,
+    к каждой строке `body` добавляется один отступ, как у `append_procedure`.
+
+    Отказ, если место нельзя назвать однозначно или код в нём не заработает: процедуры нет; она объявлена дважды (ветки
+    `#Если`); это функция (в её конце стоит `Возврат`); у последнего оператора нет `;`; последний оператор — `Возврат`.
+    После вставки модуль сравнивается с исходным (`module_changes`): измениться должна только эта процедура, иначе отказ
+    (незакрытая кавычка или `КонецПроцедуры` в `body`)."""
+    if not isinstance(text, (bytes, bytearray)):
+        raise EditError("модуль формы правится БАЙТАМИ: у файла есть BOM и свой перевод строк, "
+                        "и через строку они теряются молча")
+    if not isinstance(name, str) or not name.strip():
+        raise EditError("name — имя существующей процедуры модуля")
+    if not isinstance(body, (list, tuple)) or not all(isinstance(line, str) for line in body) \
+            or not any(line.strip() for line in body):
+        raise EditError("body — непустой список строк кода, по одной строке модуля в элементе")
+    if any(len(line.splitlines()) > 1 or line.endswith(("\r", "\n")) for line in body):
+        raise EditError("body: в элементе списка одна строка модуля, без перевода строки внутри")
+    raw = bytes(text)
+    methods = module_methods(raw)
+    found = [method for method in methods if method["name"].casefold() == name.strip().casefold()]
+    if not found:
+        raise EditError(f"в модуле нет процедуры {name!r} (процедур и функций: {len(methods)}); новую процедуру "
+                        "добавляет append_procedure")
+    if len(found) > 1:
+        places = ", ".join(str(method["first"]) for method in found)
+        raise EditError(f"{name!r} объявлена в модуле {_times(len(found))} (строки {places}): в какую вставлять, "
+                        "по имени не определить — правьте form.bsl сами")
+    method = found[0]
+    where = f"{method['name']} (строки {method['first']}–{method['last']})"
+    if method["kind"] != "процедура":
+        raise EditError(f"{where} — функция: код в её конце стоял бы после Возврат и не выполнялся; правьте form.bsl сами")
+    if not method["closed"] or not method["end_alone"]:
+        raise EditError(f"{where}: КонецПроцедуры не найден или стоит на одной строке с другим кодом; правьте form.bsl сами")
+    tail = _DIRECTIVE_RE.sub("", method["body"]).rstrip()
+    if tail and not tail.endswith(";"):
+        raise EditError(f"{where}: у последнего оператора нет «;», вставка после него не скомпилируется; "
+                        "поставьте «;» в form.bsl и повторите")
+    if _RETURN_LAST_RE.search(tail):
+        raise EditError(f"{where}: последний оператор — Возврат, вставка после него не выполнится; правьте form.bsl сами")
+    lines = raw.decode("utf-8", errors="surrogateescape").splitlines(keepends=True)
+    place = method["last"] - 1
+    while place > method["first"] and not lines[place - 1].strip():
+        place -= 1
+    newline = "\n" if b"\n" in raw and b"\r\n" not in raw else "\r\n"
+    added = [("\t" + line if line.strip() else "") + newline for line in body]
+    result = "".join(lines[:place] + added + lines[place:]).encode("utf-8", errors="surrogateescape")
+    if [(c["change"], c["name"]) for c in module_changes(raw, result)] != [("изменена", method["name"])]:
+        raise EditError(f"вставка в {where} затронула бы не только эту процедуру: проверьте в body кавычки и слова "
+                        "Процедура, КонецПроцедуры")
+    return result
+
+
+def insert_words(before, after, kwargs):
+    """Слова отчёта о вставке: процедура, строки и её конец — чтобы место было видно без открытия модуля."""
+    name = str(kwargs.get("name")).strip().casefold()
+    old = next(m for m in module_methods(before) if m["name"].casefold() == name)
+    new = next(m for m in module_methods(after) if m["name"].casefold() == name)
+    lines = bytes(after).decode("utf-8", errors="replace").splitlines()
+    said = (f"; процедура {new['name']} (строки {new['first']}–{new['last']}): вставлено строк "
+            f"{new['last'] - old['last']}, конец процедуры — строка {new['last']} `{lines[new['last'] - 1].strip()}`")
+    if _re.search(r"(?<![\w.])(?:возврат|return)(?!\w)", old["body"], _re.IGNORECASE):
+        said += "; в процедуре есть Возврат: при выходе через него вставленный код не выполнится — проверьте"
+    return said
+
+
+def _module_parts(raw):
+    """Методы модуля и остальной текст для сравнения: `({ключ: (метод, [(номер, строка)])}, [(номер, строка)])`.
+    Ключ — имя без учёта регистра и номер объявления (одноимённые методы в ветках `#Если`). Пустые строки вне методов
+    не сравниваются."""
+    lines = bytes(raw).decode("utf-8", errors="surrogateescape").lstrip("\ufeff").splitlines()
+    methods, seen, inside = {}, {}, set()
+    for method in module_methods(raw):
+        name = method["name"].casefold()
+        seen[name] = seen.get(name, 0) + 1
+        numbers = range(method["first"], method["last"] + 1)
+        inside.update(numbers)
+        methods[(name, seen[name])] = (method, [(n, lines[n - 1]) for n in numbers])
+    return methods, [(n, line) for n, line in enumerate(lines, 1) if n not in inside and line.strip()]
+
+
+def _line_delta(old, new):
+    """Убранные и добавленные строки: `([(номер, строка)], [(номер, строка)])`."""
+    removed, added = [], []
+    matcher = _difflib.SequenceMatcher(None, [line for _n, line in old], [line for _n, line in new], autojunk=False)
+    for tag, a, b, c, d in matcher.get_opcodes():
+        if tag != "equal":
+            removed += old[a:b]
+            added += new[c:d]
+    return removed, added
+
+
+def module_changes(before, after):
+    """Различия двух модулей по процедурам: список словарей `change`, `kind`, `name`, `first`, `last`, `removed`, `added`.
+
+    `change` — «изменена», «добавлена», «удалена»; «порядок» — методы те же, но переставлены; «вне процедур» — изменён текст
+    между методами (переменные, комментарии, директивы, тело модуля). Перевод строк, BOM и пустые строки вне методов
+    различием не считаются. Номера строк — из нового модуля, у удалённых — из старого."""
+    old, old_rest = _module_parts(before)
+    new, new_rest = _module_parts(after)
+    out = []
+
+    def add(change, method, removed, added):
+        out.append({"change": change, "kind": method["kind"], "name": method["name"], "first": method["first"],
+                    "last": method["last"], "removed": removed, "added": added})
+
+    for key, (method, lines) in new.items():
+        if key not in old:
+            add("добавлена", method, [], lines)
+        elif [line for _n, line in old[key][1]] != [line for _n, line in lines]:
+            add("изменена", method, *_line_delta(old[key][1], lines))
+    for key, (method, lines) in old.items():
+        if key not in new:
+            add("удалена", method, lines, [])
+    if [key for key in old if key in new] != [key for key in new if key in old]:
+        out.append({"change": "порядок", "kind": "", "name": "", "first": 0, "last": 0, "removed": [], "added": []})
+    if [line for _n, line in old_rest] != [line for _n, line in new_rest]:
+        removed, added = _line_delta(old_rest, new_rest)
+        out.append({"change": "вне процедур", "kind": "", "name": "", "first": 0, "last": 0,
+                    "removed": removed, "added": added})
+    return out
+
+
+def module_change_lines(before, after):
+    """Строки отчёта `diff` о модуле: какие процедуры изменены и какие строки в них."""
+    changes = module_changes(before, after)
+    if not changes:
+        return ["Модуль: без изменений" if bytes(before) == bytes(after) else
+                "Модуль: код тот же, различаются только BOM, переводы строк или пустые строки вне процедур"]
+    out = [f"Модуль: изменений {len(changes)} — сверьте список процедур с заданием"]
+    for change in changes:
+        if change["change"] == "порядок":
+            out.append("  изменён порядок процедур")
+            continue
+        what = "изменён текст вне процедур" if change["change"] == "вне процедур" else \
+            f"{change['change']} {change['kind']} {change['name']} (строки {change['first']}–{change['last']})"
+        out.append(f"  {what}: +{len(change['added'])} −{len(change['removed'])}")
+        if change["change"] in ("изменена", "вне процедур"):
+            for sign, lines in (("−", change["removed"]), ("+", change["added"])):
+                for number, line in lines[:CHANGED_SHOWN]:
+                    shown = line.strip()[:LINE_SHOWN].encode("utf-8", errors="replace").decode("utf-8")
+                    out.append(f"    {sign} {number}: {shown}")
+                if len(lines) > CHANGED_SHOWN:
+                    out.append(f"    {sign} и ещё {len(lines) - CHANGED_SHOWN}")
+    return out

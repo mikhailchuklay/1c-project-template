@@ -48,7 +48,7 @@ frm_json.py edit form.frm --ops ops.json -o out.frm [--bsl form.bsl --bsl-out ou
 | тексты и кнопки | `set_form_title`, `set_caption`, `set_button_text`, `set_tool_tip`, `set_description`, `add_button`, `move_button`, `remove_button`, `set_button_action`, `set_button_picture`, `set_button_shortcut`, `set_menu_mode` |
 | элементы | `add_element`, `add_pair`, `remove_element`, `rename_element`, `move_element`, `reparent`, `change_type`, `copy_layer`, `set_property`, `set_font`, `set_tab_order` |
 | колонки, страницы | `add_column`, `add_columns`, `set_column_type`, `remove_column`, `set_column_control`, `add_page`, `move_page`, `remove_page`, `add_form_page`, `move_form_page`, `remove_form_page` |
-| данные и модуль | `add_attribute`, `remove_attribute`, `bind`, `set_event`, `set_form_event`, `set_saved_values`, `set_type_link`, `set_field_type`, `set_action_source`, `append_procedure`, `add_period_choice`, `add_collapsible_panel` |
+| данные и модуль | `add_attribute`, `remove_attribute`, `bind`, `set_event`, `set_form_event`, `set_saved_values`, `set_type_link`, `set_field_type`, `set_action_source`, `append_procedure`, `insert_into_procedure`, `add_period_choice`, `add_collapsible_panel` |
 | раскладка | `set_anchors`, `relayout`, `normalize_anchors`, `repair_anchors`, `normalize_page_edges`, `normalize_guides`, `set_view` |
 
 Параметр `"unverified": true` снимает отказ только там, где это разрешает документ операции.

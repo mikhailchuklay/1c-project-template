@@ -8,11 +8,12 @@ import re
 import shutil
 import struct
 import sys
-
-from PIL import Image
+from xml.etree import ElementTree
 
 
 def xwd_to_png(src, dst):
+    from PIL import Image
+
     data = pathlib.Path(src).read_bytes()
     if len(data) < 100:
         raise ValueError("xwd короче заголовка")
@@ -97,6 +98,57 @@ def _extract_events(path, limit=40):
     return "\n".join(lines)
 
 
+def _local(tag):
+    return str(tag).rsplit("}", 1)[-1]
+
+
+def read_events(path):
+    """События журнала регистрации: (список словарей level, date, session, comment; причина, почему журнал не прочитан)."""
+    file_path = pathlib.Path(path)
+    if not file_path.is_file():
+        return [], "журнал не выгружен"
+    try:
+        root = ElementTree.parse(file_path).getroot()
+    except ElementTree.ParseError as error:
+        return [], "журнал не разобран: %s" % error
+    events = []
+    for node in root:
+        if _local(node.tag) != "Event":
+            continue
+        fields = {_local(child.tag): (child.text or "").strip() for child in node}
+        events.append({
+            "level": fields.get("Level", ""),
+            "date": fields.get("Date", ""),
+            "session": fields.get("Session", ""),
+            "comment": fields.get("Comment", ""),
+        })
+    return events, ""
+
+
+def session_errors(events, session):
+    """Ошибки сеанса проверки. Номера сеанса нет в отчёте исполнителя или в событии — событие остаётся в выборке."""
+    own = str(session or "")
+    return [
+        event for event in events
+        if event["level"] == "Error" and (not own or not event["session"] or event["session"] == own)
+    ]
+
+
+def step_object(step, result):
+    """Объект метаданных шага («Документ.Имя») или пустая строка."""
+    metadata = str(step.get("metadata") or "").strip()
+    if metadata.endswith(".@first"):
+        metadata = "Отчет." + str(result.get("report") or "")
+    parts = metadata.split(".")
+    return metadata if len(parts) == 2 and all(parts) else ""
+
+
+def object_errors(errors, metadata):
+    """Ошибки, место которых — модуль объекта или его формы: `{Документ.Имя.Форма.ФормаДокумента.Форма(507)}`."""
+    place = re.compile(r"(?<![\w.])" + re.escape(metadata) + r"\.[\w.]+\(\d+")
+    return [event for event in errors if place.search(event["comment"])]
+
+
 def _tail(path, lines=40):
     file_path = pathlib.Path(path)
     if not file_path.is_file():
@@ -112,9 +164,30 @@ def build_report(run_dir, report_json, report_txt, meta_path):
     processor = {}
     if processor_path.is_file():
         processor = json.loads(processor_path.read_text(encoding="utf-8-sig"))
+    scenario_steps = []
+    scenario_path = run / "scenario.json"
+    if scenario_path.is_file():
+        scenario_steps = json.loads(scenario_path.read_text(encoding="utf-8-sig")).get("steps") or []
+    event_path = run / "event-log.xml"
+    events, unread = read_events(event_path)
+    errors = session_errors(events, processor.get("session"))
+    explained = []
     steps_out = []
     any_fail = False
     for step in processor.get("steps") or []:
+        index = step.get("index")
+        source = scenario_steps[index] if isinstance(index, int) and 0 <= index < len(scenario_steps) else {}
+        metadata = step_object(source, step)
+        found = object_errors(errors, metadata) if metadata else []
+        explained += found
+        allowed = [str(text) for text in source.get("known_log_errors") or []]
+        known = [event for event in found if any(text in event["comment"] for text in allowed)]
+        fresh = [event for event in found if event not in known]
+        if fresh:
+            step["status"] = "FAIL"
+            extra = "ошибки в журнале регистрации из модулей %s: %s; первая: %s" % (
+                metadata, len(fresh), fresh[0]["comment"][:300])
+            step["error"] = step["error"] + "; " + extra if step.get("error") else extra
         files = []
         for name in step.get("files") or []:
             info = file_info(run / name)
@@ -144,6 +217,8 @@ def build_report(run_dir, report_json, report_txt, meta_path):
             "print_path": step.get("print_path") or "",
             "print_path_note": step.get("print_path_note") or "",
             "call": step.get("call") or "",
+            "log_errors": [event["comment"] for event in fresh],
+            "known_log_errors": [event["comment"] for event in known],
             "files": files,
         })
     if processor.get("fatal"):
@@ -170,7 +245,6 @@ def build_report(run_dir, report_json, report_txt, meta_path):
         any_fail = True
     if not (run / "finished").is_file() and not meta.get("dry_run"):
         any_fail = True
-    event_path = run / "event-log.xml"
     event_error = ""
     error_path = run / "event-log-error.txt"
     if error_path.is_file():
@@ -198,6 +272,9 @@ def build_report(run_dir, report_json, report_txt, meta_path):
         "event_log": {
             **file_info(event_path),
             "extract": _extract_events(event_path),
+            "checked": not unread,
+            "not_checked_reason": unread,
+            "other_errors": len([event for event in errors if event not in explained]),
             "error": event_error,
         },
     }
@@ -254,6 +331,10 @@ def _render_txt(report):
             lines.append("  PDF не записан: %s" % step["pdf_error"])
         if step["error"]:
             lines.append("  ошибка: %s" % step["error"])
+        for comment in step["log_errors"]:
+            lines.append("  журнал: %s" % comment)
+        for comment in step["known_log_errors"]:
+            lines.append("  журнал, известная ошибка из сценария: %s" % comment)
         for info in step["files"]:
             mark = "ОТСУТСТВУЕТ" if info["missing"] else info["sha256"]
             lines.append("  файл: %s размер=%s sha256=%s" % (info["path"], info["size"], mark))
@@ -267,6 +348,10 @@ def _render_txt(report):
     lines.append(report["out_log_tail"] or "(пусто)")
     lines.append("")
     lines.append("Журнал регистрации (Ошибка и Предупреждение с начала прогона):")
+    if not report["event_log"]["checked"]:
+        lines.append("НЕ ПРОВЕРЕН, ошибки форм могли остаться незамеченными: %s" % report["event_log"]["not_checked_reason"])
+    elif report["event_log"]["other_errors"]:
+        lines.append("Других ошибок этого сеанса: %s, на итог не влияют — просмотрите" % report["event_log"]["other_errors"])
     if report["event_log_error"]:
         lines.append(report["event_log_error"])
     else:
@@ -275,6 +360,11 @@ def _render_txt(report):
         lines.append(info.get("extract") or "(записей нет)")
     lines.append("")
     return "\n".join(lines) + "\n"
+
+
+def _check_texts(value, what):
+    if not isinstance(value, list) or not value or not all(isinstance(text, str) and text.strip() for text in value):
+        raise ValueError("%s — непустой массив непустых строк" % what)
 
 
 def validate_scenario(path):
@@ -296,12 +386,20 @@ def validate_scenario(path):
             raise ValueError("шаг %s: kind открываемой формы не поддерживается" % index)
         if action == "open_form" and step.get("kind") != "main" and not step.get("metadata"):
             raise ValueError("шаг %s: open_form требует metadata" % index)
+        if "expect_elements" in step:
+            if action != "open_form" or step.get("kind") == "main":
+                raise ValueError("шаг %s: expect_elements относится только к open_form с формой" % index)
+            _check_texts(step["expect_elements"], "шаг %s: expect_elements" % index)
+        if "known_log_errors" in step:
+            _check_texts(step["known_log_errors"], "шаг %s: known_log_errors" % index)
         if action == "wait" and not isinstance(step.get("seconds"), (int, float)):
             raise ValueError("шаг %s: wait требует seconds" % index)
     return data
 
 
 def self_test():
+    from PIL import Image
+
     fails = 0
     sample = pathlib.Path(__file__).with_name("example-scenario.json")
     try:

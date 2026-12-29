@@ -58,9 +58,15 @@ def check_edit():
     placed = edit.append_procedure(code, "Самопроверка").decode("utf-8-sig")
     if not placed.index("Б()\r\n") < placed.index("Процедура Самопроверка") < placed.index("// тело"):
         raise AssertionError("append_procedure поставила процедуру после операторов тела модуля")
+    two = BOM + "Процедура А()\r\n\tБ = 1;\r\nКонецПроцедуры // А()\r\n\r\nПроцедура В()\r\nКонецПроцедуры\r\n".encode("utf-8")
+    put = edit.insert_into_procedure(two, "А", ["Г();"])
+    if put != two.replace("Б = 1;\r\n".encode("utf-8"), "Б = 1;\r\n\tГ();\r\n".encode("utf-8")):
+        raise AssertionError("insert_into_procedure поставила код не в конец процедуры А")
+    if [(c["change"], c["name"]) for c in edit.module_changes(two, put)] != [("изменена", "А")]:
+        raise AssertionError("сравнение модулей не назвало изменённую процедуру А")
     if not edit.stale_name_lines([{"op": "remove_element", "name": "а"}], code):
         raise AssertionError("обращение модуля к убранному элементу не названо")
-    return "правка: заголовок формы, процедура модуля (BOM, CRLF, место до тела модуля), прежние имена в модуле"
+    return "правка: заголовок формы, процедура модуля (BOM, CRLF, место до тела модуля), вставка в процедуру, сравнение модулей, прежние имена в модуле"
 
 
 def check_render():

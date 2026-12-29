@@ -37,9 +37,15 @@ Exit codes, read by the release-gate step `thick-client:<scenario>` (`tools/rele
 | Code | Meaning |
 |---|---|
 | 0 | Every step PASS |
-| 1 | A step FAIL, or the timeout fired |
+| 1 | A step FAIL (including errors in the event log), or the timeout fired |
 | 2 | Refused to start (arguments, missing `.dev.env`) |
 | 3 | No Xvfb |
+
+**What PASS means for a form.** The step `open_form` is PASS only when the form is open (`Открыта()`), every element of `expect_elements` is on it, the PNG is written, and the event log has no `Error` of this session from a module of the step's object or its forms (`{Документ.Имя.Форма.ФормаДокумента.Форма(507)}`). A handler that refuses to open the form raises no exception: the step is FAIL and the PNG shows the whole screen with the message window. Errors from other modules do not change the verdict: the report counts them, and the agent reads them. «НЕ ПРОВЕРЕН» in the log section means the log was not exported — PASS then says nothing about errors.
+
+An error the configuration had before the change goes into `known_log_errors` of the step — only after the same scenario on the version without the change shows it. It stays visible in the report.
+
+**What to open.** A filled document that reaches the changed code, not a new or empty one; when the change depends on rights, also under a user without the full rights (`--ib-user`). Look at every PNG before the report: the form and the changed element must be on it.
 
 The report is `out/thick-client-check.json` and `.txt`. Evidence to hand over: that JSON plus the PDF/PNG files under `<task-dir>/evidence/`. Fields are listed in `docs/contract.md`.
 
