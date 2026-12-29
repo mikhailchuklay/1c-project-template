@@ -2,7 +2,7 @@
 
 This skill is vendored from a third-party project. The notice below is
 reproduced as the licence requires; it applies to every file of this directory
-except this notice and travels with every copy of the skill, including installed
+except this notice and the platform pictures (see below), and travels with every copy of the skill, including installed
 ones (`<tool>/skills/form-ordinary/NOTICE.md`).
 
 ## dreamadv81/form-ordinary
@@ -23,9 +23,6 @@ configurations); `frm_json.py selftest` is the shipped self-check.
 
 **Differences of this template (`1c-project-template`) from `comol/ai_rules_1c`:**
 
-- the 299 platform picture files (PNG, SVG) of
-  `frm_codec/data/platform_pictures/` are **removed** — see below. Only
-  `index.json` (names, codes, GUIDs, sizes) stays: the codec needs it at import;
 - in `SKILL.md`, the section *Ruleset integration* is replaced by *Use in this
   template*: all operations stay available, edits go through a scratch copy, a
   read-back by the second codec, and the test infobase, run by the agent;
@@ -65,16 +62,15 @@ Apart from the changes listed above, everything else — the rest of `SKILL.md`,
 `frm_json.py`, `frm_codec/` — is upstream's and stays in Russian, as upstream
 wrote it; do not translate or edit it here, so that a re-sync stays a clean copy.
 
-**Platform pictures are not under the MIT licence and are not shipped here.**
-Upstream takes the images of `frm_codec/data/platform_pictures/` from the
-1C:Enterprise 8.3.27 platform; their rights belong to 1C (фирма «1С»), as upstream
-states. Never add them to this repository. Texts in `docs/` that say the files lie
-in the package describe the upstream copy.
+**Platform pictures are not under the MIT licence.** Upstream takes the 299 images
+of `frm_codec/data/platform_pictures/` from the 1C:Enterprise 8.3.27 platform;
+their rights belong to 1C (фирма «1С»), as upstream states. They are included
+here by the template owner's decision of 2026-12-29, unchanged, only to draw
+form previews.
 
 ### Re-sync
 
-1. Take the new `content/skills/form-ordinary/` of `comol/ai_rules_1c`, without
-   `*.png` and `*.svg` of `frm_codec/data/platform_pictures/`.
+1. Take the new `content/skills/form-ordinary/` of `comol/ai_rules_1c`.
 2. Replace this directory's files, keeping *Use in this template* of `SKILL.md`
    and this notice.
 3. Check that the companion `tools/` still match the private `frm_codec` helpers

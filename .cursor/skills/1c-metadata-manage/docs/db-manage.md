@@ -75,9 +75,12 @@ xvfb-run -a vrunner infobase update [--target "<extension>"]                 # s
 ### 4. Dump Configuration to CF
 
 ```bash
-"$IBCMD" infobase config save --db-path="$IB" [--extension="<name>"] "$SCRATCH/config.cf"
+"$IBCMD" infobase config save --db-path="$IB" [--extension="<name>"] "$SCRATCH/config.new.cf" \
+  && test -s "$SCRATCH/config.new.cf" && mv "$SCRATCH/config.new.cf" "$SCRATCH/config.cf"
 tools/designer-batch.sh --timeout 1800 -- /DumpCfg "$SCRATCH/config.cf" [-Extension "<name>"]   # server infobase
 ```
+
+Delete a leftover `*.new.*` before the run: an old file must not pass for the result. The Designer wrapper does this check itself (`.cursor/rules/designer-batch-checks.mdc → The verdict is three signals`).
 
 ### 5. Load Configuration from CF
 
@@ -140,11 +143,12 @@ Drop deletions, `ConfigDumpInfo.xml` and support files from the list, add the XM
 ### 9. Dump Infobase to DT (backup / rollback point)
 
 ```bash
-"$IBCMD" infobase dump --db-path="$IB" "$SCRATCH/base.dt"
+"$IBCMD" infobase dump --db-path="$IB" "$SCRATCH/base.new.dt" \
+  && test -s "$SCRATCH/base.new.dt" && mv "$SCRATCH/base.new.dt" "$SCRATCH/base.dt"
 tools/designer-batch.sh --timeout 3600 -- /DumpIB "$SCRATCH/base.dt"      # server infobase
 ```
 
-A `.dt` holds the configuration **plus data**, settings and users. Take it before any irreversible operation: section 10, a CF load over an existing base, a risky update, a platform upgrade. Check `df` first.
+A `.dt` holds the configuration **plus data**, settings and users. The rule of section 4 about old files applies here too. Take it before any irreversible operation: section 10, a CF load over an existing base, a risky update, a platform upgrade. Check `df` first.
 
 ### 10. Load Infobase from DT
 

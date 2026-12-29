@@ -70,6 +70,8 @@ Method — `standards(name="systematic-debugging")` (`DEBUG_FAST_PATH` for direc
 7. `modify_1c_code` — targeted AI fix (a draft: re-validate).
 8. *Project overlay:* when `syntaxcheck` or the user provides BSLLS / ACC / EDT codes and `v8std` is exposed — `v8std_explain_diagnostics`, then `v8std_get_page` on the returned ids for fix context (between steps 3 and 4).
 
+**Movement and register discrepancies (ERP / ЗУП / УТ):** trace all five links (`document → movement → register → consumer → symptom`) via `1c-impact` (`get_register_writers`, `find_object_referrers`, `get_report_dcs_lineage`, `get_event_subscriptions`, `extension_interceptors`) and read-only `1c-live-ib` (`vcexecutequery` on dev/test). Separate `Подтверждено` from `Гипотеза` at every link, test plausible alternatives before concluding, and stop at `Недостаточно данных` if required evidence is missing. Procedure and examples: `.cursor/skills/1c-impact/docs/movement-diagnostics.md`.
+
 ## Performance Optimization
 
 0. If the slow artifact is or contains a query — `query-design.md` and `.cursor/skills/1c-metadata-manage/docs/query-optimization.md → Mandatory Optimization Checklist`, item by item, even when no MCP server is exposed.
