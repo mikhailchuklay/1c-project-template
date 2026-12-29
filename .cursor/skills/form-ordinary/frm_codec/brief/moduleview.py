@@ -14,7 +14,7 @@ _DECLARE = re.compile(r"^\s*(?:Перем|Var)\s+(?P<names>.+?)\s*;", re.I)
 _ASSIGN = re.compile(r"^\s*(?P<name>[\wА-Яа-яЁё]+)\s*=(?!=)")
 _PAREN = re.compile(r"\s*\([^()]*\)")
 _TECH_PAREN = re.compile(r"строк|вызов|процедур|переменн|модул|обработчик", re.I)
-_SECRET = re.compile(r"встроенн\w+ учётн\w+|SQL-подключени|строк\w* соединения|\b(?:Pwd|UID|User\s*ID)\b|\*\*\*", re.I)
+_SENSITIVE_RE = re.compile(r"встроенн\w+ учётн\w+|SQL-подключени|строк\w* соединения|\b(?:Pwd|UID|User\s*ID)\b|\*\*\*", re.I)
 _MODULE_WORDS = re.compile(r"переменн\w+ модуля|в теле модуля", re.I)
 LIMIT = 170          # знаков условия или текста модели в строке обзора
 
@@ -80,7 +80,7 @@ def safe_text(text, variables=()):
     """Текст модели без клауз об учётных данных (делится по «;») и без переменных модуля."""
     text = re.sub(r"\s*\(строк[аи]?\s+[\d–\-, и]+\)", "", " ".join((text or "").split()))          # «(строки 410–420)» читателю формы ничего не говорит
     parts = [p.strip() for p in re.split(r";\s*", text) if p.strip()]
-    out = "; ".join(p for p in parts if not _SECRET.search(p))
+    out = "; ".join(p for p in parts if not _SENSITIVE_RE.search(p))
     return scrub(out, variables) if variables else out
 
 
