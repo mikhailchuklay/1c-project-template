@@ -1,9 +1,9 @@
 {
   "protocol": "1.1",
   "source": "https://github.com/comol/ai_rules_1c",
-  "version": "54e4fe8",
+  "version": "c272aac",
   "installedAt": "2026-07-07T10:02:58Z",
-  "updatedAt": "2026-12-28T15:07:10Z",
+  "updatedAt": "2026-12-29T09:42:30Z",
   "lastChannel": "powershell",
   "tools": [
     "cursor"
@@ -51,7 +51,7 @@
     },
     ".cursor/rules/dcs-advanced-composition.mdc": {
       "source": "content/rules/dcs-advanced-composition.md",
-      "installedHash": "fd050fd78698013cedd8bd8a0c5eea56a71364f11eab484ff8fcb9dd8cb7fc8e",
+      "installedHash": "6acd17cfe99a09fe0e3ef17573abe3b599515e371d1d62437e859b74724298ff",
       "owners": [
         "cursor"
       ]
@@ -73,7 +73,7 @@
     },
     ".cursor/rules/dev-standards-architecture.mdc": {
       "source": "content/rules/dev-standards-architecture.md",
-      "installedHash": "173d0ab95df6c76bfccea8840ee973f5c80917b1c21468f3f6ee2713af37d0e0",
+      "installedHash": "e0bba974b3faea33fd9e199d5ec0341c84cb0ddab4d4412535f15bd5d86d6c9a",
       "owners": [
         "cursor"
       ],
@@ -110,7 +110,7 @@
     },
     ".cursor/rules/extension-patterns.mdc": {
       "source": "content/rules/extension-patterns.md",
-      "installedHash": "19ebe79a4ddf78bb018afd82f1041b8ace12f9a03fab451c4320570c0f5c4a2a",
+      "installedHash": "e86292ea8c4727336e7abfc690cdce7a057d29433887a9dbc30783bc75628da4",
       "owners": [
         "cursor"
       ],
@@ -178,14 +178,14 @@
     },
     ".cursor/rules/locks-and-transactions.mdc": {
       "source": "content/rules/locks-and-transactions.md",
-      "installedHash": "18c4dcbf768fb7432b2eb66c76d77e5cce9ad094e9f27b8c16e1bb26e6efff39",
+      "installedHash": "ec0daee2bffaf09d14f4c5c8d8617292fb2f9ca70bf676cabcb359c89cdf3b2e",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/rules/logging-strategy.mdc": {
       "source": "content/rules/logging-strategy.md",
-      "installedHash": "de7afe01115faee24fc7a1d21b7fff136fc0a4767f349270841e6441e4522348",
+      "installedHash": "6979e5d086c75c8d7be4244190c224775b2e52ac4d8e55ed519aa379eab24701",
       "owners": [
         "cursor"
       ]
@@ -230,7 +230,7 @@
     },
     ".cursor/rules/model-adaptation.mdc": {
       "source": "content/rules/model-adaptation.md",
-      "installedHash": "d58e931228c02f9c970861ca9aa5a58f5cdc3f3ef8fe195fc691b22f6e3906d6",
+      "installedHash": "0173dd4eff238cb03b61fe04342708446f16bc5671c8101845f803a67f71baa6",
       "owners": [
         "cursor"
       ],
@@ -288,7 +288,7 @@
     },
     ".cursor/rules/orchestrator-economy.mdc": {
       "source": "content/rules/orchestrator-economy.md",
-      "installedHash": "8e9190b2c464016fa33d7b3776b1a22f4ea64235e6ec27340217b52dc79cc9f8",
+      "installedHash": "591d7aa05b83c3d389cb85e221c8aa1d2c422e81959e5be6391443af478603c3",
       "owners": [
         "cursor"
       ]
@@ -310,7 +310,7 @@
     },
     ".cursor/rules/qa-testclient.mdc": {
       "source": "content/rules/qa-testclient.md",
-      "installedHash": "749e6eee2a2d0284ecf5acc1481a93007ebb5ee04534653cd6ca4f8730004f29",
+      "installedHash": "943f2ee679394d4d11202b32d80471a0d876d5929653e8d65373a5212948a572",
       "owners": [
         "cursor"
       ],
@@ -349,7 +349,7 @@
     },
     ".cursor/rules/subagent-pipeline.mdc": {
       "source": "content/rules/subagent-pipeline.md",
-      "installedHash": "3ff5a9676c5b22737ea3af46809f54b0baaa9de74e38b770e657a3b9025a13ab",
+      "installedHash": "33f76f6af36e1177d81d11a5f8161dc3b62e2cee277230ecae91bd24918fb1f7",
       "owners": [
         "cursor"
       ],
@@ -365,7 +365,7 @@
     },
     ".cursor/rules/support-feedback.mdc": {
       "source": "content/rules/support-feedback.md",
-      "installedHash": "0103b597919f1a7b6e0bb0b27a3aa635d2a2b72a5d8e7695bcf5ee77ce19a6f9",
+      "installedHash": "ee742694c6afebbd4d07fbf4d5a044ca99d79db8571ca6326f0ad0209197883a",
       "owners": [
         "cursor"
       ],
@@ -396,7 +396,7 @@
     },
     ".cursor/rules/ui-testing-tools.mdc": {
       "source": "content/rules/ui-testing-tools.md",
-      "installedHash": "73715b3f15b14695b222eddf75a9060f3637c7e8267f9d6b09dc1b9bffce64dd",
+      "installedHash": "30b62406a2b469745e03a255000a1e45e1da929d3cc60af8ee97ee1ce0239be9",
       "owners": [
         "cursor"
       ],
@@ -404,7 +404,7 @@
     },
     ".cursor/rules/verification-delivery.mdc": {
       "source": "content/rules/verification-delivery.md",
-      "installedHash": "49faf5604844e97274f02be94287fcf291fed528bcc81314750dabb04a70e80f",
+      "installedHash": "7f35c673fdb76c054b4713d7cc16cf629aec388d3b38f9aedfaa26ac13645763",
       "owners": [
         "cursor"
       ],
@@ -412,7 +412,7 @@
     },
     ".cursor/rules/verification-gates.mdc": {
       "source": "content/rules/verification-gates.md",
-      "installedHash": "bfa364c37a2ad49ea4981053a6845142735cac3f34cd60c5cb5d34b81515e5d5",
+      "installedHash": "5ae1d7284d4ed0223233d682dbfd07aaf6eecd6c40a2f65a2e1ff900b3c7a1c9",
       "owners": [
         "cursor"
       ],
@@ -420,7 +420,7 @@
     },
     ".cursor/rules/verification-policy.mdc": {
       "source": "content/rules/verification-policy.md",
-      "installedHash": "55d7a8c02586fde83d07281b8afe49d927d3d78147aed950ecf6274c5b609dc4",
+      "installedHash": "dd12e2377d274158ca6da5106c688688307734ac3fac7d72055f99537870a959",
       "owners": [
         "cursor"
       ],
@@ -580,7 +580,7 @@
     },
     ".cursor/commands/doctor.md": {
       "source": "content/commands/doctor.md",
-      "installedHash": "6da9fed1eda0e1b7ef38c62247c0c154a0c23651e27623d52365e2945bc4ceea",
+      "installedHash": "a608c00ee68eeb67271df15b5f94cd96ebf1042f6e152a42ba533987e51f59d9",
       "owners": [
         "cursor"
       ],
@@ -725,7 +725,7 @@
     },
     ".cursor/commands/rulesmodel.md": {
       "source": "content/commands/rulesmodel.md",
-      "installedHash": "2fe737041d50fc54a1bb896a94a6ced468622b084ead42ea350c22c2a50d6f4b",
+      "installedHash": "84a6b7609eab800a28b18e47c15703e31cc2926e3eeb958ba1b23316739b0bc8",
       "owners": [
         "cursor"
       ],
@@ -747,7 +747,7 @@
     },
     ".cursor/commands/support.md": {
       "source": "content/commands/support.md",
-      "installedHash": "50f67265f6be0024032b1160ad43d05f4e4c351a2f9fbbbcdc42c3ef4626344f",
+      "installedHash": "545a7144f03a3bf2c86452ce64bd2aed6411daf5ae81691f7b73acb984014552",
       "owners": [
         "cursor"
       ],
@@ -755,7 +755,7 @@
     },
     ".cursor/commands/supportstatus.md": {
       "source": "content/commands/supportstatus.md",
-      "installedHash": "a59f57abd625f6f7c7d1dd413aaee790b85ff1719aa16211ab2a74bd1425e156",
+      "installedHash": "1d63f092a8eafe157d2aed7f99e8dd5b88cf2b795db6efe3cd13c583bcc0476a",
       "owners": [
         "cursor"
       ],
@@ -2094,7 +2094,7 @@
       "source": "AGENTS.md",
       "rulesDir": ".cursor/rules",
       "rulesExt": "mdc",
-      "installedHash": "60994737f943ad1c29df31c8a9e2db759de3d6df533025a074beaabafb6c9c79",
+      "installedHash": "42610a868d77d1430e96f85bd07c3b0ba604d816af5c3838420fb1a6639ce3c2",
       "userModified": true
     },
     "USER-RULES.md": {
@@ -2236,7 +2236,7 @@
     },
     ".cursor/rules/exchange-kd-patterns.mdc": {
       "source": "content/packs/data-exchange/rules/exchange-kd-patterns.md",
-      "installedHash": "759b1c8d18dbeec137a71a9093e766f5a6480cefba20cc5d1f1cd859b66d2720",
+      "installedHash": "7eaf5cd2342789bf2dc7608ee58ce2e7cc55b38976063efcde9b6ca4d447ddf0",
       "owners": [
         "cursor"
       ],
@@ -2244,7 +2244,7 @@
     },
     ".cursor/rules/exchange-kd2-trace.mdc": {
       "source": "content/packs/data-exchange/rules/exchange-kd2-trace.md",
-      "installedHash": "e6c61fe84d2640119b1a8de70403eac355ecf264e5932ecfe6d5832a0cce9ebd",
+      "installedHash": "d321aba866da0d2140b63c2fc34a2a0ae32e271718bb256356c09be0fbe0eae0",
       "owners": [
         "cursor"
       ],
@@ -2291,7 +2291,7 @@
     },
     ".cursor/rules/dev-standards-env-process.mdc": {
       "source": "content/rules/dev-standards-env-process.md",
-      "installedHash": "6ae780965c87f85859f861f6bb26a4a88c73022c0d6f20db35e92b5ee3dd6b56",
+      "installedHash": "70b7c0ce188fbb1d0c372ae286cd1cdb3d98e03dd9eb87b3e1bffaf4cfbc36db",
       "owners": [
         "cursor"
       ],
@@ -2344,14 +2344,14 @@
     },
     ".cursor/rules/model-opus56.mdc": {
       "source": "content/rules/model-opus56.md",
-      "installedHash": "b487fefd62696f18e3674ab9032ce3e4c98a42d16a1967d79ead415a8d57034b",
+      "installedHash": "6b6acbd115e95b516ae641ea80b88129e028b255355a48360550beb70cde8fe1",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/rules/platform-versions.mdc": {
       "source": "content/rules/platform-versions.md",
-      "installedHash": "b986d6b6339f7663093731250cbe0f0475894347e228b686afd7afca31e939bf",
+      "installedHash": "98d56f633d04c82416bd03bd5757a8f3fa203bcb5d8636208a967b28bdfdb2fe",
       "owners": [
         "cursor"
       ],
@@ -4734,7 +4734,7 @@
       ]
     }
   },
-  "lastUpdatesCheckAt": "2026-12-28T15:07:10Z",
+  "lastUpdatesCheckAt": "2026-12-29T09:42:30Z",
   "foreignFiles": {
     "cursor": []
   },

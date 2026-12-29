@@ -12,7 +12,7 @@ Work within the active role and permissions. Documentation is authoritative: ver
 
 ## Active model adaptation
 
-Read `.cursor/rules/model-<slug>.mdc` once before the first non-trivial task, if there is one; never combine profiles. `AGENT_MODEL=off` disables all. The model you know you run wins: Opus 5.6→`opus56`, Opus 5.0→`opus5`, Sonnet 5.0→`sonnet5`, Fable 5–5.2→`fable5`, GPT-6.3 Astra→`gpt63`, GPT-6–6.2→`gpt6`, GPT-5.6→`gpt56`, DeepSeek V4 / GLM 5 / Qwen 3.6+→`deepseekglmqwen`, Grok 4.7→`grok47`; minor versions are exact, Opus 5.5 and unlisted → base rules. Only a parent that cannot tell uses `.dev.env` `AGENT_MODEL`. Never guess or ask; report a mismatch and suggest `/rulesmodel`. Gates unchanged (`.cursor/rules/model-adaptation.mdc`).
+Read `.cursor/rules/model-<slug>.mdc` once before the first non-trivial task, if there is one; never combine profiles. `AGENT_MODEL=off` disables all. The model you know you run wins: Opus/Sonnet 5.6→`opus56`, Opus 5.0→`opus5`, Sonnet 5.0→`sonnet5`, Fable 5–5.2→`fable5`, GPT-6.3 Astra→`gpt63`, GPT-6–6.2→`gpt6`, GPT-5.6→`gpt56`, DeepSeek V4 / GLM 5 / Qwen 3.6+→`deepseekglmqwen`, Grok 4.7→`grok47`; minor versions are exact, Opus 5.5, Sonnet 5.5 and unlisted → base rules. Only a parent that cannot tell uses `.dev.env` `AGENT_MODEL`. Never guess or ask; report a mismatch and suggest `/rulesmodel`. Gates unchanged (`.cursor/rules/model-adaptation.mdc`).
 
 ## Development Procedure
 
