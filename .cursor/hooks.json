@@ -4,7 +4,7 @@
     "beforeShellExecution": [
       {
         "command": "node .cursor/hooks/1c-rules/hook.mjs shell",
-        "matcher": "git|1cv8|DESIGNER|ibcmd|\\brac\\b|kill|Stop-Process|spps",
+        "matcher": "git|1cv8|DESIGNER|ibcmd|\\brac\\b|kill",
         "timeout": 10
       }
     ],

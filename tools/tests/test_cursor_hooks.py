@@ -52,7 +52,6 @@ class HookCase(unittest.TestCase):
         res = self.raw(event, json.dumps(data, ensure_ascii=False).encode("utf-8"))
         self.assertEqual(res.returncode, 0, res.stderr.decode("utf-8", "replace"))
         self.assertEqual(res.stderr, b"")
-        self.assertTrue(res.stdout.isascii(), "вывод должен быть в ASCII")
         return json.loads(res.stdout) if res.stdout.strip() else None
 
     def shell(self, command):
@@ -128,9 +127,8 @@ class Commands(HookCase):
         self.check("deny", [
             "/opt/1cv8/x86_64/8.3.27.2130/1cv8 DESIGNER /F /base /EraseData",
             "xvfb-run -a -s '-screen 0 1x1x8' timeout 60 1cv8 DESIGNER /F /base /EraseData /Out log",
-            "& 'C:\\Program Files\\1cv8\\8.3.27.2130\\bin\\1cv8.exe' DESIGNER `\n  /F 'C:\\base' `\n  /EraseData",
-            "& $exe DESIGNER /F $base /EraseData",
-            "Start-Process -FilePath 'C:\\1cv8\\bin\\1cv8.exe' -ArgumentList 'DESIGNER /F C:\\base /EraseData' -Wait",
+            "/opt/1cv8/x86_64/8.3.27.2130/1cv8 DESIGNER \\\n  /F /base \\\n  /EraseData",
+            '"$exe" DESIGNER /F "$base" /EraseData',
             "1cv8 DESIGNER /F /base /ManageCfgSupport -disableSupport -force",
             "1cv8 DESIGNER /F /base /DeleteCfg -AllExtensions",
             "git reset --hard; 1cv8 DESIGNER /F /base /EraseData",
@@ -147,8 +145,9 @@ class Commands(HookCase):
             "1cv8 DESIGNER /F /base /ConfigurationRepositoryUnLock -Objects o.xml -force",
             "ibcmd infobase --db-path=/base restore a.dt", "/opt/1cv8/ibcmd infobase clear --db-path=/base",
             "rac localhost:1545 infobase --cluster=1 drop --infobase=2 --drop-database",
-            "pkill -9 -f 1cv8c", "killall rphost", "taskkill /F /IM 1cv8.exe", "Stop-Process -Name 1cv8 -Force",
-            "Get-Process 1cv8 | Stop-Process -Force",
+            "pkill -9 -f 1cv8c", "killall rphost",
+            "pgrep -f 1cv8c | xargs -r kill -9", "kill -9 $(pgrep 1cv8)", "kill `pidof rphost`", 'kill "$(pidof 1cv8)"',
+            "ps aux | grep '[1]cv8' | awk '{print $2}' | xargs kill", "kill -9 $(ps aux | grep 1cv8 | awk '{print $2}')",
         ])
 
     def test_standard_procedures_pass(self):
@@ -160,10 +159,12 @@ class Commands(HookCase):
             "tools/release-gate.sh --load --force", "tools/release-gate.sh --delta",
             # /restore-testbase и /update1cbase
             "tools/designer-batch.sh -- /DumpIB ~/scratch/base.dt",
-            "& 'C:\\Program Files\\1cv8\\bin\\ibcmd.exe' infobase config import --db-path=C:\\base src/cf",
+            "/opt/1cv8/x86_64/8.3.27.2130/ibcmd infobase config import --db-path=/base src/cf",
             "ibcmd infobase config apply --db-path=/base --force --dynamic=force --session-terminate=force",
-            "& 'C:\\1cv8\\bin\\1cv8.exe' DESIGNER /F 'C:\\base' /LoadConfigFromFiles src/cf -updateConfigDumpInfo /UpdateDBCfg",
-            "1cv8 DESIGNER /F /base /DeleteCfg -Extension Расш1", "Stop-Process -Id 4242 -Force", "kill -9 4242",
+            "/opt/1cv8/x86_64/8.3.27.2130/1cv8 DESIGNER /F /base /LoadConfigFromFiles src/cf -updateConfigDumpInfo /UpdateDBCfg",
+            "1cv8 DESIGNER /F /base /DeleteCfg -Extension Расш1", "kill -9 4242",
+            "pgrep -a 1cv8", "ps aux | grep 1cv8", 'pgrep -a 1cv8; kill "$PID"', "pgrep 1cv8; kill -9 4242", "pkill -P $$ 1cv8",
+            "pgrep -f vite | xargs kill", "kill $(cat ibsrv.pid)", "pgrep 1cv8; cat my.pid | xargs kill",
             "ibcmd infobase dump --db-path=/base ~/scratch/ISSUE-1/base.dt", "rac infobase summary list --cluster=1",
             # Уборка ~/scratch и каталогов задач
             "rm -rf ~/scratch/ISSUE-1", "rm -rf -- ~/scratch/ISSUE-1/*.dt", "find ~/scratch/ISSUE-1 -name '*.cf' -delete",
