@@ -59,7 +59,7 @@ sync_one() {
 	[[ -f "$report" ]] || { echo "no sync report"; return 1; }
 	local commit changed not_owned skips
 	commit="$(sed -n -E 's/^[[:space:]]*"commit"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/p' "$proj/.rules-template-sync.json")"
-	changed="$(git -C "$proj" diff --cached --name-only | sort -u)"
+	changed="$(git -C "$proj" -c core.quotePath=false diff --cached --name-only | sort -u)"
 	not_owned="$(comm -23 <(printf '%s\n' "$changed") <(sed -n 's/^owned //p' "$report" | sort -u) || true)"
 	skips="$(sed -n 's/^skip //p' "$report")"
 
