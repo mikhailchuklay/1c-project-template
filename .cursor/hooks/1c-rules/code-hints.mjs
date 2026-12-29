@@ -146,7 +146,7 @@ export function editRanges(source, edits) {
 // Запасной путь: разница с HEAD; файл вне git-истории — новый целиком; нет репозитория — null.
 function gitRanges(file) {
   const git = (...args) => spawnSync('git', ['--no-pager', '--literal-pathspecs', ...args, '--', basename(file)],
-    { cwd: dirname(file), encoding: 'utf8', windowsHide: true, timeout: 4000, maxBuffer: 32 * 1024 * 1024 });
+    { cwd: dirname(file), encoding: 'utf8', timeout: 4000, maxBuffer: 32 * 1024 * 1024 });
   const tracked = git('ls-files', '--error-unmatch');
   if (tracked.status === 1) return [[1, Infinity]];
   if (tracked.status !== 0) return null;

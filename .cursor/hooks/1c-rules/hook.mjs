@@ -94,11 +94,7 @@ try {
   const input = JSON.parse(Buffer.concat(chunks).toString('utf8').replace(/^\uFEFF/, ''));
   const handler = { shell, 'before-edit': beforeEdit, 'after-edit': afterEdit }[process.argv[2]];
   const output = handler?.(input);
-  // Только ASCII: в Windows Cursor запускает хук через PowerShell, и кириллица в выводе может исказиться.
-  if (output) {
-    process.stdout.write(JSON.stringify(output)
-      .replace(/[\u0080-\uffff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')) + '\n');
-  }
+  if (output) process.stdout.write(JSON.stringify(output) + '\n');
 } catch (error) {
   process.stderr.write(`[1c-hooks] проверка пропущена: ${String(error?.message ?? error).split('\n')[0]}\n`);
 }

@@ -9,7 +9,7 @@
 //
 // deny — запрещено правилами всегда (designer-batch-checks → Never run); ask — решает пользователь.
 
-const basename = word => word.split(/[\\/]/).pop().toLowerCase().replace(/\.exe$/, '');
+const basename = word => word.split('/').pop().toLowerCase();
 
 // Простые команды строки: [{ words, piped }]. Кавычки снимаются, комментарии и тела heredoc пропускаются.
 export function parse(text) {
@@ -31,7 +31,7 @@ export function parse(text) {
         if (c === '"' && text[i] === '\\' && (text[i + 1] === '"' || text[i + 1] === '\\')) i++;
         word += text[i];
       }
-    } else if ((c === '\\' || c === '`') && /^\r?\n/.test(text.slice(i + 1, i + 3))) {
+    } else if (c === '\\' && /^\r?\n/.test(text.slice(i + 1, i + 3))) {
       endWord();
       i += next === '\r' ? 2 : 1;
     } else if (c === '\\' && next !== undefined && /[\s'"`;|&()<>$]/.test(next)) {
@@ -97,6 +97,10 @@ function program(words) {
 const is1C = name => /^1cv8[cs]?$/.test(name);
 const PROCESS = /(?:^|[^a-z0-9])(?:1cv8[cs]?|rphost|rmngr|ragent|ras|ibsrv)(?:[^a-z0-9]|$)/i;
 
+const KILL = 'Остановка процессов 1С по имени завершит чужие сеансы. Останавливайте только PID, который запустила ваша команда.';
+// Имя процесса 1С среди аргументов, в том числе приём grep [1]cv8. С -P выбираются потомки своего процесса.
+const named1C = args => !args.includes('-P') && args.some(a => PROCESS.test(a.replace(/[[\]]/g, '')));
+
 function gitRule(args) {
   let i = 0;
   while (i < args.length && args[i].startsWith('-')) i += ['-C', '-c', '--git-dir', '--work-tree'].includes(args[i]) ? 2 : 1;
@@ -117,7 +121,7 @@ function gitRule(args) {
   return null;
 }
 
-function rule({ name, raw, args }, previous) {
+function rule({ name, raw, args }) {
   const ask = reason => ({ decision: 'ask', reason });
   const deny = reason => ({ decision: 'deny', reason });
 
@@ -126,19 +130,12 @@ function rule({ name, raw, args }, previous) {
     return reason && ask(reason);
   }
 
-  // Start-Process: программа и ключи — в значениях параметров, списком или одной строкой.
-  if (name === 'start-process' || name === 'saps') {
-    const exe = args.flatMap(a => a.split(',')).map(basename).find(is1C);
-    if (!exe) return null;
-    name = exe;
-    args = args.flatMap(a => a.split(/[,\s]+/)).map(a => a.replace(/^["']+|["']+$/g, ''));
-  }
   if (is1C(name) || (/^[${]/.test(raw) && args.some(a => a.toUpperCase() === 'DESIGNER'))) {
     const keys = new Set(args.filter(a => /^[-/]/.test(a)).map(a => a.slice(1).toLowerCase()));
     if (keys.has('erasedata')) return deny('/EraseData удаляет данные информационной базы. Запрещено правилами; при необходимости команду выполняет сам пользователь.');
     if (keys.has('managecfgsupport') && keys.has('disablesupport')) return deny('Снятие конфигурации с поддержки необратимо и прекращает обновления. Запрещено правилами; доработка — в расширении.');
     if (keys.has('deletecfg') && keys.has('allextensions')) return deny('/DeleteCfg -AllExtensions удаляет все расширения базы, включая чужие. Запрещено правилами; одно расширение — tools/designer-batch.sh -- /DeleteCfg -Extension <имя>.');
-    if (keys.has('restoreib')) return ask('/RestoreIB заменяет содержимое базы снимком. Обычный путь — /restore-testbase.');
+    if (keys.has('restoreib')) return ask('/RestoreIB заменяет содержимое базы снимком. Обычный путь — /restore-testbase, для серверной базы — Devbox MCP.');
     if (keys.has('configurationrepositoryunbindcfg')) return ask('Отвязка от хранилища обходит захват объектов: только по согласованию. Обычный путь — tools/designer-batch.sh.');
     if (keys.has('configurationrepositoryunlock') && keys.has('force')) return ask('Принудительное снятие захвата в хранилище отменяет чужие захваты.');
     return null;
@@ -147,40 +144,55 @@ function rule({ name, raw, args }, previous) {
   const plain = args.filter(a => !a.startsWith('-')).map(a => a.toLowerCase());
   const infobase = plain.indexOf('infobase');
   if (name === 'ibcmd' && infobase >= 0 && ['restore', 'clear'].includes(plain[infobase + 1])) {
-    return ask(`ibcmd infobase ${plain[infobase + 1]} заменяет или удаляет данные базы. Обычный путь — /restore-testbase.`);
+    return ask(`ibcmd infobase ${plain[infobase + 1]} заменяет или удаляет данные базы. Обычный путь — /restore-testbase, для серверной базы — Devbox MCP.`);
   }
   if (name === 'rac' && infobase >= 0 && plain.slice(infobase + 1).includes('drop')) {
-    return ask('rac infobase drop удаляет базу из кластера, а с --drop-database и её данные.');
+    return ask('rac infobase drop удаляет базу из кластера, а с --drop-database и её данные. Обычный путь — Devbox MCP.');
   }
 
-  const byName = args.findIndex(a => /^(?:\/im|-name)$/i.test(a));
-  if (((name === 'pkill' || name === 'killall') && args.some(a => PROCESS.test(a)))
-      || (['taskkill', 'stop-process', 'spps', 'kill'].includes(name) && byName >= 0 && PROCESS.test(args[byName + 1] ?? ''))
-      || (['stop-process', 'spps', 'kill'].includes(name) && ['get-process', 'gps', 'ps'].includes(previous?.name)
-        && previous.args.some(a => PROCESS.test(a)))) {
-    return ask('Остановка процессов 1С по имени завершит чужие сеансы. Останавливайте только PID, который запустила ваша команда.');
-  }
-  return null;
+  return (name === 'pkill' || name === 'killall') && named1C(args) ? ask(KILL) : null;
+}
+
+// Остановка процессов, найденных по имени: pgrep 1cv8 | xargs kill, kill $(pidof 1cv8), ps | grep 1cv8 | … | xargs kill.
+// all — программы строки по порядку, null на месте пустых. PID числом или из переменной — не поиск по имени.
+function killsFound(all) {
+  const finds = (p, before) => p && (['pgrep', 'pidof'].includes(p.name) ? named1C(p.args)
+    : /^[ef]?grep$/.test(p.name) && before?.name === 'ps' && !p.args.includes('-v') && named1C(p.args));
+  let found = false;
+  return all.some((p, i) => {
+    if (!p) return false;
+    if (!p.piped) found = false;
+    if (finds(p, p.piped ? all[i - 1] : null)) found = true;
+    if (p.name === 'xargs') return found && p.args.some(a => basename(a) === 'kill');
+    if (p.name !== 'kill') return false;
+    if (p.args.some(a => /^(?:\$\(|`)\s*(?:pgrep|pidof)\s/.test(a) && PROCESS.test(a))) return true; // в кавычках
+    // Подстановка разобрана как следующие команды: у kill остаётся «$» или нет ни одного PID.
+    const open = p.args.at(-1) === '$' || p.args.every(a => a.startsWith('-'));
+    const next = all[i + 1];
+    return open && !!next && !next.piped && (finds(next) || (next.name === 'ps' && !!all[i + 2]?.piped && finds(all[i + 2], next)));
+  });
 }
 
 // null или { decision: 'deny' | 'ask', reason }; запрет важнее вопроса.
 export function checkCommand(text, depth = 0) {
-  let result = null, previous = null;
-  for (const { words, piped } of parse(text)) {
-    const current = program(words);
-    if (!current) { previous = null; continue; }
+  let result = null;
+  const programs = parse(text).map(({ words, piped }) => {
+    const found = program(words);
+    return found && { ...found, piped };
+  });
+  for (const current of programs) {
+    if (!current) continue;
     let found;
-    if (/^(?:ba|z|da)?sh$|^pwsh$|^powershell$|^cmd$/.test(current.name)) {
-      const unix = /sh$/.test(current.name) && current.name !== 'pwsh';
-      const at = current.args.findIndex(a => (unix ? /^-[a-z]*c$/ : /^(?:-c|-command|\/c)$/i).test(a));
+    if (/^(?:ba|z|da)?sh$|^pwsh$/.test(current.name)) {
+      const unix = current.name !== 'pwsh';
+      const at = current.args.findIndex(a => (unix ? /^-[a-z]*c$/ : /^-(?:c|command)$/i).test(a));
       const inner = at < 0 ? '' : unix ? current.args[at + 1] ?? '' : current.args.slice(at + 1).join(' ');
       found = inner && depth < 3 ? checkCommand(inner, depth + 1) : null;
     } else {
-      found = rule(current, piped ? previous : null);
+      found = rule(current);
     }
     if (found?.decision === 'deny') return found;
     result ??= found;
-    previous = current;
   }
-  return result;
+  return result ?? (killsFound(programs) ? { decision: 'ask', reason: KILL } : null);
 }

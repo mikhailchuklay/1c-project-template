@@ -47,7 +47,7 @@ export function supportState(file) {
     if (root || dirname(dir) === dir) break;
     dir = dirname(dir);
   }
-  if (!root || !DUMP.has(relative(root, file).split(/[\\/]/)[0])) return free;
+  if (!root || !DUMP.has(relative(root, file).split('/')[0])) return free;
   const state = join(root, 'Ext', 'ParentConfigurations.bin');
   if (!existsSync(state)) return free; // расширение или конфигурация без поддержки
   uuid ??= rootObject(join(root, 'Configuration.xml'))?.uuid ?? null; // новый объект — по корню конфигурации
