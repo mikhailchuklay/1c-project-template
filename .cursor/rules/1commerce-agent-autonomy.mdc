@@ -45,7 +45,7 @@ The same applies when a vendor command (`/deploy-and-test`, `/update1cbase`, a v
 
 ## 4. Platform processes stay off the human's screen
 
-A `1cv8` / `1cv8c` process you start never uses the session `DISPLAY` and never waits for a dialog: `ibcmd` → `vrunner` under `xvfb-run -a` → `tools/designer-batch.sh`; on Windows the hidden-window recipe of `designer-batch-checks.mdc`; never a hand-built `1cv8 DESIGNER` line.
+A `1cv8` / `1cv8c` process you start never uses the session `DISPLAY` and never waits for a dialog: `ibcmd` → `vrunner` under `xvfb-run -a` → `tools/designer-batch.sh`; never a hand-built `1cv8 DESIGNER` line.
 
 ## 5. Report wording
 

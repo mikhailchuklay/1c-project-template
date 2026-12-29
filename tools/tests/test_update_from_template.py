@@ -125,6 +125,42 @@ class UpdateFromTemplate(TemplateCase):
         self.assertFalse((self.project / NEW_FILE).exists())
         self.assertNotIn(NEW_LINE, (self.project / SELF).read_text(encoding="utf-8"))
 
+    # Файл, убранный из шаблона вместе с поддержкой Windows, и сосед, который остаётся.
+    RETIRED = ".cursor/skills/powershell-windows/SKILL.md"
+    RETIRED_TOOL = "tools/dev-standalone/start.ps1"
+    KEPT = "tools/dev-standalone/own.ps1"
+
+    def seed_retired(self):
+        for rel in (self.RETIRED, self.RETIRED_TOOL, self.KEPT):
+            self.write(self.project / rel, "old\n")
+
+    def test_retired_files_are_removed_and_reported(self):
+        self.seed_retired()
+        report = self.tmp / "report.txt"
+        res = self.sync("--report", str(report))
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertFalse((self.project / self.RETIRED).parent.exists(), "пустой каталог навыка остался")
+        self.assertFalse((self.project / self.RETIRED_TOOL).exists())
+        self.assertTrue((self.project / self.KEPT).is_file(), "удалён файл проекта")
+        lines = report.read_text(encoding="utf-8").splitlines()
+        self.assertIn(f"owned {self.RETIRED}", lines)
+        self.assertIn(f"owned {self.RETIRED_TOOL}", lines)
+        self.assertIn("removed: 0", self.sync().stdout)
+
+    def test_dry_run_keeps_retired_files(self):
+        self.seed_retired()
+        res = self.sync("--dry-run")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn(f"[dry-run] Removed {self.RETIRED}", res.stdout)
+        self.assertTrue((self.project / self.RETIRED).is_file())
+
+    def test_retired_path_present_in_template_is_kept(self):
+        self.write(self.template / self.RETIRED, "again\n")
+        self.commit_template("restored")
+        res = self.sync()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual((self.project / self.RETIRED).read_text(encoding="utf-8"), "again\n")
+
 
 class CursorHooks(TemplateCase):
     """Хуки Cursor: скрипты шаблона доставляются, hooks.json и файлы проекта не затираются."""

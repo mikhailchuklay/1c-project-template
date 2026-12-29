@@ -22,12 +22,12 @@ Prefer already unpacked XML dumps. A `.cf` is not read as a ZIP and this skill d
 
 Only when the user explicitly asks to run the 1C platform:
 
-1. Read `.cursor/skills/1c-metadata-manage/docs/db-manage.md` and use its existing `db-*` tools, never an ad-hoc `1cv8.exe` command.
-2. Create a disposable infobase in the task scratch directory (`~/scratch/<task>/`, headless: `<task-dir>`; `.cursor/rules/workspace-hygiene.mdc` — check free space first) with `db-create -UseTemplate <delivery.cf>`; do the same for a CF client base when needed. Never load a delivery into the client's real infobase.
-3. Export each disposable infobase with `db-dump-xml -Mode Full -ConfigDir <new directory in the same scratch directory>`. This is the `/DumpConfigToFiles` route. Do not run `db-update`, apply the configuration to another base or test behaviour unless separately requested.
+1. Read `.cursor/skills/1c-metadata-manage/docs/db-manage.md` and use its commands, never an ad-hoc `1cv8` line.
+2. Create a disposable infobase in the task scratch directory (`~/scratch/<task>/`, headless: `<task-dir>`; `.cursor/rules/workspace-hygiene.mdc` — check free space first) with `ibcmd infobase create --db-path=<dir> --create-database --load=<delivery.cf> --apply --force`; do the same for a CF client base when needed. Never load a delivery into the client's real infobase.
+3. Export each disposable infobase with `ibcmd infobase config export` into a new directory in the same scratch directory. Do not update the DB configuration, apply the configuration to another base or test behaviour unless separately requested.
 4. Check the tool exit code and the presence of `Configuration.xml`; a failed or partial dump is not audit evidence. Remove only the temporary directories created for this run.
 
-Without that explicit request, ask for XML dumps or permission to run the platform. Continue with any supplied dumps and list every delivery-dependent check as `не проверено — CF не распакован, запуск платформы не запрошен`. Dumps, disposable infobases and other heavy files live only in the task scratch directory, never in `/tmp`, `%TEMP%` or the project tree. A delivery packed as `.efd` is first extracted to `.cf` per `.cursor/skills/v8unpack-cf/SKILL.md`.
+Without that explicit request, ask for XML dumps or permission to run the platform. Continue with any supplied dumps and list every delivery-dependent check as `не проверено — CF не распакован, запуск платформы не запрошен`. Dumps, disposable infobases and other heavy files live only in the task scratch directory, never in `/tmp` or the project tree. A delivery packed as `.efd` is first extracted to `.cf` per `.cursor/skills/v8unpack-cf/SKILL.md`.
 
 ## Procedure
 

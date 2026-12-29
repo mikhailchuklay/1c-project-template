@@ -53,7 +53,7 @@
 
 ## Обновление правил из шаблона
 
-Правила, навыки и скрипты агентов приходят из шаблона [1c-project-template](https://github.com/mikhailchuklay/1c-project-template) через `/updaterules` (`tools/update-from-template.sh` / `.ps1`); версия проекта записана в `.rules-template-sync.json` (`commit`). Шаблоном пользуются несколько проектов, в том числе невидимые его авторам, поэтому проект забирает обновления сам, а шаблон отвечает за совместимость и описывает каждое изменение в `CHANGELOG-TEMPLATE.md` (пометки `[несовместимо]`, `[безопасность]` и что делать проекту). `tools/update-from-template.sh --check` ничего не меняет и отвечает кодом: 0 — правила актуальны, 1 — проект отстаёт (число коммитов и строки журнала с пометками), 2 — ошибка проверки.
+Правила, навыки и скрипты агентов приходят из шаблона [1c-project-template](https://github.com/mikhailchuklay/1c-project-template) через `/updaterules` (`tools/update-from-template.sh`); версия проекта записана в `.rules-template-sync.json` (`commit`). Шаблоном пользуются несколько проектов, в том числе невидимые его авторам, поэтому проект забирает обновления сам, а шаблон отвечает за совместимость и описывает каждое изменение в `CHANGELOG-TEMPLATE.md` (пометки `[несовместимо]`, `[безопасность]` и что делать проекту). `tools/update-from-template.sh --check` ничего не меняет и отвечает кодом: 0 — правила актуальны, 1 — проект отстаёт (число коммитов и строки журнала с пометками), 2 — ошибка проверки.
 
 Синхронизация — зона архитектора: запускает сам или поручает, без указаний владельца. Она идёт отдельной веткой и PR (`chore/updaterules-<дата>`, у автоматики — `template-sync/<ветка>`); архитектор проверяет diff (затронуты только синхронизируемые файлы; `.dev.env`, `memory.md`, `USER-RULES.md`, `LLM-RULES.md`, `src/` не тронуты) и сливает сам.
 
@@ -375,7 +375,7 @@
 
 ## Инструменты базы и хранилища (vanessa-runner)
 
-В Linux-контейнере агента есть PowerShell 7 (`pwsh`, образы `onec-agent-cursor` и `onec-desktop` с 09.11.2026): инструменты правки метаданных скилла `1c-metadata-manage` (`cfe-*`, `cf-*`, `form-*`, `meta-*`, `skd-*`, `role-*`, `mxl-*`) запускаются как `pwsh -NoLogo -NonInteractive -File <скрипт.ps1> …` с теми же параметрами, что на Windows; результаты прогона — `docs/linux-compat.md`. Не работают на Linux только скрипты, которые запускают `1cv8.exe` по Windows-путям: `db-*`, `epf-build`, `epf-dump`, `stub-db-create` (`1c-metadata-manage`) и `repo-ops.ps1` (`1c-repository-manage`). Их заменяет vanessa-runner 3.x: MCP-сервер `vrunner` в `.cursor/mcp.json` (в шаблоне выключен, в контейнере включается: `"disabled": false`) и та же утилита в оболочке, `xvfb-run -a vrunner …` (платформе нужен виртуальный экран).
+В Linux-контейнере агента есть PowerShell 7 (`pwsh`, образы `onec-agent-cursor` и `onec-desktop` с 09.11.2026): инструменты правки метаданных скилла `1c-metadata-manage` (`cfe-*`, `cf-*`, `form-*`, `meta-*`, `skd-*`, `role-*`, `mxl-*`) запускаются как `pwsh -NoLogo -NonInteractive -File <скрипт.ps1> …`; результаты прогона — `docs/linux-compat.md`. Скриптов загрузки, выгрузки и сборки обработок для Windows в шаблоне нет, эту работу делает vanessa-runner 3.x: MCP-сервер `vrunner` в `.cursor/mcp.json` (в шаблоне выключен, в контейнере включается: `"disabled": false`) и та же утилита в оболочке, `xvfb-run -a vrunner …` (платформе нужен виртуальный экран).
 
 Параметры подключения агент не задаёт сам: `agent-run` выставляет их из `.dev.env` проекта и файлов `~/.secrets` контейнера. Уже заданные переменные не перезаписываются.
 
@@ -435,7 +435,6 @@ MCP-эквивалент: `cfe_load` с параметром пропуска о
 
 | Среда | Как выполняется |
 |---|---|
-| Windows | `Start-Process -WindowStyle Hidden` + флаги (рецепт `designer-batch-checks.mdc`) |
 | Linux с X-сеансом | только `xvfb-run -a` или свой `Xvfb`; `DISPLAY` сеанса не используется |
 | Linux без X | `ibcmd` или `vrunner` под `xvfb-run -a`; без виртуального экрана Конфигуратор не запускается |
 
@@ -454,7 +453,7 @@ tools/designer-batch.sh --timeout 1800 -- /DumpConfigToFiles "$DUMP_DIR"
 
 QA MCP и тест-клиент ведут управляемые формы. Обычное приложение, обычные формы, клиентский код `#Если Клиент` и `#Если ТолстыйКлиентОбычноеПриложение`, печать и формирование отчётов проверяет толстый клиент `1cv8` через `tools/thick-client-check.sh`. Управляемые формы по-прежнему идут через `1c-qa`.
 
-Обёртка поднимает свой `Xvfb` (`-nolisten tcp`, номер с 120, унаследованный `DISPLAY` не используется), запускает `ENTERPRISE /RunModeOrdinaryApplication` с подключением из `.dev.env` (`INFOBASE_KIND`, `INFOBASE_PATH`, `PLATFORM_PATH`, `IB_USER`, `IB_PASSWORD`, запасной путь — `VRUNNER_*`), флагами `/DisableStartupMessages /Out` и общим `--timeout` (по умолчанию 900 с). `/DisableStartupDialogs` не передаётся: у диалога защиты от опасных действий кнопка по умолчанию — «Нет», и ключ молча запрещает `/Execute`. Такие окна закрывает наблюдатель. По тайм-ауту снимаются только своя группа процессов и свой Xvfb. На Windows скрипт отказывает: нужен Linux. Сборка `.epf` — `tools/designer-batch.sh /LoadExternalDataProcessorOrReportFromFiles` той же платформой и в ту же базу, что и прогон (`--platform`, `--infobase`, `--ib-user`; пустой `--ib-user` — без `/N`). Кэш — sha256 исходников, сборка платформы и версия формата XML. `Form.bin` обычной формы собирает `host.py` (контейнер без индекса кода); `v8unpack` для этого не нужен.
+Обёртка поднимает свой `Xvfb` (`-nolisten tcp`, номер с 120, унаследованный `DISPLAY` не используется), запускает `ENTERPRISE /RunModeOrdinaryApplication` с подключением из `.dev.env` (`INFOBASE_KIND`, `INFOBASE_PATH`, `PLATFORM_PATH`, `IB_USER`, `IB_PASSWORD`, запасной путь — `VRUNNER_*`), флагами `/DisableStartupMessages /Out` и общим `--timeout` (по умолчанию 900 с). `/DisableStartupDialogs` не передаётся: у диалога защиты от опасных действий кнопка по умолчанию — «Нет», и ключ молча запрещает `/Execute`. Такие окна закрывает наблюдатель. По тайм-ауту снимаются только своя группа процессов и свой Xvfb. Сборка `.epf` — `tools/designer-batch.sh /LoadExternalDataProcessorOrReportFromFiles` той же платформой и в ту же базу, что и прогон (`--platform`, `--infobase`, `--ib-user`; пустой `--ib-user` — без `/N`). Кэш — sha256 исходников, сборка платформы и версия формата XML. `Form.bin` обычной формы собирает `host.py` (контейнер без индекса кода); `v8unpack` для этого не нужен.
 
 `/Execute` открывает обычную форму. В `ПриОткрытии` она создаёт объект обработки и подключает обработчик ожидания. Печать, отчёты, журнал и запись `.mxl`/`.pdf`/`.txt` выполняет модуль объекта. Снимок `open_form` — обмен маркерами в каталоге прогона; форму после снимка закрывает исполнитель.
 

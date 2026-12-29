@@ -7,7 +7,7 @@ argumentHint: "[status]"
 
 Installs [OfficeCLI](https://github.com/iOfficeAI/OfficeCLI), a standalone CLI for `.docx`, `.xlsx` and `.pptx` files. Microsoft Office and a separate .NET runtime are not required. This is an optional, user-level tool; it does not require a 1C infobase or a purchased MCP bundle.
 
-Follow the current [installation documentation](https://github.com/iOfficeAI/OfficeCLI#installation). Shell on Windows — `.cursor/skills/powershell-windows/SKILL.md`.
+Follow the current [installation documentation](https://github.com/iOfficeAI/OfficeCLI#installation).
 
 An explicit `/install-officecli` invocation or selection in `/installtools` authorizes installation. Show the chosen commands and proceed without asking for the same selection again. `/install-officecli status` is detection only.
 
@@ -15,7 +15,7 @@ An explicit `/install-officecli` invocation or selection in `/installtools` auth
 
 ### 1. Detect an existing installation
 
-Resolve `officecli` with `Get-Command officecli -ErrorAction SilentlyContinue` on Windows or `command -v officecli` on macOS/Linux. If it is absent from `PATH`, also check the native install location: `%LOCALAPPDATA%\OfficeCLI\officecli.exe` on Windows, `~/.local/bin/officecli` on macOS/Linux. Probe an existing binary by its absolute path with `--version`.
+Resolve `officecli` with `command -v officecli`. If it is absent from `PATH`, also check the native install location: `~/.local/bin/officecli`. Probe an existing binary by its absolute path with `--version`.
 
 For every probe and verification call, temporarily set `OFFICECLI_SKIP_UPDATE=1` in the child/process environment to suppress background updates, then restore its previous value. Never invoke bare `officecli`, `officecli install`, a package installer or a skill installer during detection.
 
@@ -27,42 +27,9 @@ For `status`, report the result and stop without downloads, questions or configu
 
 ### 2. Install the native binary
 
-Detect the host OS and architecture; use the matching upstream installer for Windows, macOS or Linux on x64/ARM64. Stop with a clear explanation for an unsupported platform. Prefer the native installer so Node.js/npm are not prerequisites.
+Detect the architecture; the upstream installer supports Linux on x64/ARM64. Stop with a clear explanation for an unsupported platform. Prefer the native installer so Node.js/npm are not prerequisites.
 
 Before execution, read the downloaded script and summarize its actual effects. The upstream scripts install the binary, adjust the user's `PATH`/shell profile if needed, and on first installation copy an OfficeCLI skill into detected AI clients' user directories. Preserve any existing customized OfficeCLI skill before replacement and report the affected paths. Do not infer skill success from the binary's version alone.
-
-#### Windows (PowerShell)
-
-Download to a unique temporary directory:
-
-```powershell
-$OfficeCliSetupDir = Join-Path ([IO.Path]::GetTempPath()) ('officecli-setup-' + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $OfficeCliSetupDir -ErrorAction Stop | Out-Null
-$OfficeCliSetupScript = Join-Path $OfficeCliSetupDir 'install.ps1'
-Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/iOfficeAI/OfficeCLI/main/install.ps1' -OutFile $OfficeCliSetupScript -UseBasicParsing -ErrorAction Stop
-Get-Content -LiteralPath $OfficeCliSetupScript
-```
-
-After inspecting that script, run it in a separate PowerShell process so an upstream `exit` does not terminate the calling session:
-
-```powershell
-$OfficeCliPreviousSkipUpdate = $env:OFFICECLI_SKIP_UPDATE
-try {
-    $env:OFFICECLI_SKIP_UPDATE = '1'
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -File $OfficeCliSetupScript
-    if ($LASTEXITCODE -ne 0) { throw 'OfficeCLI installation failed' }
-} finally {
-    $env:OFFICECLI_SKIP_UPDATE = $OfficeCliPreviousSkipUpdate
-}
-$OfficeCliBinDir = Join-Path $env:LOCALAPPDATA 'OfficeCLI'
-if (($env:Path -split ';') -notcontains $OfficeCliBinDir) {
-    $env:Path = "$OfficeCliBinDir;$env:Path"
-}
-```
-
-The execution-policy override applies only to that child process. The default fresh-install path is `%LOCALAPPDATA%\OfficeCLI\officecli.exe`; use the actual installer output if a repair reused another location. Do not replace the entire current `PATH` with a value read from the registry.
-
-#### macOS / Linux (Bash)
 
 Require existing `curl` and `bash`; if either is missing, report the prerequisite. Download and inspect:
 

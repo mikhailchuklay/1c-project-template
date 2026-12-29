@@ -1,6 +1,6 @@
 # Distribution archives — `.efd` → `.cf` / `.cfu`
 
-1C configuration supplies and updates are distributed as `.efd` containers (`1cv8.efd` inside vendor setup packages). The official installer requires a GUI (GTK/X on Linux, desktop session on Windows) and `v8unpack` handles `.cf` / `.cfe` / `.epf` rather than `.efd`.
+1C configuration supplies and updates are distributed as `.efd` containers (`1cv8.efd` inside vendor setup packages). The official installer requires a GUI (GTK/X) and `v8unpack` handles `.cf` / `.cfe` / `.epf` rather than `.efd`.
 
 `scripts/unpack_efd.py` unpacks `.efd` archives headlessly on **Python 3.8+ standard library only** — no `pip`, no `venv`, no `v8unpack`, no network, no subprocesses. Adapted from `RovioGrasmin/unpack-efd` v1.1 (MIT; see [NOTICE.md](../NOTICE.md)).
 
@@ -18,8 +18,6 @@ python3 .cursor/skills/v8unpack-cf/scripts/unpack_efd.py "<path/to/1cv8.efd>" "<
 # Verify input SHA-256 before unpacking and place the temp buffer on a large volume
 python3 .cursor/skills/v8unpack-cf/scripts/unpack_efd.py --sha256 "<hex>" --tmp "<scratch_dir>" "<path/to/1cv8.efd>" "<output_dir>"
 ```
-
-On Windows, use `python` (or the explicit Python 3 interpreter path) per `powershell-windows`.
 
 ## Options
 
@@ -45,7 +43,7 @@ On Windows, use `python` (or the explicit Python 3 interpreter path) per `powers
 `unpack_efd.py` **only extracts** files from the distribution container; it does not modify any infobase.
 
 - To inspect extracted `.cf` sources without the 1C platform, chain into `v8unpack -E` ([whole-binaries.md](whole-binaries.md)).
-- To load a full configuration `.cf` into an infobase through the platform, use `1c-metadata-manage` (`db-load-cf.ps1` / `.cursor/skills/1c-metadata-manage/docs/db-manage.md`).
+- To load a full configuration `.cf` into an infobase through the platform, use the tools listed in `.cursor/skills/1c-metadata-manage/docs/db-manage.md`.
 - To apply a vendor update `.cfu`, use the platform Designer batch flow (`/UpdateCfg <file.cfu>`, then `/UpdateDBCfg`) through `tools/designer-batch.sh`, following `.cursor/rules/designer-batch-checks.mdc`; never an ad-hoc `1cv8` command.
 
 ## Constraints and pitfalls

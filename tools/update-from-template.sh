@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Синхронизация rules/skills/agents/commands из 1c-project-template в текущий проект.
-# POSIX-пара tools/update-from-template.ps1 (/updaterules) — для Linux/macOS, где нет pwsh.
-# Набор файлов и правила те же; при изменении одного скрипта меняйте и второй.
+# Команда /updaterules. Файлы, убранные из шаблона, удаляются и в проекте (REMOVED_FROM_TEMPLATE).
 set -euo pipefail
 
 # Синхронизация перезаписывает и этот файл, а bash читает скрипт по мере выполнения: без копии
@@ -64,7 +63,7 @@ warn() { printf 'WARNING: %s\n' "$*" >&2; }
 PROJECT_ROOT="$(cd "${PROJECT_ROOT:-.}" && pwd)"
 DEV_ENV="$PROJECT_ROOT/.dev.env"
 
-# Значение ключа из .dev.env без исполнения файла (как Read-DevEnvValue в .ps1).
+# Значение ключа из .dev.env без исполнения файла.
 dev_env_value() {
 	[[ -f "$DEV_ENV" ]] || return 0
 	sed -n -E "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*(.*)$/\1/p" "$DEV_ENV" | tail -n 1 |
@@ -282,8 +281,7 @@ if ((!SKIP_ENV_EXAMPLE)); then step "Sync .dev.env.example"; copy_file .dev.env.
 
 step "Sync docs/headless-agent.md"; copy_file docs/headless-agent.md && echo "  OK docs/headless-agent.md"
 
-step "Sync tools/update-from-template.{ps1,sh}"
-copy_file tools/update-from-template.ps1 && echo "  OK tools/update-from-template.ps1"
+step "Sync tools/update-from-template.sh"
 copy_file tools/update-from-template.sh && echo "  OK tools/update-from-template.sh"
 
 # Скрипты, на которые ссылаются правила (headless-agent, designer-batch-checks), и их помощники.
@@ -313,10 +311,66 @@ sync_tree tools/dev-standalone
 # Защита окружения (docs/dev-env-guard.md): общая библиотека, которую подключают скрипты выше, и показ состояния.
 sync_tree tools/lib
 copy_file tools/dev-env-check.sh && echo "  OK tools/dev-env-check.sh"
-copy_file tools/dev-env-check.ps1 && echo "  OK tools/dev-env-check.ps1"
 copy_file tools/load-objlist-config.sh && echo "  OK tools/load-objlist-config.sh"
 copy_file tools/load-objlist-extensions.sh && echo "  OK tools/load-objlist-extensions.sh"
 copy_file docs/dev-env-guard.md && echo "  OK docs/dev-env-guard.md"
+
+# Файлы, убранные из шаблона: копирование их не удаляет, а оставшийся скрипт Windows путает агента. Удаляются только
+# точные пути, которые раньше приносила эта же синхронизация (она и так перезаписывала их целиком), и каталоги,
+# ставшие пустыми. Новый убранный из шаблона файл дописывается сюда; список невозвращаемых — docs/linux-compat.md.
+REMOVED_FROM_TEMPLATE=(
+	.cursor/commands/installfilesupdatescript.md
+	.cursor/skills/1c-metadata-manage/docs/mxl-render.md
+	.cursor/skills/1c-metadata-manage/tools/1c-cfe-manage/scripts/cfe-update-from-bin.ps1
+	.cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-cfe-admin.ps1
+	.cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-create.ps1
+	.cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-dump-cf.ps1
+	.cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-dump-dt.ps1
+	.cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-dump-xml.ps1
+	.cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-fetch.ps1
+	.cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-load-cf.ps1
+	.cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-load-dt.ps1
+	.cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-load-git.ps1
+	.cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-load-xml.ps1
+	.cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-run.ps1
+	.cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-update.ps1
+	.cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/install-files-update.ps1
+	.cursor/skills/1c-metadata-manage/tools/1c-epf-build/scripts/epf-build.ps1
+	.cursor/skills/1c-metadata-manage/tools/1c-epf-build/scripts/stub-db-create.ps1
+	.cursor/skills/1c-metadata-manage/tools/1c-epf-dump/scripts/epf-dump.ps1
+	.cursor/skills/1c-metadata-manage/tools/1c-mxl-render/scripts/mxl-render.ps1
+	.cursor/skills/1c-metadata-manage/tools/1c-web-ops/scripts/web-info.ps1
+	.cursor/skills/1c-metadata-manage/tools/1c-web-ops/scripts/web-publish.ps1
+	.cursor/skills/1c-metadata-manage/tools/1c-web-ops/scripts/web-stop.ps1
+	.cursor/skills/1c-metadata-manage/tools/1c-web-ops/scripts/web-unpublish.ps1
+	.cursor/skills/1c-qa-testing/scripts/qa-testclient.ps1
+	.cursor/skills/1c-repository-manage/tools/1c-repo-ops/scripts/repo-ops.ps1
+	.cursor/skills/powershell-windows/SKILL.md
+	tools/dev-env-check.ps1
+	tools/dev-standalone/_DevEnv.ps1
+	tools/dev-standalone/init-config.ps1
+	tools/dev-standalone/restart.ps1
+	tools/dev-standalone/start.ps1
+	tools/dev-standalone/stop.ps1
+	tools/update-from-template.ps1
+)
+remove_retired() {
+	local rel dst dir removed=0
+	for rel in "${REMOVED_FROM_TEMPLATE[@]}"; do
+		dst="$PROJECT_ROOT/$rel"
+		# Файл снова есть в шаблоне — его только что скопировали, удалять нельзя.
+		if [[ -e "$CACHE/$rel" ]] || [[ ! -f "$dst" && ! -L "$dst" ]]; then continue; fi
+		report "owned $rel"
+		removed=$((removed + 1))
+		if ((DRY_RUN)); then echo "  [dry-run] Removed $rel"; continue; fi
+		rm -f -- "$dst"
+		echo "  Removed $rel"
+		dir="$(dirname "$dst")"
+		while [[ "$dir" == "$PROJECT_ROOT"/?* ]] && rmdir -- "$dir" 2>/dev/null; do dir="$(dirname "$dir")"; done
+	done
+	echo "  removed: $removed"
+}
+step "Remove files retired from the template"; remove_retired
 
 # Доска задач (tools/task-board.sh) лежит в основной копии вне git: путь должен быть в .gitignore.
 step "Ensure .gitignore ignores .task-board/"
@@ -425,7 +479,7 @@ if [[ -n "$REPORT" ]]; then printf '%s\n' "${REPORT_LINES[@]}" >"$REPORT"; fi
 step "Done (template @$COMMIT)"
 
 # DSH сам не подключает .cursor/rules/*.mdc: его снимок правил (импорт из Cursor) обновляется после каждой синхронизации.
-# Нет DSH на машине (CI, Windows без DSH) — dsh-setup.py пропускает шаг сам.
+# Нет DSH на машине (CI) — dsh-setup.py пропускает шаг сам.
 if ((DSH_IMPORT && !DRY_RUN)) && [[ -f "$PROJECT_ROOT/tools/dsh-setup.py" ]] && command -v python3 >/dev/null; then
 	step "Refresh DSH import of Cursor rules (tools/dsh-setup.py --import-only)"
 	python3 "$PROJECT_ROOT/tools/dsh-setup.py" --apply --import-only --project-root "$PROJECT_ROOT" ||

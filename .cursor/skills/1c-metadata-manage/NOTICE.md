@@ -80,7 +80,7 @@ carries its downstream deltas in its own file header:
   accepts and across the whole definition; the auto-validator is resolved under
   the downstream directory names (`1c-meta-validate`, and for an external data
   processor or report the PowerShell `1c-epf-validate` script run through
-  `pwsh` / Windows PowerShell), a missing validator or PowerShell host is a
+  `pwsh`), a missing validator or PowerShell host is a
   refusal raised *before* the edit is written, `-NoValidate` is the single
   explicit opt-out, and the validator's exit code propagates instead of being
   discarded; the support guard reads `.dev.env` `SUPPORT_GUARD` first and fails
@@ -113,8 +113,7 @@ publication layout rather than copied from upstream Python:
   extension web services (`<ws publishExtensionsByDefault>`) and anchors a
   relative `-InfoBasePath` at the `.dev.env` root, as the PowerShell scripts do.
   Runtime differences are documented in `docs/web-manage.md`; offline checks are
-  in `tools/tests/web-python-regression.py` (and, for the PowerShell scripts,
-  `tools/tests/web-ops-regression.ps1`) in the ruleset source.
+  in `tools/tests/web-python-regression.py` in the ruleset source.
 
 Other tool commands remain PowerShell-only. The upstream pin above is not to be advanced without re-running
 `tools/tests/python-ports-regression.py` and re-recording the deltas here.
@@ -127,8 +126,7 @@ Other tool commands remain PowerShell-only. The upstream pin above is not to be 
   cross-platform `pwsh`), `tools/1c-meta-decompile/scripts/meta-decompile.ps1`
   (`meta-decompile` v0.71) and `tools/1c-form-decompile/scripts/form-decompile.ps1`
   (`form-decompile` v0.162, synced at `371a888`), and the tools first vendored at `2e75b0f`:
-  `tools/1c-role-edit/` (`role-edit`), `tools/1c-db-ops/scripts/db-cfe-admin.ps1`
-  (`db-cfe-admin`) and `tools/1c-v8-xsd-fetch/` (`v8-xsd-fetch`). Copies of
+  `tools/1c-role-edit/` (`role-edit`) and `tools/1c-v8-xsd-fetch/` (`v8-xsd-fetch`). Copies of
   shared functions across these scripts are held together by
   `tools/tests/vendored-drift.ps1` in the ruleset source.
 - local PowerShell-only deltas of 2026-11-08 (carrying extension changes onto a
@@ -148,7 +146,12 @@ Other tool commands remain PowerShell-only. The upstream pin above is not to be 
   `tools/1c-mxl-decompile/scripts/mxl-decompile.ps1` — without `-OutputPath`
   stdout carries only the JSON; the two statistics lines are printed only
   together with `-OutputPath` (upstream prints them with `Write-Host` after the
-  JSON in both modes, and under `powershell.exe -File` they reach stdout).
+  JSON in both modes, and under `-File` they reach stdout).
+
+Removed from this template on 2026-12-29 as Windows-only: `db-*`, `epf-build`,
+`epf-dump`, `stub-db-create`, `mxl-render`, `cfe-update-from-bin` and the
+PowerShell `web-*` scripts. Their merge-base entries above are history; do not
+bring the files back (`docs/linux-compat.md` of the template).
 
 Not part of this skill, listed for completeness: the ruleset source also
 carries a port of upstream `hooks/support-guard.mjs` for Claude Code

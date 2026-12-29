@@ -25,13 +25,13 @@ After the table, list only actionable fixes. Secret values from `.dev.env` appea
 
 1. Identify the current AI tool when possible: DSH (DeepSeek Harness, `dsh`), Cursor, Claude Code, Codex, OpenCode, Kilo Code, or `other`.
 2. Check that `AGENTS.md` exists at the project root and is readable.
-3. Check that `USER-RULES.md` and `memory.md` exist at the project root. Check `LLM-RULES.md` too, but report a missing `LLM-RULES.md` as **WARN**, not FAIL — older installs predate it; it is placed by `install.ps1 update` or created by the first `/evolve` write.
+3. Check that `USER-RULES.md` and `memory.md` exist at the project root. Check `LLM-RULES.md` too, but report a missing `LLM-RULES.md` as **WARN**, not FAIL — older installs predate it; it is placed by `/updaterules` or created by the first `/evolve` write.
 4. If `.ai-rules.json` exists, read it and verify:
    - the `tools` array contains the current tool ID. In a project created from `1c-project-template` it lists `cursor`; DSH is connected separately by `tools/dsh-setup.py`, so its absence from the array is not a finding;
    - every key in `files` points to an existing file relative to the project root;
    - the rules directory referenced by the installed `AGENTS.md` exists.
 5. If `.ai-rules.json` is missing:
-   - in an installed project, report **FAIL** and recommend `install.ps1 init`;
+   - in an installed project, report **FAIL** and recommend `/updaterules`;
    - in the source repository of `1c-rules`, report **WARN** and continue with source-layout checks.
 6. Verify that the current tool has the files it can actually load:
    - DSH (`dsh`): the template connects it through `tools/dsh-setup.py` (`docs/dev-environment.md`) — check the `.dsh/skills` link to `.cursor/skills`, the `dsh-setup` block in `.dev.env` and the generated `.mcp.json`. Something is missing → **WARN**, rerun the script. The vendor layout `.dsh/rules-1c/` is not used here;
@@ -39,21 +39,15 @@ After the table, list only actionable fixes. Secret values from `.dev.env` appea
    - Claude Code: `.claude/rules-1c/` (on-demand rules referenced through `AGENTS.md` — deliberately **not** `.claude/rules/`, which Claude Code v2.0.64+ auto-loads in full at session start), `.claude/agents/`, `.claude/commands/`, MCP config when installed; managed rule files left in `.claude/rules/` from older installs are **legacy** and the `update` flow removes them (user-authored files there are kept);
    - Codex: `.agents/skills/` (skills and commands as skills; managed copies left in `.codex/skills/` or `~/.codex/prompts/` by older installs are **legacy**, removed by `update`), `.codex/config.toml` when installed;
    - OpenCode: `.opencode/command/`, `.opencode/agent/` (also accept `.opencode/agents/` if present), `.opencode/rules/`, and the user's actual JSON/JSONC config (top-level `mcp` key). Fresh installs default to root `opencode.json`; existing configs at the root or under `.opencode/` are preserved in place, never migrated or removed by rules updates. Check the active client's config sources before diagnosing a path as unused; a missing root config alone is not a failure;
-   - **OpenCode agent frontmatter hard gate** (when `.opencode/agent/` or `.opencode/agents/` exists): every `*.md` agent file must **not** have a `tools` **array** in its YAML frontmatter (`tools: ["Read", …]`). OpenCode validates `tools` as object | undefined; a Cursor-style array makes it reject the whole config and refuse to start (`Configuration is invalid … Expected object | undefined, got […] tools`). Correct installed shape uses a `permission` object (`read`/`edit`/`grep`/`glob`/`bash`: `allow`|`deny`) and `mode: subagent`|`primary` — produced by `adapters/opencode.yaml → toolsToPermission`. Any file still carrying a `tools` array → **FAIL**. Repair: `install.ps1 update -Source <clone> -AssumeYes -ForcePaths .opencode/agent/*` (or re-apply the adapter transform on the agent channel). Do **not** confuse source `.cursor/agents/*.md` (arrays are correct there) with installed `.opencode/agent/*.md`. Quick check:
+   - **OpenCode agent frontmatter hard gate** (when `.opencode/agent/` or `.opencode/agents/` exists): every `*.md` agent file must **not** have a `tools` **array** in its YAML frontmatter (`tools: ["Read", …]`). OpenCode validates `tools` as object | undefined; a Cursor-style array makes it reject the whole config and refuse to start (`Configuration is invalid … Expected object | undefined, got […] tools`). Correct installed shape uses a `permission` object (`read`/`edit`/`grep`/`glob`/`bash`: `allow`|`deny`) and `mode: subagent`|`primary` — produced by `adapters/opencode.yaml → toolsToPermission`. Any file still carrying a `tools` array → **FAIL**. Repair: `/updaterules` (or re-apply the adapter transform on the agent channel). Do **not** confuse source `.cursor/agents/*.md` (arrays are correct there) with installed `.opencode/agent/*.md`. Quick check:
 
-     ```powershell
-     Get-ChildItem .opencode\agent, .opencode\agents -Filter *.md -File -ErrorAction SilentlyContinue |
-       ForEach-Object {
-         if ((Get-Content $_.FullName -Raw) -match '(?ms)\A---\r?\n.*?^tools:\s*\[') { "FAIL: $($_.Name)" }
-       }
+     ```bash
+     grep -lE '^tools:[[:space:]]*\[' .opencode/agent/*.md .opencode/agents/*.md 2>/dev/null | sed 's/^/FAIL: /'
      ```
-   - **Agent tool vocabulary hard gate** (when `.claude/agents/`, `.kimi-code/agents/`, `.qwen/agents/`, `.cursor/agents/`, `.commandcode/agents/`, `.zcode/agents/` or `.mimocode/agents/` exists): no `*.md` agent file there may name an abstract tool (`Shell`, `MCP`) in its `tools` or `disallowedTools` frontmatter. Claude Code / Kimi / Qwen match tool names literally, so an abstract name grants nothing: the subagent launches with no shell and no MCP server at all (`1c-metadata-manager` → `BLOCKED - toolchain cannot be executed in this session`; `1c-explorer` reduced to `Grep` / `Glob`). Cursor ignores the field entirely, so there the array silently leaves the read-only agents unrestricted. Correct installed shape uses native restrictions: a `disallowedTools` string for Claude Code / Kimi / Qwen / ZCode / Command Code, `readonly: true` for Cursor, or `permission.edit: deny` / `permission.bash: deny` for MiMo Code. Command Code also requires `tools: "*"`; the other listed adapters omit `tools`. Apply the adapter's `toolsToDenylist` / `toolsToFlag` / `toolsToPermission` transform. Any file still naming `Shell` / `MCP` → **FAIL**; so is a read-only agent (`explorer`, `code-reviewer`, `arch-reviewer`) that carries none of the applicable restriction fields, since someone deleted the `tools` line by hand. Repair: `install.ps1 update -Source <clone> -AssumeYes -ForcePaths .claude/agents/*` (substitute the affected directory). Do **not** confuse source `.cursor/agents/*.md` (the abstract vocabulary is correct there) with the installed copies. Quick check:
+   - **Agent tool vocabulary hard gate** (when `.claude/agents/`, `.kimi-code/agents/`, `.qwen/agents/`, `.cursor/agents/`, `.commandcode/agents/`, `.zcode/agents/` or `.mimocode/agents/` exists): no `*.md` agent file there may name an abstract tool (`Shell`, `MCP`) in its `tools` or `disallowedTools` frontmatter. Claude Code / Kimi / Qwen match tool names literally, so an abstract name grants nothing: the subagent launches with no shell and no MCP server at all (`1c-metadata-manager` → `BLOCKED - toolchain cannot be executed in this session`; `1c-explorer` reduced to `Grep` / `Glob`). Cursor ignores the field entirely, so there the array silently leaves the read-only agents unrestricted. Correct installed shape uses native restrictions: a `disallowedTools` string for Claude Code / Kimi / Qwen / ZCode / Command Code, `readonly: true` for Cursor, or `permission.edit: deny` / `permission.bash: deny` for MiMo Code. Command Code also requires `tools: "*"`; the other listed adapters omit `tools`. Apply the adapter's `toolsToDenylist` / `toolsToFlag` / `toolsToPermission` transform. Any file still naming `Shell` / `MCP` → **FAIL**; so is a read-only agent (`explorer`, `code-reviewer`, `arch-reviewer`) that carries none of the applicable restriction fields, since someone deleted the `tools` line by hand. Repair: `/updaterules` (substitute the affected directory). Do **not** confuse source `.cursor/agents/*.md` (the abstract vocabulary is correct there) with the installed copies. Quick check:
 
-     ```powershell
-     Get-ChildItem .claude\agents, .kimi-code\agents, .qwen\agents, .cursor\agents, .commandcode\agents, .zcode\agents, .mimocode\agents -Filter *.md -File -ErrorAction SilentlyContinue |
-       ForEach-Object {
-         if ((Get-Content $_.FullName -Raw) -match '(?m)^(tools|disallowedTools):.*\b(Shell|MCP)\b') { "FAIL: $($_.Name)" }
-       }
+     ```bash
+     for d in .claude .kimi-code .qwen .cursor .commandcode .zcode .mimocode; do grep -lE '^(tools|disallowedTools):.*\b(Shell|MCP)\b' "$d"/agents/*.md 2>/dev/null; done | sed 's/^/FAIL: /'
      ```
    - Kilo Code: `.kilo/rules-1c/` (on-demand rules referenced through `AGENTS.md`), `.kilo/commands/`, `.kilo/agents/`, `.kilo/skills/`, `.kilo/kilo.json` (top-level `mcp` key) when installed; a leftover `.kilocode/mcp.json` from older installs is **legacy** (why — `/installmcp` → *Step 7. Per-client MCP config*) and the `update` flow removes it;
    - other: `.ai-agent/rules/`, `.ai-agent/agents/`, `.ai-agent/commands/`, `.ai-agent/skills/`, `.ai-agent/mcp.json`.
@@ -65,7 +59,7 @@ Pass criterion: the root always-on files exist, and either the installed tool la
 Frontmatter, `content/...` path references, Markdown links, `<file>.md → Section` anchors, routed-standards heading parity, and the `AGENTS.md` always-on byte budget are owned by the validator script — do **not** re-derive them by hand. In the `1c-rules` source repository run:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\validate-rules.ps1
+pwsh -NoLogo -NonInteractive -File tools/validate-rules.ps1
 ```
 
 and report its output: every `ERRORS` line → **FAIL**, every `WARNINGS` line → **WARN**, with the file and line exactly as printed; `OK` → **OK**. In an installed project the script is not shipped — report **SKIP**; file presence there is covered by the manifest check in Check 1.
@@ -73,7 +67,7 @@ and report its output: every `ERRORS` line → **FAIL**, every `WARNINGS` line �
 ## Check 3. `.dev.env` existence and completeness
 
 1. Check that `.dev.env` exists at the project root.
-2. If missing, report **FAIL** for operational commands and recommend creating it from `.dev.env.example` or running `install.ps1 init`.
+2. If missing, report **FAIL** for operational commands and recommend creating it from `.dev.env.example`.
 3. If present, verify that critical fields are non-empty:
    - `PLATFORM_PATH`;
    - `INFOBASE_PATH`;
@@ -81,7 +75,7 @@ and report its output: every `ERRORS` line → **FAIL**, every `WARNINGS` line �
    - `PLATFORM_VERSION` when platform-version-specific docs or checks are needed.
 
    Advisory and Defaulted keys are never critical — report an empty one as "uses default" (naming the default from `dev-standards-env.md §1`), not as a missing value.
-4. Verify that `PLATFORM_PATH` contains `bin\1cv8.exe`.
+4. Verify that `PLATFORM_PATH` contains `1cv8` and `ibcmd`.
 5. For every key with an enumerated value set (`INFOBASE_KIND`, `UI_TESTING`, `VERIFICATION_DEPTH`, `CAVEMAN`, `DEBUG_FAST_PATH`, `ORCHESTRATION`, `SUPPORT_GUARD`), a non-empty value outside the set listed in `dev-standards-env.md §1` / `dev-standards-env-process.md` is **WARN** — the default applies.
 6. Resolve the configured and active profiles per `model-adaptation.md §2`. `off` is **OK** and requires no profile file. Check each resolved slug for `model-<slug>.md` (Cursor `.mdc`) without loading its body. A missing file is **FAIL** (`/updaterules`). Empty is valid. An unknown setting or a slug mismatched with a known model is **WARN** (`/rulesmodel`).
 7. **Optional UI tooling (non-blocking).** When `UI_TESTING=auto` or the user is about to run web UI tests: if `agent-browser` is not on `PATH` and no `agent-browser` MCP entry is in the active client config — report **WARN** and suggest `/install-agent-browser` (token-efficient default per `ui-testing-tools.md`). Absence of `agent-desktop` is not a WARN (desktop automation is optional for native windows).
@@ -97,7 +91,7 @@ Pass criterion: `.dev.env` exists, has the critical operational fields needed fo
 2. Check that `openspec/project.md` exists and is not empty.
 3. If `Configuration.xml` or `ConfigurationExtension.xml` exists in the source tree, `openspec/project.md` must contain generated project context such as configuration name, compatibility mode / platform version, form mode, BSP version when known, top-level subsystems, and metadata counts.
 4. If the repository is not a 1C source dump and has no `Configuration.xml` / `ConfigurationExtension.xml`, absence of rich project context is **WARN**, not **FAIL**.
-5. If `openspec/project.md` is missing or empty in a 1C source dump, report **FAIL** and recommend running the project-context generation step from `install.ps1 init` / `install.ps1 update`.
+5. If `openspec/project.md` is missing or empty in a 1C source dump, report **FAIL** and recommend running the project-context generation step of `/initproject`.
 
 Pass criterion: OpenSpec exists, and `openspec/project.md` is present and meaningful whenever a 1C source dump is available.
 
@@ -147,9 +141,9 @@ Classify the project:
 
 For **Not ready**, provide the shortest safe repair path, for example:
 
-1. Run `install.ps1 init` or `/updaterules`.
-2. If OpenCode agent frontmatter gate failed — re-run `install.ps1 update -Source <clone> -AssumeYes -ForcePaths .opencode/agent/*` (do not copy `.cursor/agents/*.md` verbatim).
-3. If the agent tool vocabulary gate failed — re-run `install.ps1 update -Source <clone> -AssumeYes -ForcePaths .claude/agents/*` (substitute the affected agents directory). Deleting the `tools` line is not a repair.
+1. Run `/updaterules`.
+2. If OpenCode agent frontmatter gate failed — re-run `/updaterules` (do not copy `.cursor/agents/*.md` verbatim).
+3. If the agent tool vocabulary gate failed — re-run `/updaterules`. Deleting the `tools` line is not a repair.
 4. Fill `.dev.env` critical fields.
 5. Fix the validator findings (Check 2) and the index / drift findings (Check 7).
 6. Generate or refresh `openspec/project.md`.

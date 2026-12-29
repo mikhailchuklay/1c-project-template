@@ -2,14 +2,10 @@
 
 Для сложных и комбинированных операций используйте JSON-файл вместо inline-режима.
 
-```powershell
-# Windows
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-meta-edit/scripts/meta-edit.ps1 -DefinitionFile "<json>" -ObjectPath "<path>"
-```
 ```bash
-# Linux / macOS: Python-порт (нужен python3-lxml) или тот же .ps1 через PowerShell 7
+# Python-порт (нужен python3-lxml) или тот же .ps1 через PowerShell 7
 python3 skills/1c-metadata-manage/tools/1c-meta-edit/scripts/meta-edit.py -DefinitionFile "<json>" -ObjectPath "<path>"
-pwsh -NoProfile -File skills/1c-metadata-manage/tools/1c-meta-edit/scripts/meta-edit.ps1 -DefinitionFile "<json>" -ObjectPath "<path>"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-meta-edit/scripts/meta-edit.ps1 -DefinitionFile "<json>" -ObjectPath "<path>"
 ```
 
 ## add — добавить элементы

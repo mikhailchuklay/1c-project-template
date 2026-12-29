@@ -16,7 +16,7 @@ Official sources:
 
 ## Default deployment
 
-Use one local Docker HTTP server by default. It avoids file-lock contention from several editor windows spawning separate stdio processes, keeps one shared memory store, and fits the Docker-based 1C MCP bundle. Load `.cursor/rules/mcp-deployment.mdc`: a shared Debian/Ubuntu Docker Engine host is an optional alternative, without requiring Docker Desktop on clients. Local-only access uses loopback; `8010` is a preferred host port, subject to the agent's automatic availability check on the deployment host.
+Use one local Docker HTTP server by default. It avoids file-lock contention from several editor windows spawning separate stdio processes, keeps one shared memory store, and fits the Docker-based 1C MCP bundle. Load `.cursor/rules/mcp-deployment.mdc`: a shared Debian/Ubuntu Docker Engine host is an optional alternative. Local-only access uses loopback; `8010` is a preferred host port, subject to the agent's automatic availability check on the deployment host.
 
 Ask one deployment question:
 
@@ -30,14 +30,12 @@ If the user has no preference, choose local Docker. Never send an LLM, embedding
 
 1. Confirm Docker is available and running on the selected target; apply the selected context or authorized SSH to all Docker commands. Automatically allocate a free host port and record the bind address/client URL per the deployment rule:
 
-   ```powershell
+   ```bash
    docker version
    docker compose version
    ```
 
-2. Default installation root:
-   - Windows: `C:\Work\CogneeMemory`
-   - Linux/macOS: `~/.local/share/cognee-memory`
+2. Default installation root: `~/.local/share/cognee-memory`
 
    Allow a different absolute path. The root must contain:
 
@@ -69,26 +67,21 @@ Write `install.manifest.json` without secrets. Record the target/context, host O
 
 ### 3. Pull and start
 
-Use the official image. Preserve data through the bind mount and preserve the service across reboots. The following is a local Windows example: before execution substitute the selected target, daemon-host paths and `-p <bind-ip>:<allocated-host-port>:8000` mapping. Recheck the chosen port immediately before launch:
+Use the official image. Preserve data through the bind mount and preserve the service across reboots. The following is a local example: before execution substitute the selected target, daemon-host paths and `-p <bind-ip>:<allocated-host-port>:8000` mapping. Recheck the chosen port immediately before launch:
 
-```powershell
-$root = 'C:\Work\CogneeMemory' # replace with the confirmed absolute path
-$envFile = Join-Path $root '.env'
-$data = Join-Path $root 'data'
-
+```bash
+set -e
+root="$HOME/.local/share/cognee-memory"   # replace with the confirmed absolute path
 docker pull cognee/cognee-mcp:main
-if ($LASTEXITCODE -ne 0) { throw 'Failed to pull cognee/cognee-mcp:main' }
-
-docker run -d --name cognee-mcp --restart unless-stopped `
-  --env-file $envFile `
-  -e TRANSPORT_MODE=http `
-  -p 127.0.0.1:8010:8000 `
-  -v "${data}:/data" `
+docker run -d --name cognee-mcp --restart unless-stopped \
+  --env-file "$root/.env" \
+  -e TRANSPORT_MODE=http \
+  -p 127.0.0.1:8010:8000 \
+  -v "$root/data:/data" \
   cognee/cognee-mcp:main
-if ($LASTEXITCODE -ne 0) { throw 'Failed to start cognee-mcp' }
 ```
 
-On Linux/macOS, use the equivalent shell syntax with the confirmed daemon-host paths. Shared access uses the chosen LAN/VPN interface or existing proxy per the deployment rule; never publish on `0.0.0.0` by default.
+Shared access uses the chosen LAN/VPN interface or existing proxy per the deployment rule; never publish on `0.0.0.0` by default.
 
 If the container name already exists, do not remove it blindly. Inspect it and ask before replacing the container; replacing the container is safe only after confirming the bind-mounted data path.
 
@@ -96,9 +89,9 @@ If the container name already exists, do not remove it blindly. Inspect it and a
 
 Cognee may need time for migrations on first start. Check logs on the selected host without exposing environment variables, then poll the actual client-reachable health URL for at most two minutes. Substitute the recorded endpoint in this local example:
 
-```powershell
+```bash
 docker logs --tail 100 cognee-mcp
-Invoke-RestMethod -Uri 'http://127.0.0.1:8010/health' -TimeoutSec 10
+curl -fsS --max-time 10 http://127.0.0.1:8010/health
 ```
 
 Failure to become healthy is an install failure. Report the last relevant log lines with secrets redacted.

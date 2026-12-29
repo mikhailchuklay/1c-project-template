@@ -65,7 +65,7 @@
     },
     ".cursor/rules/designer-batch-checks.mdc": {
       "source": "content/rules/designer-batch-checks.md",
-      "installedHash": "f0b288b983bb2b850888c20fcf1ad19667fdff66fa342245d4ed0eebcdd25861",
+      "installedHash": "d37ec00b698b8d836a350a3e891357d8af920ace20408e06eec5986fe503c839",
       "owners": [
         "cursor"
       ],
@@ -95,7 +95,7 @@
     },
     ".cursor/rules/dev-standards-env.mdc": {
       "source": "content/rules/dev-standards-env.md",
-      "installedHash": "7205f379f5626df2ca414bea5f213d1503aaa3da25dd47f1f8fd58e4951b9611",
+      "installedHash": "6c53945728beba9397b122818cf86e5544efc0032c0221f537008f9b6a818c8e",
       "owners": [
         "cursor"
       ],
@@ -103,7 +103,7 @@
     },
     ".cursor/rules/edt-workflow.mdc": {
       "source": "content/rules/edt-workflow.md",
-      "installedHash": "a54d23d5ddf024a7f81819bd6d872fdab6371a29d737c9951b59806610adeb34",
+      "installedHash": "7fd19bcc90dfc906c1b43aa498f38bed0bb3c2d502d88290c9751bbe09e1dfac",
       "owners": [
         "cursor"
       ]
@@ -118,7 +118,7 @@
     },
     ".cursor/rules/extension-workspace.mdc": {
       "source": "content/rules/extension-workspace.md",
-      "installedHash": "a4de683ac7b785043275ba194cb79b57a778a264406e7effa6cd505c4f6c0fb8",
+      "installedHash": "a6e9253d9823acfb4afb720e42b6b088f99c32f0543bd3488297685cb4026641",
       "owners": [
         "cursor"
       ],
@@ -156,7 +156,7 @@
     },
     ".cursor/rules/getconfigfiles.mdc": {
       "source": "content/rules/getconfigfiles.md",
-      "installedHash": "d48b3571df5f9ac0d6096e7dd2894cb594548f4023d83dbb11fe62def80e2758",
+      "installedHash": "c4946afe5415144845392acbd8238bb824ea61fb971e80fa318244dbe1142191",
       "owners": [
         "cursor"
       ],
@@ -192,7 +192,7 @@
     },
     ".cursor/rules/mcp-deployment.mdc": {
       "source": "content/rules/mcp-deployment.md",
-      "installedHash": "eed245025e5a567a5dba47548e7c0e27fd43defc4973a4e0c65e4ef36fedfeb6",
+      "installedHash": "55651a21f1d969bb62b949d0e2fc114e4c1d8c0f5ef832e8869a6fd638fecf39",
       "owners": [
         "cursor"
       ]
@@ -222,7 +222,7 @@
     },
     ".cursor/rules/metadata-xml-workarounds.mdc": {
       "source": "content/rules/metadata-xml-workarounds.md",
-      "installedHash": "2d17f4426c86c0a3176c91140b197dfc8dfceb9719936221b8ad182dd577e46b",
+      "installedHash": "67f9b67958b87807017ddde5c94a6f3f73f9a5e970c39d67ccca9543cc722a23",
       "owners": [
         "cursor"
       ],
@@ -310,7 +310,7 @@
     },
     ".cursor/rules/qa-testclient.mdc": {
       "source": "content/rules/qa-testclient.md",
-      "installedHash": "ff11aca27296ad39718d876bd0297b929e81e8d4ed6dfb199f766eaa44215b09",
+      "installedHash": "749e6eee2a2d0284ecf5acc1481a93007ebb5ee04534653cd6ca4f8730004f29",
       "owners": [
         "cursor"
       ],
@@ -341,7 +341,7 @@
     },
     ".cursor/rules/subagent-core.mdc": {
       "source": "content/rules/subagent-core.md",
-      "installedHash": "93993b8c8e649c7b2d2a527868bdf1b189a0d85f8c156b12b381e300743c1f28",
+      "installedHash": "7e6889fa90e7b543dc3fafae5e997dfc10305ab7f9cf35c0b398a89d874f2b2e",
       "owners": [
         "cursor"
       ],
@@ -380,7 +380,7 @@
     },
     ".cursor/rules/tool-policy.mdc": {
       "source": "content/rules/tool-policy.md",
-      "installedHash": "2ddd7ecd863f58d0cdc721d1f8059b1b9b4d2e322c12e18b30e061c3b8433dfa",
+      "installedHash": "dca5e0911e1b3a3cef830c293c613b26ff7b12bf1390d42d071fc61de05863ed",
       "owners": [
         "cursor"
       ],
@@ -396,7 +396,7 @@
     },
     ".cursor/rules/ui-testing-tools.mdc": {
       "source": "content/rules/ui-testing-tools.md",
-      "installedHash": "4dbf09d58d55cf29e5553a11323fb4439adbd7087c32c47ff9f880aabba9311e",
+      "installedHash": "73715b3f15b14695b222eddf75a9060f3637c7e8267f9d6b09dc1b9bffce64dd",
       "owners": [
         "cursor"
       ],
@@ -428,7 +428,7 @@
     },
     ".cursor/rules/web-client-driving.mdc": {
       "source": "content/rules/web-client-driving.md",
-      "installedHash": "24e7870f7d35f17624e3fbc4c8930909cb293f5a761a4b4ea65fef552eb37b57",
+      "installedHash": "fc36a7b5c4fdc9b798036c49c56565d1946bdff4640aabffb25b0aba6cf33ca0",
       "owners": [
         "cursor"
       ]
@@ -497,7 +497,7 @@
     },
     ".cursor/agents/metadata-manager.md": {
       "source": "content/agents/metadata-manager.md",
-      "installedHash": "1708f28396c761b7cc872f448d4965da1c9943c5d3512d8033c584c64a8c20c4",
+      "installedHash": "672e4daea8eca7d3ee812cae09e7a6f3a8288172927726df82b2f7379a358f5d",
       "owners": [
         "cursor"
       ],
@@ -527,7 +527,7 @@
     },
     ".cursor/agents/tester.md": {
       "source": "content/agents/tester.md",
-      "installedHash": "9728a216f08e128ce3549f8ea945ccc1e767b536de7516295e1e5698e73b3182",
+      "installedHash": "09fc46228cee3f77ff7a7f8030a3510f9e891e465429580418e7a295c3e943bc",
       "owners": [
         "cursor"
       ],
@@ -535,28 +535,28 @@
     },
     ".cursor/commands/build-release.md": {
       "source": "content/commands/build-release.md",
-      "installedHash": "3752de6329934f0e1220e279c1bb3a86f636978188c58f33c141bec99424dee4",
+      "installedHash": "84ef56da053d90b5c42f8d9b64782e1ae5291038e5decc65431f46e015046ce0",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/commands/caveman.md": {
       "source": "content/commands/caveman.md",
-      "installedHash": "56f4b5564557fe620e2821c0e612189db7d381daf01377a04047523a1ab2b5fa",
+      "installedHash": "d0ee6f3ea3c6dad2baf4150232f96671550f2c05a929923820641bd71e4a0712",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/commands/check-uuid.md": {
       "source": "content/commands/check-uuid.md",
-      "installedHash": "0a80a62a540ea3c5ba344a1564df441753d3ebc056f36fa270434737170b3d92",
+      "installedHash": "56ed8854aa0233f610f871cc7fb92cb34cf89bdaee88b78613d92ebdb4a7761d",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/commands/checkmcp.md": {
       "source": "content/commands/checkmcp.md",
-      "installedHash": "64d2191e05b6234a35b7ebf79ac32d84991eec87b0151716ce533de920eb2b51",
+      "installedHash": "3dae90afbe3ea39a9c04fac3850430dab831d4104c6918af8a4ed001b756771f",
       "owners": [
         "cursor"
       ],
@@ -564,7 +564,7 @@
     },
     ".cursor/commands/checkupdates.md": {
       "source": "content/commands/checkupdates.md",
-      "installedHash": "24af59eb05bf6d6bf809f2066e088ab7c078f4f06e5281a88e2df433e34536da",
+      "installedHash": "16322b381c48a939693e5873e75c811ac728d4226f4c418f89a3459e6fae2856",
       "owners": [
         "cursor"
       ],
@@ -572,7 +572,7 @@
     },
     ".cursor/commands/deploy-and-test.md": {
       "source": "content/commands/deploy-and-test.md",
-      "installedHash": "e1a0acbb277246b9b41a61e3a72da26d1de5cbea82c601caee840f72b94cf3d4",
+      "installedHash": "095d4084a4c81153c5e8dec175593b7d0fb3c903f3bf89bb024494cc6e375be7",
       "owners": [
         "cursor"
       ],
@@ -580,7 +580,7 @@
     },
     ".cursor/commands/doctor.md": {
       "source": "content/commands/doctor.md",
-      "installedHash": "cc4972d362716a08013d7182a5d0bfd3a37ff87e128c69d4fbc771f934ef4810",
+      "installedHash": "6da9fed1eda0e1b7ef38c62247c0c154a0c23651e27623d52365e2945bc4ceea",
       "owners": [
         "cursor"
       ],
@@ -588,7 +588,7 @@
     },
     ".cursor/commands/economymode.md": {
       "source": "content/commands/economymode.md",
-      "installedHash": "fcc52ee4ad375ce3edfd09ba9b27f001e5d62c43bcbd98f19837bae6a9031ffe",
+      "installedHash": "e126f04aa535991e92df480e57027cbb30673fd810dd64b5d1b7361ad1f84d4e",
       "owners": [
         "cursor"
       ]
@@ -602,14 +602,14 @@
     },
     ".cursor/commands/getconfigfiles.md": {
       "source": "content/commands/getconfigfiles.md",
-      "installedHash": "7fc62c52c1a8dac9337c5e227b64fb62f5aa155c46217df386da8419a1d10392",
+      "installedHash": "59ea704d31481d999d3d548cd74da2af0cc315e9422adc3cc8a8f8b559b735aa",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/commands/initproject.md": {
       "source": "content/commands/initproject.md",
-      "installedHash": "28dbdb0e3628959cb4e5e684b9d3ae4c99d7968d5294a99dd29f3a27ec84135c",
+      "installedHash": "7e0cfaca32818046dc9da03948536fff33eba628b0e4451e9d217620f7b326ed",
       "owners": [
         "cursor"
       ],
@@ -617,63 +617,56 @@
     },
     ".cursor/commands/install-agent-browser.md": {
       "source": "content/commands/install-agent-browser.md",
-      "installedHash": "a6ac636061c40bc4a61282de0dc706602d3ae48ac2cce47852a1f6f57ba6dea4",
+      "installedHash": "fd6f4a4492a74e74f486aa3dad34c3639b6d82d3ca51094cd8897d4c41c3a647",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/commands/install-atlassian-mcp.md": {
       "source": "content/commands/install-atlassian-mcp.md",
-      "installedHash": "9ee5186bbc54716c61600d6989aeaafddd6049ed2002271c7944ac2756c6bd47",
+      "installedHash": "5e954c9638bb7feddffb065b61ab6afd1243cd91718bd81993b4f3427b36afb1",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/commands/install-cognee.md": {
       "source": "content/commands/install-cognee.md",
-      "installedHash": "d3dbabb9b31d0da1e918cf3d740679a53828f59715fe71083c0f6204d78c03f8",
+      "installedHash": "16143b73fa48fc24e2049fce49c6211f098975968ad8d0209d388bd03b978289",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/commands/install-edt-mcp.md": {
       "source": "content/commands/install-edt-mcp.md",
-      "installedHash": "b5cddfa5b21cfda3be88c2a9f621a345a25713224d2a46b24f5b3c614c7be9e9",
+      "installedHash": "8a581a57acdb5ddc631beda73824844729b7783e3b755d3bc1f530510e39111e",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/commands/install-officecli.md": {
       "source": "content/commands/install-officecli.md",
-      "installedHash": "a58342a430c4d6ce7bb54b91edc87b2a7d631f595ec2bfa5d5ef2c13fe51e9b5",
+      "installedHash": "c9d2f4851c0837e6402745e32d2080f9fdc013744052556b6b06e54f1aa70155",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/commands/install-openviking.md": {
       "source": "content/commands/install-openviking.md",
-      "installedHash": "9a006951abcdd0f7751aa6071b21d861becfb16cd8b7f4695fd01844574e0cc6",
+      "installedHash": "4ee46998f7fc91e47ea7df5199e205cf532c802bcc3e25cffc69fdd39c729037",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/commands/install-rtk.md": {
       "source": "content/commands/install-rtk.md",
-      "installedHash": "2924c7e3ca0d034f3be707391cb340cacb0a7d13924bb95b4b3f4f62844f1294",
-      "owners": [
-        "cursor"
-      ]
-    },
-    ".cursor/commands/installfilesupdatescript.md": {
-      "source": "content/commands/installfilesupdatescript.md",
-      "installedHash": "1fec6c959ff2e13c7c75a1db71ae3e79764321df5d4e2d7cfab13b5e9ced5d39",
+      "installedHash": "4ed47c32dc34cafa4324c0059459818da1dc63ab82ca0eaf0d3ca944f014c49f",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/commands/installmcp.md": {
       "source": "content/commands/installmcp.md",
-      "installedHash": "6d7f2ed7e46a035e8f747da331597a796d8429a9a667122db99b5ffe9a292878",
+      "installedHash": "c0ad6888a1f5e9124d06f531177e704c4be0c8e140c34251de7f951020effb78",
       "owners": [
         "cursor"
       ],
@@ -696,7 +689,7 @@
     },
     ".cursor/commands/loadfrom1cbase.md": {
       "source": "content/commands/loadfrom1cbase.md",
-      "installedHash": "bedbc9fb986fe35b302cb2a7a88af24f931f97f6b67d96e781f96d3902f4a2c8",
+      "installedHash": "8e4808f1f51913594a7b9bcaa51fec50a083f13b62bf2b832fe261057f53cca0",
       "owners": [
         "cursor"
       ]
@@ -710,14 +703,14 @@
     },
     ".cursor/commands/previewmode.md": {
       "source": "content/commands/previewmode.md",
-      "installedHash": "04894be57302a720ca35d7b418b9ef1bc7464eb186ed099cb74599e4ba957850",
+      "installedHash": "8da26bd5c3556cb8f529e5bd4d47b94cabdd9395757bde059ef2a29f736e6a7f",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/commands/restore-testbase.md": {
       "source": "content/commands/restore-testbase.md",
-      "installedHash": "df12222eaa1e55c84e5e274a4eed1c7b6edede2b14f3d7396354ea2a08842534",
+      "installedHash": "cc6dd033a4073d9452311d48ee6f6f21d507f297f876d6cf4ee82e49489cdeb0",
       "owners": [
         "cursor"
       ],
@@ -740,21 +733,21 @@
     },
     ".cursor/commands/sdlc.md": {
       "source": "content/commands/sdlc.md",
-      "installedHash": "dbf71b60a75c075e2e1264eb9355071d3711d4944a9560f06d8acef0dc82040d",
+      "installedHash": "bb5f28ebaecfbc7f44941e881b9f9f81b31051cfb06c8144c59835787c47d4da",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/commands/setupmcp.md": {
       "source": "content/commands/setupmcp.md",
-      "installedHash": "dbee9235fabdd587cbcd459f29143f3f1da129e378d6db10aa44fb9db84de2dd",
+      "installedHash": "6c7596b60aa4c1c692621a1e92c13fc301b26494ddbf361ef6c8502141844f6f",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/commands/support.md": {
       "source": "content/commands/support.md",
-      "installedHash": "ad9a7ac1ccd34e5f378900e3d8ba60ab82117b9a7ff52ed15b96bb7a843009db",
+      "installedHash": "50f67265f6be0024032b1160ad43d05f4e4c351a2f9fbbbcdc42c3ef4626344f",
       "owners": [
         "cursor"
       ],
@@ -762,7 +755,7 @@
     },
     ".cursor/commands/supportstatus.md": {
       "source": "content/commands/supportstatus.md",
-      "installedHash": "3335e009218d0d700ddfddc7992d10e002aff451a677d642b48bf1b1074fa508",
+      "installedHash": "a59f57abd625f6f7c7d1dd413aaee790b85ff1719aa16211ab2a74bd1425e156",
       "owners": [
         "cursor"
       ],
@@ -777,7 +770,7 @@
     },
     ".cursor/commands/uitests.md": {
       "source": "content/commands/uitests.md",
-      "installedHash": "2719d8ca6676db456b852898423ecb298d5299e5b3a43eedfa2bd52baccb9164",
+      "installedHash": "147040cc6bd6b786b5d1737f9c3f9711c0be131b381697bad0717efdf050c8d7",
       "owners": [
         "cursor"
       ],
@@ -785,7 +778,7 @@
     },
     ".cursor/commands/update1cbase.md": {
       "source": "content/commands/update1cbase.md",
-      "installedHash": "890b649b673dba535a02901b534e3708b46f361c5f3a9d95a143cda40f3c6f7f",
+      "installedHash": "aa061a1daa6e3dc4aa44e686dd8d2fdd3adad285039929324250f6689a0bd11c",
       "owners": [
         "cursor"
       ],
@@ -793,7 +786,7 @@
     },
     ".cursor/commands/updatemcp.md": {
       "source": "content/commands/updatemcp.md",
-      "installedHash": "a27af45222431a9db0447834276a6c977ca60222cf547ed06ba204d626a04ed1",
+      "installedHash": "8c49378a705603deb6c9ef0bc317d3884717e30100865d405083fb2463ca3889",
       "owners": [
         "cursor"
       ],
@@ -801,7 +794,7 @@
     },
     ".cursor/commands/updaterules.md": {
       "source": "content/commands/updaterules.md",
-      "installedHash": "567c67f05a96f391f43337ae3729a9ff2aa5a6cd22f159de6f282de84438410e",
+      "installedHash": "b7f447d2f5bbef63912731e7f52cc8cea0f68d280f628d5784bed56257e584cb",
       "owners": [
         "cursor"
       ],
@@ -878,14 +871,14 @@
     },
     ".cursor/skills/1c-metadata-manage/NOTICE.md": {
       "source": "content/skills/1c-metadata-manage/NOTICE.md",
-      "installedHash": "e33da45e5843d454d649e52d04229354b037a22d3202d1768852fe0651e45e14",
+      "installedHash": "e05d7248629dfdc1e7e09b2ba8314466bc0203f4efd3b348239001993a090802",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/skills/1c-metadata-manage/SKILL.md": {
       "source": "content/skills/1c-metadata-manage/SKILL.md",
-      "installedHash": "23e2d1e992a13f9ace570a01d442ccdc0a8a7079ca171417446e923424513624",
+      "installedHash": "fa5a33f29b2d011cc76a33840d83108e6eb41f5d4b547378bde8b23959123ef4",
       "owners": [
         "cursor"
       ],
@@ -893,21 +886,21 @@
     },
     ".cursor/skills/1c-metadata-manage/docs/bsp-manage.md": {
       "source": "content/skills/1c-metadata-manage/docs/bsp-manage.md",
-      "installedHash": "43d5acd368635a4358b6e06a3075a59b08d0901d95bdb1fc25f025e423314f65",
+      "installedHash": "a84f5556bf287959ff6901d9e89c5dc2009ec86fb5d9951ce6a80c144ae1d1ec",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/skills/1c-metadata-manage/docs/cf-manage.md": {
       "source": "content/skills/1c-metadata-manage/docs/cf-manage.md",
-      "installedHash": "a89e39f1af6f2615244e5ec51fdc48129ff6c31489057ac64e5de6f65bc1fa4d",
+      "installedHash": "f91e730ccb4a103f9632a05a17f9a51c017bdf3c8800b317c76b269aa0a945a4",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/skills/1c-metadata-manage/docs/cfe-manage.md": {
       "source": "content/skills/1c-metadata-manage/docs/cfe-manage.md",
-      "installedHash": "ecc4af5dd21384d18995d8b0e236e261fb9bab034d99f5b3833eec37c82962b0",
+      "installedHash": "238c58102e2bb9701571c41d6c268e36e70462477e1219f4effdde43209e8c5a",
       "owners": [
         "cursor"
       ],
@@ -923,7 +916,7 @@
     },
     ".cursor/skills/1c-metadata-manage/docs/db-manage.md": {
       "source": "content/skills/1c-metadata-manage/docs/db-manage.md",
-      "installedHash": "a5bb5a14f06af33fd5d211d98e1909bf524dc37997368ce1c835fe05b961a7fa",
+      "installedHash": "21d212d7ece2432a51c188c641d2f0a4548f91762b09d49bc405d6e2f23a1c8e",
       "owners": [
         "cursor"
       ],
@@ -931,28 +924,28 @@
     },
     ".cursor/skills/1c-metadata-manage/docs/edit-preview.md": {
       "source": "content/skills/1c-metadata-manage/docs/edit-preview.md",
-      "installedHash": "d436fdc01c40d2d0c98098c369d2f247381ba396b944505151ed6d8414fd6f96",
+      "installedHash": "3a2df9df4153872b1f4f8b0026d4e3f004fb4a4441138137b35a46f02499f1f3",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/skills/1c-metadata-manage/docs/epf-manage.md": {
       "source": "content/skills/1c-metadata-manage/docs/epf-manage.md",
-      "installedHash": "06f33f5053761de23f1d3e53f6265a93ee2b0cfb236cb2385397a4742332292a",
+      "installedHash": "eb75eb386619fcb0b64198911c69f7c52e0dbef8ad4ca637aa65585803277431",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/skills/1c-metadata-manage/docs/form-compile-dsl.md": {
       "source": "content/skills/1c-metadata-manage/docs/form-compile-dsl.md",
-      "installedHash": "c2aa9770ec13554e1d58f3945451299efd660c1e689732f585ad7daf24a88fc3",
+      "installedHash": "9a4c4ec2861b40629186bae9f0722b30b63a4ae78ee54cda65e4ec77371e8f1d",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/skills/1c-metadata-manage/docs/form-manage.md": {
       "source": "content/skills/1c-metadata-manage/docs/form-manage.md",
-      "installedHash": "e64d89af43a1c700b40289ca1abaca12d88c08c794e3216a534516f24af4c90b",
+      "installedHash": "f65b697de3b0a2aa94b62499bb056d14a79e519ab52c820569627f5c3bf5d80a",
       "owners": [
         "cursor"
       ],
@@ -960,21 +953,21 @@
     },
     ".cursor/skills/1c-metadata-manage/docs/help-manage.md": {
       "source": "content/skills/1c-metadata-manage/docs/help-manage.md",
-      "installedHash": "8badce308190f1a2edbae189d280b9ec26b5395415be9f2a186c8bf41146c3ac",
+      "installedHash": "6a0feaeee8d6908194e7df71f32174ed2d4204439f00738355c65326099a6501",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/skills/1c-metadata-manage/docs/interface-manage.md": {
       "source": "content/skills/1c-metadata-manage/docs/interface-manage.md",
-      "installedHash": "4bb544ebfaaf42cd1a414b362c6b7ce11a7afad70f125d4c11058522d652b1d5",
+      "installedHash": "2c49b73f15c6d928b053100f64bfc22e805f5ecd4953c63fe62a441df6ee8652",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/skills/1c-metadata-manage/docs/meta-manage.md": {
       "source": "content/skills/1c-metadata-manage/docs/meta-manage.md",
-      "installedHash": "d78f16b633482ce4d3ea2083721312e20a70395b27f459c51c23773216fd46e9",
+      "installedHash": "aeab973f9ba0a13e77615deae22b51f075203950f35b0d92070a4ffd14499347",
       "owners": [
         "cursor"
       ],
@@ -982,7 +975,7 @@
     },
     ".cursor/skills/1c-metadata-manage/docs/mxl-manage.md": {
       "source": "content/skills/1c-metadata-manage/docs/mxl-manage.md",
-      "installedHash": "bd56d26be2a22b252a38a22964cec283250cabc2ca9bea252ba4295ec44e718b",
+      "installedHash": "c596d847b6102cb06f0b8b8ca18e60a155f7dd2933f8385faa297f043c51021b",
       "owners": [
         "cursor"
       ]
@@ -1003,14 +996,14 @@
     },
     ".cursor/skills/1c-metadata-manage/docs/role-manage.md": {
       "source": "content/skills/1c-metadata-manage/docs/role-manage.md",
-      "installedHash": "30330319d36df89ac03dab79b9df6603410ffb79dd7f51357b04c1f30aa68c8a",
+      "installedHash": "6f0c0ebad9ada5a246c4880344f06906b295959ba7cc03f7538344ace91f876f",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/skills/1c-metadata-manage/docs/runtime-selection.md": {
       "source": "content/skills/1c-metadata-manage/docs/runtime-selection.md",
-      "installedHash": "966fecfd7360c0c6e36149f08e4403abed0f9155555138bcb6cffc8da6400eee",
+      "installedHash": "f9bbcdae5ab9f77c911053bb463630f65e15b889fb97adec51d3b60543ea892a",
       "owners": [
         "cursor"
       ],
@@ -1018,21 +1011,21 @@
     },
     ".cursor/skills/1c-metadata-manage/docs/skd-manage.md": {
       "source": "content/skills/1c-metadata-manage/docs/skd-manage.md",
-      "installedHash": "5fc181a059584bb922d2afca4c79b95003c824bc2cffe1552ba89ed2c7e29bbc",
+      "installedHash": "c79ab36a9a771cccf15658394a460b25846691f89a7aa972b88f1842f632e7b1",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/skills/1c-metadata-manage/docs/subsystem-manage.md": {
       "source": "content/skills/1c-metadata-manage/docs/subsystem-manage.md",
-      "installedHash": "03f09f61ed95f6716db8a105c1cb604c0dcf0bbb4786bfde1ae4ed529621354e",
+      "installedHash": "295f76974050b59bbb00ff98b36fc8dcbfeb0857cbe25e6496c33e4a633956e9",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/skills/1c-metadata-manage/docs/support-manage.md": {
       "source": "content/skills/1c-metadata-manage/docs/support-manage.md",
-      "installedHash": "6e7f98880b58c23197fc7174f4ee825789951f0258cc63b31dc5fa989ac99fe6",
+      "installedHash": "ef2ae55f9bfa8c81df0ff813a1559399edf524798d291edf60590f750436777c",
       "owners": [
         "cursor"
       ],
@@ -1040,14 +1033,14 @@
     },
     ".cursor/skills/1c-metadata-manage/docs/template-manage.md": {
       "source": "content/skills/1c-metadata-manage/docs/template-manage.md",
-      "installedHash": "55d7b98aff37fcd033d2a797ec85ed0658a664c8132796c43fb51443c5805059",
+      "installedHash": "6b19bbeebccd580026c884525e3e0f25dfb4a565146faf50152fdfc6dbc0a76b",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/skills/1c-metadata-manage/docs/uuid-check.md": {
       "source": "content/skills/1c-metadata-manage/docs/uuid-check.md",
-      "installedHash": "c6deec2edd96e215fcd9cae01f6ad2ae4b4ab5fc413769b9f2778c5ee058bf7f",
+      "installedHash": "c009973a7fc29ce2e2806cb851bc0834563cd276eb67126d1c994e216daeb200",
       "owners": [
         "cursor"
       ]
@@ -1061,14 +1054,14 @@
     },
     ".cursor/skills/1c-metadata-manage/docs/web-manage.md": {
       "source": "content/skills/1c-metadata-manage/docs/web-manage.md",
-      "installedHash": "d0803b6ad3aa42cf05abefe0044c0320008adc8b407b8e137e06dbc09d037ac1",
+      "installedHash": "b785490d3cb50fbf276cf086f3430026aa2bb9729526c53ef8dc6875de3c3c20",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/skills/1c-metadata-manage/docs/xdto-manage.md": {
       "source": "content/skills/1c-metadata-manage/docs/xdto-manage.md",
-      "installedHash": "0bc0bfe0972f330cd1690d179bbb966c93c69580952c7e004c46c7931e13e1d2",
+      "installedHash": "21d495c87c4d7b7ea2c40ba60b63f25762ae283ecf5e44d65660f63c0d48c0d8",
       "owners": [
         "cursor"
       ]
@@ -1155,126 +1148,6 @@
     ".cursor/skills/1c-metadata-manage/tools/1c-cfe-manage/scripts/cfe-validate.ps1": {
       "source": "content/skills/1c-metadata-manage/tools/1c-cfe-manage/scripts/cfe-validate.ps1",
       "installedHash": "cc583391ce7cac18e68eee961b62e2f32b4e090dc7abed75fefbfbcc3ef4ad57",
-      "owners": [
-        "cursor"
-      ],
-      "userModified": true
-    },
-    ".cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-cfe-admin.ps1": {
-      "source": "content/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-cfe-admin.ps1",
-      "installedHash": "5bc33167e15353b34c066d057caadcbb7f66f0794f198eb01e6a65fdd8d8333b",
-      "owners": [
-        "cursor"
-      ],
-      "userModified": true
-    },
-    ".cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-create.ps1": {
-      "source": "content/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-create.ps1",
-      "installedHash": "35974c6f5741b5ba463354f68e971e0c719454ee37f005520abc9cd0d870aa51",
-      "owners": [
-        "cursor"
-      ],
-      "userModified": true
-    },
-    ".cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-dump-cf.ps1": {
-      "source": "content/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-dump-cf.ps1",
-      "installedHash": "eaf5f6123720f347864638117afa5a16ee639f531f86d9e1f322e1f9718c5fc3",
-      "owners": [
-        "cursor"
-      ],
-      "userModified": true
-    },
-    ".cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-dump-dt.ps1": {
-      "source": "content/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-dump-dt.ps1",
-      "installedHash": "a4f6001a5a03f5077e0179cc9a8985015bf9763615292e57f24320090197bf85",
-      "owners": [
-        "cursor"
-      ],
-      "userModified": true
-    },
-    ".cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-dump-xml.ps1": {
-      "source": "content/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-dump-xml.ps1",
-      "installedHash": "bcae94d65007f4a14ef0647791c235d322568a20a50de7fa34314015e7642769",
-      "owners": [
-        "cursor"
-      ],
-      "userModified": true
-    },
-    ".cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-load-cf.ps1": {
-      "source": "content/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-load-cf.ps1",
-      "installedHash": "1f8cc76d07b81cc4e01c854f8e26400ecfcd7e14f8066aedab1c68b7c429cbe7",
-      "owners": [
-        "cursor"
-      ],
-      "userModified": true
-    },
-    ".cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-load-dt.ps1": {
-      "source": "content/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-load-dt.ps1",
-      "installedHash": "82bc017bbef29e33c4aaa1b03d3c358a71df4498b9bb4e6ce1a65c6bffcf35a7",
-      "owners": [
-        "cursor"
-      ],
-      "userModified": true
-    },
-    ".cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-load-git.ps1": {
-      "source": "content/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-load-git.ps1",
-      "installedHash": "ca2a16b5bb5c4804cff9e6f545b7b1fde2e2b1f06608571f5b457d826aff827b",
-      "owners": [
-        "cursor"
-      ],
-      "userModified": true
-    },
-    ".cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-load-xml.ps1": {
-      "source": "content/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-load-xml.ps1",
-      "installedHash": "bfbd0613676e872eaaaebac88e96bfc1025052a6245392065b5f8bfc66c4cc56",
-      "owners": [
-        "cursor"
-      ],
-      "userModified": true
-    },
-    ".cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-run.ps1": {
-      "source": "content/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-run.ps1",
-      "installedHash": "bc1d62ec7da8bc689e94913a88fb1077aaf725bc63eed741c069927557c04bce",
-      "owners": [
-        "cursor"
-      ],
-      "userModified": true
-    },
-    ".cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-update.ps1": {
-      "source": "content/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-update.ps1",
-      "installedHash": "d164b7fccf6dca1edfdef07fea53f5586dd33724d65c5733339785b36b515b79",
-      "owners": [
-        "cursor"
-      ],
-      "userModified": true
-    },
-    ".cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/install-files-update.ps1": {
-      "source": "content/skills/1c-metadata-manage/tools/1c-db-ops/scripts/install-files-update.ps1",
-      "installedHash": "ef365424567b81c7f2d86174e4ec21b857f4c7cb70915fb7fb23e628ef654ba2",
-      "owners": [
-        "cursor"
-      ],
-      "userModified": true
-    },
-    ".cursor/skills/1c-metadata-manage/tools/1c-epf-build/scripts/epf-build.ps1": {
-      "source": "content/skills/1c-metadata-manage/tools/1c-epf-build/scripts/epf-build.ps1",
-      "installedHash": "bc272762660545a5afe6fdf9a39d6be48f6b8b3277b38a04ea18aa747959c099",
-      "owners": [
-        "cursor"
-      ],
-      "userModified": true
-    },
-    ".cursor/skills/1c-metadata-manage/tools/1c-epf-build/scripts/stub-db-create.ps1": {
-      "source": "content/skills/1c-metadata-manage/tools/1c-epf-build/scripts/stub-db-create.ps1",
-      "installedHash": "7a129abd1280195e6f0f575adfa28e023fdb3d4f67bb843538c4b7692d095c87",
-      "owners": [
-        "cursor"
-      ],
-      "userModified": true
-    },
-    ".cursor/skills/1c-metadata-manage/tools/1c-epf-dump/scripts/epf-dump.ps1": {
-      "source": "content/skills/1c-metadata-manage/tools/1c-epf-dump/scripts/epf-dump.ps1",
-      "installedHash": "444cf49f73f717ac5412b906d4615f0781e2c044881dfb21ce7eee87f74198d0",
       "owners": [
         "cursor"
       ],
@@ -1442,14 +1315,14 @@
     },
     ".cursor/skills/1c-metadata-manage/tools/1c-meta-edit/child-operations.md": {
       "source": "content/skills/1c-metadata-manage/tools/1c-meta-edit/child-operations.md",
-      "installedHash": "204a19083bbb7ba8661b7e0ad88af6db9c67786b24143bb08985d9ca03dfaa95",
+      "installedHash": "1d33d188efa729984d46d17c88414f19ce3df872a395b965994a88d2b02e5fcc",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/skills/1c-metadata-manage/tools/1c-meta-edit/json-dsl.md": {
       "source": "content/skills/1c-metadata-manage/tools/1c-meta-edit/json-dsl.md",
-      "installedHash": "191e62ebfe4c1fa06b38bde46220864847b4804770f5e08eea5d10558304e99c",
+      "installedHash": "6956e47ba4b3d5a8196597cf8db26fdf130865768fffc582c8d30bee6d84dd45",
       "owners": [
         "cursor"
       ],
@@ -1719,28 +1592,12 @@
         "cursor"
       ]
     },
-    ".cursor/skills/1c-metadata-manage/tools/1c-web-ops/scripts/web-info.ps1": {
-      "source": "content/skills/1c-metadata-manage/tools/1c-web-ops/scripts/web-info.ps1",
-      "installedHash": "a4b550b927583db529ebbc0b96ac3cf2229afc7f70b51c3bd63c55b0864d87bd",
-      "owners": [
-        "cursor"
-      ],
-      "userModified": true
-    },
     ".cursor/skills/1c-metadata-manage/tools/1c-web-ops/scripts/web-info.py": {
       "source": "content/skills/1c-metadata-manage/tools/1c-web-ops/scripts/web-info.py",
       "installedHash": "a951ecfafee7a013fe64469b5e9fa001d25ecbe128c0e2b8fef7ce94ee5699c2",
       "owners": [
         "cursor"
       ]
-    },
-    ".cursor/skills/1c-metadata-manage/tools/1c-web-ops/scripts/web-publish.ps1": {
-      "source": "content/skills/1c-metadata-manage/tools/1c-web-ops/scripts/web-publish.ps1",
-      "installedHash": "18140836184f1d37d182faffff19bd19f08bbdafcc358f6d7d8ff84b9b29ad77",
-      "owners": [
-        "cursor"
-      ],
-      "userModified": true
     },
     ".cursor/skills/1c-metadata-manage/tools/1c-web-ops/scripts/web-publish.py": {
       "source": "content/skills/1c-metadata-manage/tools/1c-web-ops/scripts/web-publish.py",
@@ -1749,28 +1606,12 @@
         "cursor"
       ]
     },
-    ".cursor/skills/1c-metadata-manage/tools/1c-web-ops/scripts/web-stop.ps1": {
-      "source": "content/skills/1c-metadata-manage/tools/1c-web-ops/scripts/web-stop.ps1",
-      "installedHash": "091ff174cf4949b0b609d742efac77c982bb4eeff782ed60b039eeb09f5e8b61",
-      "owners": [
-        "cursor"
-      ],
-      "userModified": true
-    },
     ".cursor/skills/1c-metadata-manage/tools/1c-web-ops/scripts/web-stop.py": {
       "source": "content/skills/1c-metadata-manage/tools/1c-web-ops/scripts/web-stop.py",
       "installedHash": "486e82e5cf057ae2bd5258dbe9a59358e74dec778389460dceb46f9b48205974",
       "owners": [
         "cursor"
       ]
-    },
-    ".cursor/skills/1c-metadata-manage/tools/1c-web-ops/scripts/web-unpublish.ps1": {
-      "source": "content/skills/1c-metadata-manage/tools/1c-web-ops/scripts/web-unpublish.ps1",
-      "installedHash": "953e6d81fb7b742a8a686917d7a1c0555eedd625e36f5ce618d263a93aaa0870",
-      "owners": [
-        "cursor"
-      ],
-      "userModified": true
     },
     ".cursor/skills/1c-metadata-manage/tools/1c-web-ops/scripts/web-unpublish.py": {
       "source": "content/skills/1c-metadata-manage/tools/1c-web-ops/scripts/web-unpublish.py",
@@ -1873,7 +1714,7 @@
     },
     ".cursor/skills/1c-qa-testing/SKILL.md": {
       "source": "content/skills/1c-qa-testing/SKILL.md",
-      "installedHash": "45fc1bcf0c47577e5c6d37b84a645ec52ef8755805931b71e76e6d4c09a8cbbe",
+      "installedHash": "86dd4657e5705c8c53fa7b1859c73daac553d58e4231ed9d639a40ef8ee18c95",
       "owners": [
         "cursor"
       ],
@@ -1908,17 +1749,9 @@
         "cursor"
       ]
     },
-    ".cursor/skills/1c-qa-testing/scripts/qa-testclient.ps1": {
-      "source": "content/skills/1c-qa-testing/scripts/qa-testclient.ps1",
-      "installedHash": "89f66ea0541d0793212d21dd33b7ab31798e330cf8e53929ac14da00733ee3a0",
-      "owners": [
-        "cursor"
-      ],
-      "userModified": true
-    },
     ".cursor/skills/1c-repository-manage/SKILL.md": {
       "source": "content/skills/1c-repository-manage/SKILL.md",
-      "installedHash": "7b707176ecd758882a21bcf944ac3545fe6baaf69937cba83cdd9988c1d7efb6",
+      "installedHash": "66f7cd84ad13f0656c30bc095da9d94ac03c8159ca33a505e203a8126c573cf9",
       "owners": [
         "cursor"
       ],
@@ -1926,22 +1759,14 @@
     },
     ".cursor/skills/1c-repository-manage/docs/repo-ops.md": {
       "source": "content/skills/1c-repository-manage/docs/repo-ops.md",
-      "installedHash": "42db7467458bbf6f7e5ebb828a0c62d418f36e8d7f9a9e7725d8499c1ce5d7af",
+      "installedHash": "9fda189c4b41e3ccb227ce42d41bd466f3bd0e09a0a25247d355c01683c74f9d",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/skills/1c-repository-manage/docs/repo-sdlc.md": {
       "source": "content/skills/1c-repository-manage/docs/repo-sdlc.md",
-      "installedHash": "3fb8fd7dffa9314320f7a8c99670fb3584fb16477ee4eaea6eb213e46debb40c",
-      "owners": [
-        "cursor"
-      ],
-      "userModified": true
-    },
-    ".cursor/skills/1c-repository-manage/tools/1c-repo-ops/scripts/repo-ops.ps1": {
-      "source": "content/skills/1c-repository-manage/tools/1c-repo-ops/scripts/repo-ops.ps1",
-      "installedHash": "9f4d02ac48aa2755bc8dd2a4fdfb09b73770fda34da6b8523dc8c958c7d16051",
+      "installedHash": "c66cc21f52d5a3d892cd852d3cf3d8cf88aebd2406e9f5e44bd506adde8e7b67",
       "owners": [
         "cursor"
       ],
@@ -1964,7 +1789,7 @@
     },
     ".cursor/skills/1c-ui-regression/docs/regression-stand.md": {
       "source": "content/skills/1c-ui-regression/docs/regression-stand.md",
-      "installedHash": "cd8b96d637f9023cc725eee4813a4028dad56cb4ae2c8be92d83b421551b44ae",
+      "installedHash": "abf4e750d43c48213bcf64c200f2e5530e4de9abcf577b1ca6823b14c35b94a5",
       "owners": [
         "cursor"
       ]
@@ -1994,14 +1819,14 @@
     },
     ".cursor/skills/handoff/SKILL.md": {
       "source": "content/skills/handoff/SKILL.md",
-      "installedHash": "0b43f6e23a68893e628db1bb1444bfb8938c239376565b0765aeb34a754b8df1",
+      "installedHash": "2e0eff0eaf10da8254e6f81295acbd8f3bd82d1d00112a274c1d91e0e2d98312",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/skills/img-grid-analysis/SKILL.md": {
       "source": "content/skills/img-grid-analysis/SKILL.md",
-      "installedHash": "83616da31a78c3abdfcab2af8149adb83e07a10bf8648fb839a386f51b7b8b44",
+      "installedHash": "61661f29311dfbde8da30e3c4f2f805a0343faa39dede75fa9d25692a18252f1",
       "owners": [
         "cursor"
       ]
@@ -2039,7 +1864,7 @@
     },
     ".cursor/skills/mcp-1c-tools/docs/1c-data-mcp.md": {
       "source": "content/skills/mcp-1c-tools/docs/1c-data-mcp.md",
-      "installedHash": "e0a855f02ddf180a869e9ab9d7cdeaccce27f61a494f304efd216b7227afd2a5",
+      "installedHash": "9caf11d474cffa179dcce09c104d0f3a92596dd3c00eae667c5ad0736ac94377",
       "owners": [
         "cursor"
       ],
@@ -2091,7 +1916,7 @@
     },
     ".cursor/skills/mcp-1c-tools/docs/mcp-conversion-data20.md": {
       "source": "content/skills/mcp-1c-tools/docs/mcp-conversion-data20.md",
-      "installedHash": "617dd8250dcafab3f37ab997d30ca061be288f828e11c1ce6d12a22a7f288a22",
+      "installedHash": "5155dd486753abc965f000151881c2581408d33f9f526431538812bcdfff98d9",
       "owners": [
         "cursor"
       ]
@@ -2134,7 +1959,7 @@
     },
     ".cursor/skills/md-to-docx/SKILL.md": {
       "source": "content/skills/md-to-docx/SKILL.md",
-      "installedHash": "97fd23a59ce3de8712533a22f78031999ab5aa63487988f84b2af1aeed245b97",
+      "installedHash": "dc433d3f1b6a1cf9bee9a7551b02a18a9c31ab961037d80d96ea143c7add9f37",
       "owners": [
         "cursor"
       ]
@@ -2149,13 +1974,6 @@
     ".cursor/skills/mermaid-diagrams/SKILL.md": {
       "source": "content/skills/mermaid-diagrams/SKILL.md",
       "installedHash": "dc54c6eea15ae9f4c7ecbe0b045ba758ea70ef94720758a9c37948bf4fc88dcf",
-      "owners": [
-        "cursor"
-      ]
-    },
-    ".cursor/skills/powershell-windows/SKILL.md": {
-      "source": "content/skills/powershell-windows/SKILL.md",
-      "installedHash": "264aed215269eb3f6e99fc4ab10a08c9567897af0ddf4df171cb8f4c609a1ab9",
       "owners": [
         "cursor"
       ]
@@ -2176,7 +1994,7 @@
     },
     ".cursor/skills/transcribe/SKILL.md": {
       "source": "content/skills/transcribe/SKILL.md",
-      "installedHash": "a9f141e8c84b2337f0e892d17b340674e2e5b14a698d29b476f7d5693a8dfe34",
+      "installedHash": "346cb49e9486136c097c727a9422bdb55d05b2cec1bf7afb818e77700e193d40",
       "owners": [
         "cursor"
       ]
@@ -2190,7 +2008,7 @@
     },
     ".cursor/skills/v8unpack-cf/SKILL.md": {
       "source": "content/skills/v8unpack-cf/SKILL.md",
-      "installedHash": "c84231d82ac5e93e362851a0bb876ef738e0860c018333b742eee00808bfb1dc",
+      "installedHash": "58f2286265d00ca605ed9966fcb87aec9ce79e3f1bcf5d7793c94bc224cbbaa5",
       "owners": [
         "cursor"
       ],
@@ -2198,7 +2016,7 @@
     },
     ".cursor/skills/v8unpack-cf/docs/ordinary-forms.md": {
       "source": "content/skills/v8unpack-cf/docs/ordinary-forms.md",
-      "installedHash": "41d6934c7d9bc05e645d81db3dc43fa75cf6100a8a82833f90e358ea6737d65c",
+      "installedHash": "d76b26e777493fc2189fce65f6070f844e17b077735f65ad6c51c83c8a3d648c",
       "owners": [
         "cursor"
       ],
@@ -2266,7 +2084,7 @@
     },
     ".cursor/mcp.json": {
       "source": "content/mcp-servers.json",
-      "installedHash": "87e7c10740d82a8c0ab405f8be2310a32aae218b9429ecead236df9f4be8a7b5",
+      "installedHash": "3ab32d24055b9f084b5f4ee23cb74f6320e193384eca3c569bdf2e2260e0a68c",
       "owners": [
         "cursor"
       ],
@@ -2276,7 +2094,7 @@
       "source": "AGENTS.md",
       "rulesDir": ".cursor/rules",
       "rulesExt": "mdc",
-      "installedHash": "c423c370291feb16c7cd94dc167e6ac853de1492746cf7afdc149cb460669cc5",
+      "installedHash": "60994737f943ad1c29df31c8a9e2db759de3d6df533025a074beaabafb6c9c79",
       "userModified": true
     },
     "USER-RULES.md": {
@@ -2306,7 +2124,7 @@
     },
     ".cursor/commands/install-agent-desktop.md": {
       "source": "content/commands/install-agent-desktop.md",
-      "installedHash": "5a19c868ff0c1ea97d4c17877a184bcdf9b56107c7b7ae775fefabb87c0c9653",
+      "installedHash": "e2259c58d871f9400005d37d55368d45060bc91ce9d375d50efebc6540045607",
       "owners": [
         "cursor"
       ],
@@ -2458,7 +2276,7 @@
     },
     ".cursor/rules/config-sync-contract.mdc": {
       "source": "content/rules/config-sync-contract.md",
-      "installedHash": "569f3527098dee5a15163298478e08cfa4c88aa6e2f44d127228d526449120d9",
+      "installedHash": "4a129f11646264a224f1844187bbbbcf06c410ba7344babfa92dec10d75f55e1",
       "owners": [
         "cursor"
       ],
@@ -2533,7 +2351,7 @@
     },
     ".cursor/rules/platform-versions.mdc": {
       "source": "content/rules/platform-versions.md",
-      "installedHash": "c88a6af6a31ec95a8424c6b2762378a40533d43be768e9850305b57053564dfe",
+      "installedHash": "b986d6b6339f7663093731250cbe0f0475894347e228b686afd7afca31e939bf",
       "owners": [
         "cursor"
       ],
@@ -2562,7 +2380,7 @@
     },
     ".cursor/rules/sdd-apply.mdc": {
       "source": "content/rules/sdd-apply.md",
-      "installedHash": "dc2dd7d503f2a3e0435fbed9a4ff7d8c69b6f9c52e9a7f67fd38dce5adb4c2bf",
+      "installedHash": "c0a2efbc484ee8e4f3bed9ae7ddd8fe394d17c0f4c290996de449bb46de27097",
       "owners": [
         "cursor"
       ],
@@ -2578,7 +2396,7 @@
     },
     ".cursor/skills/1c-delivery-audit/SKILL.md": {
       "source": "content/skills/1c-delivery-audit/SKILL.md",
-      "installedHash": "01741e8a918d1ca783e7a9dd4e08aaeaedf76751ecd3f0e1445a7e1f16ad0fc0",
+      "installedHash": "9745e2aefbd3c737f384bee2686fa0146db4e206b758c3eab11128d7cbe4b594",
       "owners": [
         "cursor"
       ],
@@ -2600,7 +2418,7 @@
     },
     ".cursor/skills/1c-form-mockup/SKILL.md": {
       "source": "content/skills/1c-form-mockup/SKILL.md",
-      "installedHash": "c48ad40e1064c51744bade70eee98a998443adf943efda844f513b64b030d021",
+      "installedHash": "6c24eefe1f1818dc9c07d4b54ce53e2cced1d10b4e940f29cae3974f43bed0c8",
       "owners": [
         "cursor"
       ],
@@ -2762,18 +2580,11 @@
     },
     ".cursor/skills/1c-layout-from-excel/SKILL.md": {
       "source": "content/skills/1c-layout-from-excel/SKILL.md",
-      "installedHash": "51099253b9497992411ffe357bc4d3840e41bb79b4d302f017b6f7a026c4a6c0",
+      "installedHash": "e001bb97c58d3436438456806a225bb3a9c39313911faf1b4f74e8a4615ff289",
       "owners": [
         "cursor"
       ],
       "userModified": true
-    },
-    ".cursor/skills/1c-metadata-manage/docs/mxl-render.md": {
-      "source": "content/skills/1c-metadata-manage/docs/mxl-render.md",
-      "installedHash": "e7d9fb52a530359f38496b58349fcd9ec85e5c3bd52b8e0c9addf863e148cc86",
-      "owners": [
-        "cursor"
-      ]
     },
     ".cursor/skills/1c-metadata-manage/tools/1c-cf-manage/scripts/hygiene-check.ps1": {
       "source": "content/skills/1c-metadata-manage/tools/1c-cf-manage/scripts/hygiene-check.ps1",
@@ -2786,22 +2597,6 @@
     ".cursor/skills/1c-metadata-manage/tools/1c-cfe-manage/scripts/cfe-transfer.ps1": {
       "source": "content/skills/1c-metadata-manage/tools/1c-cfe-manage/scripts/cfe-transfer.ps1",
       "installedHash": "98f865200f88e5d01697d0fb0f1702b1154399fbf1c9d131a21afa1e7b4ede28",
-      "owners": [
-        "cursor"
-      ],
-      "userModified": true
-    },
-    ".cursor/skills/1c-metadata-manage/tools/1c-cfe-manage/scripts/cfe-update-from-bin.ps1": {
-      "source": "content/skills/1c-metadata-manage/tools/1c-cfe-manage/scripts/cfe-update-from-bin.ps1",
-      "installedHash": "a033e4eaef28314ef520187a9e5e620db29380bcc0047ab835ca8253526dd06b",
-      "owners": [
-        "cursor"
-      ],
-      "userModified": true
-    },
-    ".cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-fetch.ps1": {
-      "source": "content/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-fetch.ps1",
-      "installedHash": "19faf9fb9873b81c0a6c101ab8add900281aef762355273310bd51a55e46f8c5",
       "owners": [
         "cursor"
       ],
@@ -2839,13 +2634,6 @@
       ],
       "userModified": true
     },
-    ".cursor/skills/1c-metadata-manage/tools/1c-mxl-render/scripts/mxl-render.ps1": {
-      "source": "content/skills/1c-metadata-manage/tools/1c-mxl-render/scripts/mxl-render.ps1",
-      "installedHash": "ddf22bce7d79ff8311a3e62798f4aac5f75aaa30d3f86ac32b54aaa76607c557",
-      "owners": [
-        "cursor"
-      ]
-    },
     ".cursor/skills/1c-metadata-manage/tools/_common/MetadataReferences.ps1": {
       "source": "content/skills/1c-metadata-manage/tools/_common/MetadataReferences.ps1",
       "installedHash": "81dada06ae9701b691c24264fdf63d2f60447dd278156e5ae7e2fe5fd2b3c009",
@@ -2864,14 +2652,14 @@
     },
     ".cursor/skills/1c-platform-help/NOTICE.md": {
       "source": "content/skills/1c-platform-help/NOTICE.md",
-      "installedHash": "a6160944282a118cd652a79728b8779d63af9eff37af8c8337439ddd238df698",
+      "installedHash": "c264507e6fc84f7573764526f3a0ffa613e141c5422ba0d2f78fcb97de0bb285",
       "owners": [
         "cursor"
       ]
     },
     ".cursor/skills/1c-repository-manage/NOTICE.md": {
       "source": "content/skills/1c-repository-manage/NOTICE.md",
-      "installedHash": "5e9e440a55760a10886d201f8307c8fdfd7e682c85b98967ade62ecbb8bd97c0",
+      "installedHash": "f70a75aca17dbd432be0433bca3c742da9e1e037a5ec4b439fe8b0bd85a2a050",
       "owners": [
         "cursor"
       ]
@@ -2893,7 +2681,7 @@
     },
     ".cursor/skills/v8unpack-cf/docs/efd-distributions.md": {
       "source": "content/skills/v8unpack-cf/docs/efd-distributions.md",
-      "installedHash": "6a959e1d92d0cf667efbad6631ef4a26192d16448767a9fe60864accbbe33fd2",
+      "installedHash": "676eaed4dc1474c8a3b0c26ad754a0c4ff8edb2b36d98bbddfd730a6d5825a41",
       "owners": [
         "cursor"
       ],
@@ -2923,7 +2711,7 @@
     },
     ".cursor/skills/form-ordinary/SKILL.md": {
       "source": "content/skills/form-ordinary/SKILL.md",
-      "installedHash": "0d38df321290fbbd40a939a726c6cff0fb636167ef327368199c41613df4b30c",
+      "installedHash": "0ac98c09e5a630feb5ae9b6a2bf717049197ad2149212272caeb9a7a85d057cd",
       "owners": [
         "cursor"
       ],

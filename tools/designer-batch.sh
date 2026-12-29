@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Пакетный запуск Конфигуратора (1cv8 DESIGNER) без экрана человека — POSIX-пара
-# PowerShell-рецепта из .cursor/rules/designer-batch-checks.mdc.
+# Пакетный запуск Конфигуратора (1cv8 DESIGNER) без экрана человека.
+# Лестница проверок — .cursor/rules/designer-batch-checks.mdc.
 #
 # Инвариант: процесс 1cv8, запущенный агентом, не использует дисплей человека и не
 # ждёт диалог. Поэтому обёртка:
@@ -362,7 +362,7 @@ BATCH=("$@")
 
 case "$(uname -s)" in
 	MINGW*|MSYS*|CYGWIN*|Windows_NT)
-		refuse "Windows: используйте PowerShell-рецепт designer-batch-checks.mdc (Start-Process -WindowStyle Hidden)" ;;
+		refuse "Windows не поддерживается: запускайте в Linux-контейнере рабочего места или агента (docs/linux-compat.md)" ;;
 esac
 
 check_batch "${BATCH[@]}"

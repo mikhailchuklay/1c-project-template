@@ -14,13 +14,13 @@ Two scopes, do not mix them:
 - **Persistent (project-wide, edits `.dev.env`):** `on` / `auto` / `off` write the `METADATA_PREVIEW` key and take effect in every chat, including new ones.
 - **Session-only (no file change):** `once` previews the next metadata write of the current task and then returns to the persisted value.
 
-Parse the argument: `on` (or empty) → set `on`; `auto` → set `auto`; `off` → set `off`; `once` → session-only preview; `status` → report without editing. Matching is case-insensitive and tolerates trailing punctuation; an unrecognised argument is reported back, never guessed. The command edits **only** the `METADATA_PREVIEW` line in `.dev.env` — never other keys, never other files. Rewrite the `METADATA_PREVIEW=` line in place, or append `METADATA_PREVIEW=<value>` at the end; if `.dev.env` is missing, run the installer (`install.ps1 init`) instead of creating a partial file — until then apply the mode for the current session only.
+Parse the argument: `on` (or empty) → set `on`; `auto` → set `auto`; `off` → set `off`; `once` → session-only preview; `status` → report without editing. Matching is case-insensitive and tolerates trailing punctuation; an unrecognised argument is reported back, never guessed. The command edits **only** the `METADATA_PREVIEW` line in `.dev.env` — never other keys, never other files. Rewrite the `METADATA_PREVIEW=` line in place, or append `METADATA_PREVIEW=<value>` at the end; if `.dev.env` is missing, copy `.dev.env.example` instead of creating a partial file — until then apply the mode for the current session only.
 
 ## on / auto / off
 
 1. Read `.dev.env`: the `METADATA_PREVIEW` key.
 2. Set `METADATA_PREVIEW=<value>` (`on` | `auto` | `off`).
-3. **No re-render needed.** The key is read directly from `.dev.env` at task time — editing the file is enough, no `install.ps1 update` and no client restart.
+3. **No re-render needed.** The key is read directly from `.dev.env` at task time — editing the file is enough, no rules update and no client restart.
 4. Apply the new mode immediately — from this message on, in this session.
 5. Confirm to the user in 2–3 lines, in Russian:
    - что записано в `.dev.env` (`METADATA_PREVIEW=<value>`) и что действует для проекта, включая новые чаты;

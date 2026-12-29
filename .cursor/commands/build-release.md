@@ -30,12 +30,12 @@ Run the `/update1cbase` procedure (single source of truth for command lines, too
 
 ## Step 4. Dump the artifacts
 
-Resolve the output root: an explicit local build destination (for example `build/`) for this invocation, otherwise `{RELEASE_PATH}` and its documented default. Create the required directories; keep them outside source roots and in `.gitignore`. Use the existing artifact layout if established; otherwise separate `cf/` and `cfe/<Name>/`. In the examples below `{OUTPUT_ROOT}` denotes this resolved local value, not a new environment key. Via the `db-ops` scripts (the 1C-infobase-operations hard gate — `AGENTS.md → Skills and Subagents`), dump only the targets successfully materialized in Step 3:
+Resolve the output root: an explicit local build destination (for example `build/`) for this invocation, otherwise `{RELEASE_PATH}` and its documented default. Create the required directories; keep them outside source roots and in `.gitignore`. Use the existing artifact layout if established; otherwise separate `cf/` and `cfe/<Name>/`. In the examples below `{OUTPUT_ROOT}` denotes this resolved local value, not a new environment key. Dump only the targets successfully materialized in Step 3 (commands and tool choice — `.cursor/skills/1c-metadata-manage/docs/db-manage.md`):
 
-- selected main configuration: `db-dump-cf.ps1 -OutputFile "{OUTPUT_ROOT}\cf\<ConfigName>_<Version>.cf"` with no effective extension option;
-- each selected extension, in the resolved load sequence: `db-dump-cf.ps1 -Extension <Name> -OutputFile "{OUTPUT_ROOT}\cfe\<Name>\<Name>_<ExtVersion>.cfe"`, with that extension's exact name and version.
+- selected main configuration → `{OUTPUT_ROOT}/cf/<ConfigName>_<Version>.cf`, with no extension option: `tools/designer-batch.sh --timeout 1800 -- /DumpCfg "<file>.cf"`;
+- each selected extension, in the resolved load sequence → `{OUTPUT_ROOT}/cfe/<Name>/<Name>_<ExtVersion>.cfe`, with that extension's exact name and version: `tools/designer-batch.sh -- /DumpCfg "<file>.cfe" -Extension "<Name>"`.
 
-Pass the same resolved assembly connection to every wrapper; its ordinary defaults must not retarget the dump. Use a fresh output path or preserve/check any existing binary before replacement, so a stale file cannot pass the result check. Verify each output was produced by this successful run, exists and is non-empty. Read exit/log evidence and, for Designer, the fresh numeric result per `.cursor/skills/1c-metadata-manage/docs/db-manage.md` and `.cursor/rules/designer-batch-checks.mdc`; preserve per-target evidence. XML export alone, a failed launch with an old binary, or a nonempty file without a successful verdict is not a completed build.
+Check that `.dev.env` points to the resolved assembly base before every dump. Use a fresh output path or preserve/check any existing binary before replacement, so a stale file cannot pass the result check. Verify each output was produced by this successful run, exists and is non-empty. Read exit/log evidence and, for Designer, the fresh numeric result per `.cursor/skills/1c-metadata-manage/docs/db-manage.md` and `.cursor/rules/designer-batch-checks.mdc`; preserve per-target evidence. XML export alone, a failed launch with an old binary, or a nonempty file without a successful verdict is not a completed build.
 
 ## Step 5. Optional `.cfu` (update file)
 
@@ -49,7 +49,7 @@ Unless `--no-tag` was passed, offer in one question: append a `## <Version> — 
 
 This command does **not** apply anything to production. Print the checklist for the human-driven delivery instead:
 
-1. Backup of the production base (`.dt` via `db-dump-dt` for file bases / DBMS backup for server bases) taken and verified.
+1. Backup of the production base (`.dt` for file bases / DBMS backup for server bases) taken and verified.
 2. Update window agreed with the users.
 3. Apply per the `/update1cbase` procedure with the **production overrides stated there**: no forced session termination (`-SessionTerminate` removed / `--session-terminate=prompt`), dynamic-update decision made consciously.
 4. Extensions applied in `EXTENSION_NAMES` order after the main configuration.

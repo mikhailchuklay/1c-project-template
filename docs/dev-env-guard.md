@@ -4,7 +4,7 @@
 [`tools/lib/dev-env-guard.sh`](../tools/lib/dev-env-guard.sh) и её PowerShell-пара `Invoke-DevEnvGuard` в
 [`tools/lib/DevEnvGuard.ps1`](../tools/lib/DevEnvGuard.ps1). Обе проходят одну таблицу случаев
 [`tools/tests/dev-env-guard-cases.txt`](../tools/tests/dev-env-guard-cases.txt). Показ состояния —
-`tools/dev-env-check.sh` (`tools/dev-env-check.ps1`).
+`tools/dev-env-check.sh`.
 
 ## Зачем
 
@@ -173,7 +173,7 @@
 
 ### Requirement: Показ состояния
 
-`tools/dev-env-check.sh` (`.ps1`) MUST печатать роль, базу, публикацию, действующий адрес data-MCP и на какую базу он
+`tools/dev-env-check.sh` MUST печатать роль, базу, публикацию, действующий адрес data-MCP и на какую базу он
 указывает (эта база / отдельная публикация, подтверждённая человеком / рабочая база / чужая / выключен),
 хранилище с транспортом и вердикт проверки. Код возврата — как у проверки (0 или 2). `/initproject` вызывает её
 при онбординге.

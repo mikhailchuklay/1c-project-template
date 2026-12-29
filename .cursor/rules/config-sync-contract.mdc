@@ -1,5 +1,5 @@
 ---
-description: "Configuration sync contract — export/import modes, partial loads, dump-edit-load-check-apply order. Load before /loadfrom1cbase, /update1cbase, /getconfigfiles or db-ops."
+description: "Configuration sync contract — export/import modes, partial loads, dump-edit-load-check-apply order. Load before /loadfrom1cbase, /update1cbase, /getconfigfiles or any other infobase load."
 alwaysApply: false
 ---
 
@@ -15,9 +15,9 @@ Before a transfer, establish the direction, target and scope from the task and c
 
 - **Full:** export into a new directory or deliberately refresh a full snapshot. `-Format Hierarchical` is the default; `Plain` must match the project's existing format. Platform 8.5.4 removed the key and the flat format: omit `-Format` there (`.cursor/rules/platform-versions.mdc → Batch Configuration Commands by Version`).
 - **Changes:** `-update` compares object versions with the destination's `ConfigDumpInfo.xml`, exports changed objects and updates that file. A missing version file or a different dump-format version is an error. Preserve the baseline; do not regenerate it from the infobase merely to suppress the error.
-- **Full fallback:** `-force` with `-update` permits a full dump on a dump-format version mismatch; outside `-update` it is ignored. Use only when the full overwrite is within the authorized scope. The bundled `db-dump-xml -Mode Changes` runs `-update` without `-force` and fails on a dump-format version mismatch instead of silently dumping everything; `-Mode Full` is the deliberate full overwrite.
+- **Full fallback:** `-force` with `-update` permits a full dump on a dump-format version mismatch; outside `-update` it is ignored. Use only when the full overwrite is within the authorized scope. Without `-force` the update fails on a dump-format version mismatch instead of silently dumping everything; a full overwrite is a deliberate choice.
 - **Selected objects:** `-listFile <object-list>` exports listed objects regardless of whether they changed. Separate development objects (for example a form) must be listed explicitly when needed; selecting a root does not guarantee every child form or template was exported. Use the minimal closure of `getconfigfiles.md`.
-- **Isolated snapshot:** when the goal is comparing infobase state against working sources without modifying the working copy, use `db-fetch.ps1` (`.cursor/skills/1c-metadata-manage/docs/db-manage.md`) to dump into the gitignored `.build/snapshots/...` directory instead of overwriting `EXPORT_PATH`.
+- **Isolated snapshot:** when the goal is comparing infobase state against working sources without modifying the working copy, dump (`.cursor/skills/1c-metadata-manage/docs/db-manage.md`) into the gitignored `.build/snapshots/...` directory instead of overwriting `EXPORT_PATH`.
 - **Change report:** `-getChanges <report-file>` writes the list of differences against the dump baseline. By itself this is a comparison, not a refreshed source directory. An empty report means no differences; it is not a failed export. Do not pass this report directly as an import file list.
 - **Delta directory:** `-update -configDumpInfoForChanges <absolute-baseline-file>` exports changes against an external `ConfigDumpInfo.xml` into an **empty** output directory. The external baseline stays unchanged; a new version file is written in the delta directory, without checking the baseline's dump-format version against the current one. The parameter is used only with `-update` and/or `-getChanges`; a missing baseline is an error. Add `-getChanges <report-file>` to also obtain a report. Preserve the original snapshot and identify the delta as partial.
 
@@ -27,7 +27,7 @@ Use separate files for the object selection, change report and baseline. The scr
 
 For a partial load, use **one** selector: `-files "<file1>,<file2>"` or `-listFile <file-list>`, plus explicit `-Format Hierarchical` / `Plain` (before 8.5.4 only). Import lists contain **file paths**, absolute or relative to the source directory, unlike export lists of metadata names. Write list files in UTF-8, one path per line, no blank lines; `REM` starts an ignored line. Check every selected file exists and belongs to the intended source tree. Use `-updateConfigDumpInfo` to update the dump baseline after loading; it does not apply the database configuration.
 
-The separate `-partial` flag limits restoration of an object's description to the supplied pieces (including a form module alone); it is not a replacement for a file selector. The bundled `db-load-xml -Mode Partial` and `db-load-git` add it. Verify support in the target platform version before use. Keep integrity checks enabled.
+The separate `-partial` flag limits restoration of an object's description to the supplied pieces (including a form module alone); it is not a replacement for a file selector. Verify support in the target platform version before use. Keep integrity checks enabled.
 
 Add required parent descriptors / registrations for new objects and dependencies from evidence. A deleted or renamed path cannot simply be omitted from a Git-derived list and reported as deployed: resolve the required removal / parent change, or explicitly choose a full load from a complete snapshot. Do not load `ConfigDumpInfo.xml` itself as a metadata object. If the resulting selection is empty, stop before loading and updating the database.
 

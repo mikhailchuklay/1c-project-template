@@ -30,8 +30,6 @@ For a requested transfer before a session or subscription limit, use the client'
    - Otherwise, leave the file untouched and suggest an unused path. Replace the existing file only if the user explicitly authorizes that replacement.
 5. If the project has `.gitignore` and `handoffs/` is not mentioned there, **offer** to add it (handoffs are session artifacts, not code), but **do not add it automatically**.
 
-PowerShell conventions (`\` in paths, quotes around paths with spaces) — see the `powershell-windows` skill.
-
 ## Document structure
 
 ```markdown

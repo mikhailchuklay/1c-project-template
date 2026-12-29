@@ -10,8 +10,7 @@ below are reproduced as required and travel with installed copies of the skill.
 - Reference release: `v2.10.0` (2026-12-03, `scripts/designer_sync.py` `repo history`)
 - Licence: MIT
 
-Used as design and rule reference for `tools/1c-repo-ops/scripts/repo-history-audit.ps1`
-(and `-Operation history -Audit` / `-Operation audit` in `repo-ops.ps1`):
+Used as design and rule reference for `tools/1c-repo-ops/scripts/repo-history-audit.ps1`:
 MXL cell extraction (`{"#","..."}`) for `/ConfigurationRepositoryReport`, empty
 comment check, ticket-number regex check, deleted objects check, multi-author
 consecutive edit collision check with mass-version exclusion, approved task list
@@ -48,6 +47,6 @@ SOFTWARE.
 - Reference commits: `478e7489`..`4a49eea4` (`db-repo`)
 - Licence: MIT
 
-Platform log-line patterns and verdict learnings in `tools/1c-repo-ops/scripts/repo-ops.ps1`
+Platform log-line patterns and verdict learnings in `docs/repo-ops.md`
 (not vendored — upstream `db-repo` includes bind/unbind/admin commands forbidden by
 `SKILL.md` Safety invariants 5–6). See also `.cursor/skills/1c-metadata-manage/NOTICE.md`.

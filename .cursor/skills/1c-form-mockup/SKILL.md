@@ -5,7 +5,7 @@ description: "On request, compare form mockups with EDT/XML or package HTML and 
 
 # Managed form acceptance
 
-Managed forms only (`Form.xml`, EDT `Form.form`); an ordinary form (`Form.bin`) is not supported. Use Python 3.9+ with the standard library (`python3`; on Windows `py -3`). Run from this skill directory, passing absolute paths for the user’s inputs and output. Use only trusted local project exports. The importer can read sibling metadata and pictures to resolve types and captions.
+Managed forms only (`Form.xml`, EDT `Form.form`); an ordinary form (`Form.bin`) is not supported. Use Python 3.9+ with the standard library (`python3`). Run from this skill directory, passing absolute paths for the user’s inputs and output. Use only trusted local project exports. The importer can read sibling metadata and pictures to resolve types and captions.
 
 When a specification includes a metadata block, check its field paths and types with `.cursor/skills/1c-meta-info/SKILL.md`. Keep the approved form model as the comparison input. A metadata block alone describes neither layout nor element order.
 

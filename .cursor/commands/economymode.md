@@ -11,7 +11,7 @@ Parameters, classes and defaults — `.cursor/rules/dev-standards-env-process.md
 
 Parse the argument: empty or `on` — enable; `off` — disable; `status` — report the current state; `models` — (re)configure per-tier subagent models without changing the mode; `rtk` — run `/install-rtk` (`.cursor/commands/install-rtk.md`) without changing the mode.
 
-The command edits **only** the `ORCHESTRATION` and (when the user confirms) `SUBAGENT_MODEL_CODING` / `SUBAGENT_MODEL_ANALYSIS` / `SUBAGENT_MODEL_LIGHT` lines in `.dev.env` — never other keys, never other files. Rewrite the `KEY=` line in place, or append `KEY=value` at the end; if `.dev.env` is missing, run the installer (`install.ps1 init`) instead of creating a partial file — until then apply the mode for the current session only.
+The command edits **only** the `ORCHESTRATION` and (when the user confirms) `SUBAGENT_MODEL_CODING` / `SUBAGENT_MODEL_ANALYSIS` / `SUBAGENT_MODEL_LIGHT` lines in `.dev.env` — never other keys, never other files. Rewrite the `KEY=` line in place, or append `KEY=value` at the end; if `.dev.env` is missing, copy `.dev.env.example` instead of creating a partial file — until then apply the mode for the current session only.
 
 ## on (default)
 
@@ -22,7 +22,7 @@ The command edits **only** the `ORCHESTRATION` and (when the user confirms) `SUB
    - **Keep inheriting** is a valid answer: do not write the models, and warn that subagents will run on the parent's model, so the saving is limited to context offloading.
    - Write the chosen values into `.dev.env`. Fill **empty** keys; overwrite already-filled keys only when the user explicitly said so.
 3. Set `ORCHESTRATION=economy`.
-4. **Re-render note.** `SUBAGENT_MODEL_*` are consumed by the installer when rendering subagent files — editing `.dev.env` alone does not change the already-installed agent files. If models were written in step 2, offer to re-render right away: in the `1c-rules` source repo — `./install.ps1 update`; in an installed project — the `/updaterules` flow. In Cursor the user may instead set the model per subagent in the UI. **OpenCode** (and Kilo / Codex) read agent definitions only at startup — after the re-render, tell the user to restart the client for the new subagent models to take effect. `ORCHESTRATION` itself needs **no** re-render — rules read it directly from `.dev.env`.
+4. **Re-render note.** `SUBAGENT_MODEL_*` are consumed by the installer when rendering subagent files — editing `.dev.env` alone does not change the already-installed agent files. If models were written in step 2, offer to re-render right away: the `/updaterules` flow. In Cursor the user may instead set the model per subagent in the UI. **OpenCode** (and Kilo / Codex) read agent definitions only at startup — after the re-render, tell the user to restart the client for the new subagent models to take effect. `ORCHESTRATION` itself needs **no** re-render — rules read it directly from `.dev.env`.
 5. **Optional companion — `rtk`.** Economy mode saves orchestrator tokens by delegating; `rtk` compresses the output of shell commands before it reaches the model. Ask once whether to set it up now (skip is always valid); on yes run `/install-rtk` (`.cursor/commands/install-rtk.md`), which also states its limits.
 6. Load the `orchestrator-economy.md` rule and apply it immediately — from this message on, in this session, without any restart.
 7. Confirm to the user in 3–4 lines, in Russian:

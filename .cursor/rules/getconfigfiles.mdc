@@ -11,9 +11,8 @@ The direction, modes and end-to-end order of every dump and load — `.cursor/ru
 
 | Placeholder | Purpose |
 |---|---|
-| `{PLATFORM_PATH}` | 1C platform installation directory containing `bin\1cv8.exe` — **blocking**: ask once when empty |
+| `{PLATFORM_PATH}` | 1C platform installation directory containing `1cv8` and `ibcmd` — **blocking**: ask once when empty |
 | `{INFOBASE_PATH}` | File infobase path or server connection string — **blocking**: ask once when empty |
-| `{INFOBASE_FLAG}` | Resolve from `INFOBASE_KIND`: `/F` for `file`, `/S` for `server`; reject other values |
 | `{IB_USER}` / `{IB_PASSWORD}` | Credentials; empty omits `/N` / `/P` (`--user` / `--password`) |
 | `{EXPORT_PATH}` | Directory where object sources are exported |
 | `{EXTENSION_NAME}` | Extension name when exporting from an extension; otherwise omit the `-Extension` argument |
@@ -47,41 +46,31 @@ Which children matter depends on the task: an object-manager change rarely needs
 
 **Step 2.** Choose the export tool:
 
-- If `Test-Path '{PLATFORM_PATH}\bin\ibcmd.exe'` succeeds **and** `IBCMD_CONFIG` is set in `.dev.env` — use **Step 2a (ibcmd)**.
+- If `test -x "{PLATFORM_PATH}/ibcmd"` succeeds **and** `IBCMD_CONFIG` is set in `.dev.env` — use **Step 2a (ibcmd)**.
 - Otherwise — use **Step 2b (Designer)**. `ibcmd infobase config` does not work with clustered server infobases — for those, always use Designer.
 
 **Step 2a.** Partial export via `ibcmd`. The object list is read from `repoobjects.txt` and passed as positional arguments:
 
-```powershell
-$objects = Get-Content repoobjects.txt | Where-Object { $_.Trim() -ne '' }
-& '{PLATFORM_PATH}\bin\ibcmd.exe' infobase config export objects `
-    --config='{IBCMD_CONFIG}' `
-    --user='{IB_USER}' `
-    --password='{IB_PASSWORD}' `
-    --recursive `
-    --out='{EXPORT_PATH}' `
-    --extension={EXTENSION_NAME} `
-    @objects *>&1 | Tee-Object -FilePath '{LOG_PATH}'
+```bash
+mapfile -t objects < <(grep -v '^[[:space:]]*$' repoobjects.txt)
+"{PLATFORM_PATH}/ibcmd" infobase config export objects \
+    --config="{IBCMD_CONFIG}" \
+    --user="{IB_USER}" \
+    --password="{IB_PASSWORD}" \
+    --recursive \
+    --out="{EXPORT_PATH}" \
+    --extension="{EXTENSION_NAME}" \
+    "${objects[@]}" 2>&1 | tee "{LOG_PATH}"; exit "${PIPESTATUS[0]}"
 ```
 
 Drop unset optional flags (`--user`, `--password`, `--extension`). `--recursive` exports subordinate objects (attributes, tabular sections, forms, templates).
 
 **Step 2b.** Partial export via Designer (fallback). Use the specified directory as the dump root; preserve the selected dump format's hierarchy. Separate development objects need their own list entries, as described above.
 
-```powershell
-& '{PLATFORM_PATH}\bin\1cv8.exe' DESIGNER `
-    {INFOBASE_FLAG} '{INFOBASE_PATH}' `
-    /N '{IB_USER}' `
-    /P '{IB_PASSWORD}' `
-    /DisableStartupMessages /DisableStartupDialogs `
-    /DumpConfigToFiles '{EXPORT_PATH}' `
-    -Format Hierarchical `
-    -listFile 'repoobjects.txt' `
-    -Extension {EXTENSION_NAME} `
-    /Out '{LOG_PATH}' `
-    /DumpResult '{RESULT_PATH}'
+```bash
+tools/designer-batch.sh --timeout 1800 -- /DumpConfigToFiles "{EXPORT_PATH}" -Format Hierarchical -listFile "repoobjects.txt" -Extension "{EXTENSION_NAME}"
 ```
 
-Remove empty credentials and the extension argument for the main configuration; quote populated extension names. Use `Plain` instead when it is the established dump format. On platform 8.5.4+ remove `-Format …`: the key and the flat format no longer exist (`.cursor/rules/platform-versions.mdc → Batch Configuration Commands by Version`). Expand resolved `$env:` paths in double quotes. Keep list/result/log files outside the dump tree.
+Remove the extension argument for the main configuration; the wrapper adds the connection and the verdict. Use `Plain` instead when it is the established dump format. On platform 8.5.4+ remove `-Format …`: the key and the flat format no longer exist (`.cursor/rules/platform-versions.mdc → Batch Configuration Commands by Version`). Keep list/result/log files outside the dump tree.
 
-**Step 3.** Inspect the result before starting any edits: the process exit code, the number in `{RESULT_PATH}` (`0` = success), and `{LOG_PATH}`. All three must agree — and in the log, classify the platform's success phrases (`Ошибок не обнаружено`, `Предупреждений: 0`) before its error stems, or a clean export reads as a failure. Canon — `.cursor/rules/designer-batch-checks.mdc → The verdict is three signals, not the exit code`. Delete a stale `{RESULT_PATH}` before the run; an old file reads as this run's verdict.
+**Step 3.** Inspect the result before starting any edits: the wrapper prints the verdict; for `ibcmd` read the exit code and `{LOG_PATH}`. The signals are the process exit code, the number in `{RESULT_PATH}` (`0` = success), and `{LOG_PATH}`. All three must agree — and in the log, classify the platform's success phrases (`Ошибок не обнаружено`, `Предупреждений: 0`) before its error stems, or a clean export reads as a failure. Canon — `.cursor/rules/designer-batch-checks.mdc → The verdict is three signals, not the exit code`.

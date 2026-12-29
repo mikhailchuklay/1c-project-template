@@ -57,7 +57,7 @@ Changing support state is the right call when the change genuinely cannot live i
 ## Part 3: `support-edit` — Changing the State
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-support-manage/scripts/support-edit.ps1 -Path "<target>" -Set editable
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-support-manage/scripts/support-edit.ps1 -Path "<target>" -Set editable
 ```
 
 | Parameter | Description |
@@ -97,9 +97,9 @@ For a stock read-only configuration, per-object `-Set` will not work — turn th
 
 ## Part 4: Applying It
 
-`support-edit` changes the **dump only** (`Ext/ParentConfigurations.bin`). To apply it to the infobase, load the dump — a **full** load, not partial (`db-load-xml` / `db-load-cf`, see [db-manage.md](db-manage.md)), followed by `db-update`.
+`support-edit` changes the **dump only** (`Ext/ParentConfigurations.bin`). To apply it to the infobase, load the dump — a **full** load, not partial ([db-manage.md](db-manage.md)), followed by the DB configuration update.
 
-Take a `db-dump-dt` rollback point first: this class of change bypasses the vendor update mechanism, and getting the state back afterwards is not a one-liner.
+Take a `.dt` rollback point first: this class of change bypasses the vendor update mechanism, and getting the state back afterwards is not a one-liner.
 
 ---
 

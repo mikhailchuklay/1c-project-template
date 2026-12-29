@@ -11,7 +11,7 @@ Use sections 1–5 when a print form or report layout specification is supplied 
 
 Verify `officecli` without triggering background updates (`OFFICECLI_SKIP_UPDATE=1`):
 
-1. Resolve `officecli` from `PATH` or `%LOCALAPPDATA%\OfficeCLI\officecli.exe` (Windows) / `~/.local/bin/officecli` (macOS/Linux).
+1. Resolve `officecli` from `PATH` or `~/.local/bin/officecli`.
 2. Probe `officecli --version` with `OFFICECLI_SKIP_UPDATE=1`.
 3. If `officecli` is not installed, ask the user whether to install it via `.cursor/commands/install-officecli.md` (`/install-officecli`). Do not install silently and do not pretend an uninspected `.xlsx` was read. A headless run does not install or ask: report the missing tool as a blocker for sections 2–4.
 
@@ -20,7 +20,7 @@ Verify `officecli` without triggering background updates (`OFFICECLI_SKIP_UPDATE
 Inspect the workbook structure layer-by-layer using JSON output:
 
 ```bash
-export OFFICECLI_SKIP_UPDATE=1   # Windows PowerShell: $env:OFFICECLI_SKIP_UPDATE = '1'
+export OFFICECLI_SKIP_UPDATE=1
 officecli get "template.xlsx" / --json
 officecli get "template.xlsx" /Sheet1 --json
 officecli get "template.xlsx" /Sheet1/A1:M60 --json

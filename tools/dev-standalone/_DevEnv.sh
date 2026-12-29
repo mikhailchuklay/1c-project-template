@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # Shared .dev.env helpers for bash scripts under tools/.
-# Mirrors tools/dev-standalone/_DevEnv.ps1 (cross-platform DEV standalone defaults).
 
 set -euo pipefail
 

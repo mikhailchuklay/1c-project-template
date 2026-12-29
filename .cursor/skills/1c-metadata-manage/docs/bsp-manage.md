@@ -200,7 +200,7 @@ Result in `ObjectModule.bsl`:
 - Add more commands: section 2 «Command» of this doc (`1c-bsp-command` procedure)
 - Add a form: `1c-form-scaffold` skill
 - Add a template: `1c-template-manage` skill
-- Build EPF: `1c-epf-build` skill
+- Build EPF: [epf-manage.md](epf-manage.md)
 
 ---
 
@@ -382,7 +382,7 @@ If procedure already exists — add `ИначеЕсли` branch.
 2. Register with BSP: `1c-bsp-registration <Name> <Kind> [TargetObjects]`
 3. Add commands: `1c-bsp-command <Name> <Identifier> [CommandType]`
 4. Add form/template as needed
-5. Build: `1c-epf-build`
+5. Build: [epf-manage.md](epf-manage.md)
 
 ---
 
