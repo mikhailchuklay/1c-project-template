@@ -10,6 +10,7 @@
   #171 — шаг bin-files отклоняет добавленные и изменённые Ext/Form.bin и Ext/Interface.bin без --bin-exported;
   #158 — результат привязан к дереву каталога продукта: тяжёлые шаги не повторяются после документального коммита;
   #196 — промежуточный прогон --quick, сверка отчёта --verify-report, пропуск проверки модулей неизменённого расширения;
+  файл выгрузки designer-batch.sh: старый, пустой или не созданный файл не сходит за результат запуска;
   #198 — гейт по изменению --delta: состав режимов /CheckModules по изменениям от последнего полного гейта,
          отказ на изменении метаданных, строгая сверка для релиза --verify-report --release.
 """
@@ -32,6 +33,7 @@ for ((i = 0; i < ${#args[@]}; i++)); do
 		/DumpResult) res="${args[i + 1]}" ;;
 		-listFile) list="${args[i + 1]}" ;;
 		/DumpCfg) dump="${args[i + 1]}"; cmd=DumpCfg ;;
+		/LoadExternalDataProcessorOrReportFromFiles) dump="${args[i + 2]}"; cmd=BuildEpf ;;
 		/LoadConfigFromFiles) cmd=Load ;;
 		/CheckModules) cmd=CheckModules ;;
 		/CheckCanApplyConfigurationExtensions) cmd=CheckCanApply ;;
@@ -65,6 +67,12 @@ if [[ "$cmd" == CheckModules && -n "${FAKE_FINDINGS:-}" ]]; then
 	echo 1 >"$res"
 	exit 1
 fi
+# Успех платформы без годного файла: не записан, пустой или под другим расширением.
+case "${FAKE_MODE:-ok}" in
+	nofile) dump="" ;;
+	empty) : >"$dump"; dump="" ;;
+	rename) dump="${dump%.*}.erf" ;;
+esac
 [[ -n "$dump" ]] && echo cf >"$dump"
 echo 0 >"$res"
 exit 0
@@ -1054,6 +1062,70 @@ class DesignerBatch(GateCase):
         self.assertIn("подсказка: код 139", res.stdout)
         self.assertIn("journalctl -k | grep segfault", res.stdout)
         self.assertIn("ВЕРДИКТ: не прошло", res.stdout)
+
+
+    # --- файл выгрузки -----------------------------------------------------
+    def dump(self, mode="ok", target=None, cmd=("/DumpCfg",)):
+        self.target = target or self.tmp / "dump" / "x.cf"
+        res = self.run_tool("designer-batch.sh", "--out", str(self.tmp / "o.log"), "--result", str(self.tmp / "o.result"),
+                            "--", *cmd, str(self.target), FAKE_MODE=mode)
+        parent = self.target.parent
+        self.assertEqual([p.name for p in parent.glob(".designer-batch.*")] if parent.exists() else [], [],
+                         "временный каталог убран")
+        return res
+
+    def old_file(self):
+        path = self.tmp / "dump" / "x.cf"
+        path.parent.mkdir()
+        path.write_text("прежний", encoding="utf-8")
+        return path
+
+    def test_output_replaced_on_success(self):
+        old = self.old_file()
+        res = self.dump()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(old.read_text(encoding="utf-8"), "cf\n")
+        self.assertIn("файл выгрузки: записан", res.stdout)
+
+    def test_stale_output_is_not_a_result(self):
+        old = self.old_file()
+        for mode, text in (("nofile", "не создан"), ("empty", "пустой")):
+            with self.subTest(mode=mode):
+                res = self.dump(mode)
+                self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+                self.assertIn(f"файл выгрузки: {text}", res.stdout)
+                self.assertIn("прежний файл не тронут", res.stdout)
+                self.assertIn("ВЕРДИКТ: не прошло", res.stdout)
+                self.assertEqual(old.read_text(encoding="utf-8"), "прежний")
+
+    def test_missing_output_without_old_file(self):
+        res = self.dump("nofile")
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertFalse(self.target.exists())
+        self.assertNotIn("прежний файл", res.stdout)
+
+    def test_failed_run_keeps_old_file(self):
+        old = self.old_file()
+        res = self.dump("segv")
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertEqual(old.read_text(encoding="utf-8"), "прежний")
+
+    def test_epf_output_and_other_extension(self):
+        cmd = ("/LoadExternalDataProcessorOrReportFromFiles", str(self.tmp / "src.xml"))
+        res = self.dump(target=self.tmp / "Мой каталог" / "Отчёт.epf", cmd=cmd)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertTrue(self.target.is_file())
+        self.target.unlink()
+        res = self.dump("rename", target=self.target, cmd=cmd)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertTrue(self.target.with_suffix(".erf").is_file())
+        self.assertIn("под именем", res.stdout)
+
+    def test_directory_as_output_is_refused(self):
+        (self.tmp / "каталог").mkdir()
+        res = self.dump(target=self.tmp / "каталог")
+        self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+        self.assertEqual(self.calls("DumpCfg"), [])
 
 
 class StandardsStep(GateCase):

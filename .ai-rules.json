@@ -65,7 +65,7 @@
     },
     ".cursor/rules/designer-batch-checks.mdc": {
       "source": "content/rules/designer-batch-checks.md",
-      "installedHash": "d37ec00b698b8d836a350a3e891357d8af920ace20408e06eec5986fe503c839",
+      "installedHash": "20196225a7c41cf311eae729bd4b20d03ef983ebee824cd50097ed6966231843",
       "owners": [
         "cursor"
       ],
@@ -388,7 +388,7 @@
     },
     ".cursor/rules/tooling-playbooks.mdc": {
       "source": "content/rules/tooling-playbooks.md",
-      "installedHash": "325ff3716f3059fbfaa6870f195b75f5f42ebe0f45d019cd903b6b285b43ce5a",
+      "installedHash": "9cbab07002bbe6f2e67041c2fa73094580d667aaf7b4d2280fc3e826278d9a4a",
       "owners": [
         "cursor"
       ],
@@ -482,7 +482,7 @@
     },
     ".cursor/agents/error-fixer.md": {
       "source": "content/agents/error-fixer.md",
-      "installedHash": "3ae689412fb201ecd90ae6d326a900e2b8f64678681ca7218d1ca47826af454a",
+      "installedHash": "f371e6a5859fcf8f9b7fb90bc3a97ecf2134c2a977b972294290119fa7867184",
       "owners": [
         "cursor"
       ]
@@ -848,7 +848,7 @@
     },
     ".cursor/skills/1c-impact/SKILL.md": {
       "source": "content/skills/1c-impact/SKILL.md",
-      "installedHash": "5778f21ef6525c1401a81cf8f61d9ba2c418970383d858173228fdf5365844d4",
+      "installedHash": "e0a8881eb005b8a5fcf4cba247a3b7a4ee5ca394d79f70846aafcda08cfb97b1",
       "owners": [
         "cursor"
       ],
@@ -856,7 +856,7 @@
     },
     ".cursor/skills/1c-live-ib/SKILL.md": {
       "source": "content/skills/1c-live-ib/SKILL.md",
-      "installedHash": "62c8b3acee22d780bb7df7e231d1b5410e244813fd7d8778d5c2dc698841f9d0",
+      "installedHash": "419c7314f24d09d51aeb1d95dcabd645c41753654853ef19fb71cb4dfe0b82e6",
       "owners": [
         "cursor"
       ]
@@ -916,7 +916,7 @@
     },
     ".cursor/skills/1c-metadata-manage/docs/db-manage.md": {
       "source": "content/skills/1c-metadata-manage/docs/db-manage.md",
-      "installedHash": "21d212d7ece2432a51c188c641d2f0a4548f91762b09d49bc405d6e2f23a1c8e",
+      "installedHash": "1868b3eea2daeb19174b942b0a7cb6735345e88a19f91b3ac0c0704b8b433911",
       "owners": [
         "cursor"
       ],
@@ -2321,7 +2321,7 @@
     },
     ".cursor/rules/log-analysis.mdc": {
       "source": "content/rules/log-analysis.md",
-      "installedHash": "3a2021e8c330538e2974e4d8b05f18357b30524378a8c71bf590822efb07e260",
+      "installedHash": "097bca4fc672a686b56e0400369beb620a2e4dbd5045068c3ed9389e8fc4f6f6",
       "owners": [
         "cursor"
       ],
@@ -2577,6 +2577,14 @@
       "owners": [
         "cursor"
       ]
+    },
+    ".cursor/skills/1c-impact/docs/movement-diagnostics.md": {
+      "source": "content/skills/1c-impact/docs/movement-diagnostics.md",
+      "installedHash": "53747358cb5b292679864ade4f9258eb3222a76b8c6a801b1d65f17aec5bb500",
+      "owners": [
+        "cursor"
+      ],
+      "userModified": true
     },
     ".cursor/skills/1c-layout-from-excel/SKILL.md": {
       "source": "content/skills/1c-layout-from-excel/SKILL.md",
