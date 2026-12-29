@@ -2,7 +2,7 @@
 name: 1c-platform-help
 description: "Verify 1C platform syntax/capabilities, routed standards, format specs, ITS and БСП APIs via MCP. Skip prose-only edits."
 argument-hint: "<name | capability description> [version]"
-allowed-tools: mcp__1C-docs-mcp__docsearch, mcp__1C-docs-mcp__docinfo, mcp__1C-docs-mcp__standards, mcp__1C-docs-mcp__formatspec, mcp__1c-ssl-mcp__ssl_search, mcp__v8std-mcp__v8std_get_page, mcp__v8std-mcp__v8std_search, mcp__1c-code-check-mcp__its_help, mcp__1c-code-check-mcp__fetch_its, mcp__1c-code-check-mcp__search_1c_documentation, mcp__1c-code-check-mcp__config_help, mcp__1c-code-metadata-mcp__helpsearch
+allowed-tools: mcp__1C-docs-mcp__docsearch, mcp__1C-docs-mcp__docinfo, mcp__1C-docs-mcp__standards, mcp__1C-docs-mcp__formatspec, mcp__1c-ssl-mcp__ssl_search, mcp__v8std__v8std_get_page, mcp__v8std__v8std_search, mcp__1c-code-check-mcp__its_help, mcp__1c-code-check-mcp__fetch_its, mcp__1c-code-check-mcp__search_1c_documentation, mcp__1c-code-check-mcp__config_help, mcp__1c-code-metadata-mcp__helpsearch
 ---
 
 # 1c-platform-help — platform, БСП, standards, ITS
@@ -18,7 +18,7 @@ Conditional knowledge: call when the task depends on versioned platform behaviou
 | Routed project standard | `standards` | `name="<rule stem>"` (`anti-patterns`, `dev-standards-architecture`); `query=` searches the collection; no args = catalogue — never `docsearch` for a standard |
 | On-disk XML format | `formatspec` | `name=` / `query=` |
 | БСП reusable API | `ssl_search` | `query` (exact symbol or Russian description), `limit=5`, `detail="compact"`; fetch one hit with `doc_id`, `detail="full"` |
-| Published development standard | `v8std_get_page` / `v8std_search` (`v8std-mcp`, when exposed) | `id_or_alias_or_url="std534"` / `query` |
+| Published development standard | `v8std_get_page` / `v8std_search` (`v8std`, when exposed) | `id_or_alias_or_url="std534"` / `query` |
 | ITS document | `its_help` → `fetch_its` | Evidence only when `records` is non-empty and `content_origin=its_document` (`.cursor/rules/mcp-policy.mdc → A.6`); currently the server returns model text without ITS materials — never cite it as ITS. `query` → `id` for **every** document relied on; read on with `offset` = `page.next_offset` while `page.has_more` |
 | Version-specific docs | `search_1c_documentation` | `query`, `version="v8.3.25"`; changes between versions — `diff_1c_documentation_versions` |
 | Typical-configuration docs | `config_help` | `query` |

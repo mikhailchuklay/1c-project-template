@@ -12,7 +12,7 @@ status ─→ lock(-Revised) ─→ refresh sources ─→ [standard cycle: muta
 
 1. **Before the first mutation** — `status` (connectivity + latest version), then `lock` the exact objects from the plan with `-Revised` (locking a stale copy invites a merge at commit), then refresh their source files from the infobase ([Source files follow the infobase](#source-files-follow-the-infobase)). The plan's object list **is** the lock list: locking more than the plan needs blocks teammates; locking less fails at save time.
 2. **During the work** — metadata mutations still go through the `1c-metadata-manage` skill, BSL edits and verification gates run as usual. If the work grows to an object that is not locked, lock it and refresh its files before mutating it, not after the save fails. Every load into the infobase is preceded by the freshness check below.
-3. **After verification passes** — `commit` the same object list with a task-referenced comment. Uncommitted verified work at the end of a task is a decision, not a default: either commit, or report explicitly that changes are left locked-and-uncommitted and why.
+3. **After verification passes** — `commit` only the objects whose files actually changed, with a task-referenced comment, and `unlock` the ones locked but left unchanged ([repo-ops.md](repo-ops.md)). Uncommitted verified work at the end of a task is a decision, not a default: either commit, or report explicitly that changes are left locked-and-uncommitted and why.
 
 ## Interplay with slash commands and tools
 

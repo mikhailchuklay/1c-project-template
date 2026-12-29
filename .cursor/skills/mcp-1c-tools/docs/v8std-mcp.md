@@ -2,7 +2,7 @@
 
 [v8std.ru](https://v8std.ru) knowledge base: adapted 1C development standards, diagnostic mappings (BSLLS, ACC/АПК, EDT v8-code-style), patterns, and clean Markdown pages. Read-only — does not analyze the project or change code.
 
-> Load this file only if the `v8std-mcp` server is actually available in the current session.
+> Load this file only if the `v8std` server is actually available in the current session.
 
 **Authority.** v8std is a curated navigation layer over ITS standards. For disputes quote the standard number and the page text. `its_help` → `fetch_its` confirms it only when it returned real records (`mcp-policy.md → A.6`); currently it does not. Project rules marked `[Project rule — stricter than ITS standard]` override v8std when stricter.
 

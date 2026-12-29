@@ -15,6 +15,7 @@
 | `1c-kd20` *(conditional)* | «Конвертация данных» 2.0 exchange rules: matching, authoring, validation by the БСП runtime, registration rules, review of existing rules, optional sandbox checks; read-only EnterpriseData exchange manager checks; profiles and launch strings of the two exchange bases. Installed separately; only for exchange-rule tasks | [mcp-conversion-data20.md](mcp-conversion-data20.md) |
 | `edt-mcp` *(conditional)* | Live EDT workspace | [edt-mcp.md](edt-mcp.md) |
 | `rlm-tools-bsl` *(project overlay)* | Local SQLite index of a dump: module / object / method lookup, call graph, usages — substitute when the project graph / code servers are not exposed for the contour | [rlm-tools-bsl.md](rlm-tools-bsl.md) |
+| `mcp-1c-platform-tools` *(project overlay)* | IPC to the «1C: Platform Tools» IDE extension; use it for `initializeProjectStructure` and for what the user runs from the IDE. **Not** a way to load, update or dump an infobase for the agent: it does not check `INFOBASE_ROLE` in this template — use `db-manage.md` tools | — |
 | `v8std` *(project overlay)* | v8std.ru development standards, BSLLS / ACC / EDT diagnostic codes → standard text; not a verification gate | [v8std-mcp.md](v8std-mcp.md) |
 
 ### Optional pre-alpha servers

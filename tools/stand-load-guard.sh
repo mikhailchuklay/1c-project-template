@@ -15,7 +15,7 @@
 # Исключение: --allow "причина" — загрузка разрешается, причина пишется в stderr
 # и должна попасть в протокол задачи и отчёт архитектору.
 #
-# Пример (docs/headless-agent.md, «Общий стенд и версии»):
+# Пример (docs/headless-agent.md, «Сопровождение архитектором»):
 #   tools/stand-load-guard.sh && xvfb-run -a vrunner cfe load --no-update-db ...
 set -euo pipefail
 

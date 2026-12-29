@@ -9,6 +9,8 @@ Propose a new change - create the change and generate all artifacts in one step.
 
 **Planning boundary**: This workflow creates planning artifacts only. The user request that selected or triggered this workflow authorizes planning only, even if it asks to build or fix something. Do not edit project code. After the planning artifacts are complete, stop. Do not start implementation in the same response, even if the initial request asks for it. Wait for a new user request after the artifacts are presented; then start the apply workflow.
 
+*Project overlay:* the exception is a task whose own words cover the whole cycle («под ключ», «до PR», «сделай и сдай», a headless launch prompt): after the artifacts pass validation, go on to `/opsx:apply` in the same turn (`1commerce-agent-autonomy.mdc`).
+
 I'll create a change with the artifacts your schema defines. With the default spec-driven schema that is:
 - proposal.md (what & why)
 - `specs/<capability-path>/spec.md` (what the system must do - a delta, not the main spec)

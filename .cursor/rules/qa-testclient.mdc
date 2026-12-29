@@ -29,7 +29,7 @@ The agent's shell runs in a Linux container with the 1C thin client (`/opt/1cv8/
 | **L2.** Own shell, visible to the person | `qa-testclient.sh start --display "$DISPLAY"` of the person's graphical session (the RDP session of a workplace container) | none | `qa-testclient.sh capture` shoots the whole display, the person's other windows included; the person on request |
 | **L3.** No shell in that container | the person, with the command line below | none | the person on request; otherwise the visual check is reported not done |
 
-Windows outside the testing model (OS and file dialogs, platform error windows the test client does not reach) have no driver here: capture them as evidence and report the step not done, or hand them to the person in L2.
+Windows outside the testing model (OS and file dialogs, platform error windows the test client does not reach) are outside this driver: on the visible desktop (L2) use `agent-desktop` when it is exposed and allowed (`ui-testing-tools.mdc`); otherwise capture them as evidence and report the step not done, or hand them to the person in L2.
 
 ## `qa-testclient.sh`
 

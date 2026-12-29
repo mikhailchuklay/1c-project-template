@@ -38,7 +38,7 @@ Pick the cheapest channel that actually proves the behaviour:
 
 | Channel | Use for | Cannot prove |
 |---|---|---|
-| **`1c-data-mcp`** (`execute_code` / `execute_query`) | server-side logic: fill procedures (`ОбработкаЗаполнения` payload), posting movements, register balances, query results, manager-module functions, interceptor payloads in isolation | client-side form behaviour, UI command visibility, `ПриОткрытии` / `ПриИзменении`, layout |
+| **`1c-data-mcp`** (`vcexecutecode` / `vcexecutequery`) | server-side logic: fill procedures (`ОбработкаЗаполнения` payload), posting movements, register balances, query results, manager-module functions, interceptor payloads in isolation | client-side form behaviour, UI command visibility, `ПриОткрытии` / `ПриИзменении`, layout |
 | **UI route** (`ui-testing-tools.mdc`: QA MCP `1c-qa` when connected, else web client via `/deploy-and-test` step 4) | form open / fill-on-screen, command presence on the «Создать на основании» menu, client events, end-to-end user flow | nothing extra it cannot reach, but it is slower and harder to assert precisely |
 
 Default to **`1c-data-mcp`** for logic; escalate to **UI** for what the table marks as out of reach (form/command/client). Many "form opens pre-filled" requirements split cleanly: the *fill* is data-mcp-testable, the *opens / command appears / layout* is UI-only.
@@ -63,7 +63,7 @@ Default to **`1c-data-mcp`** for logic; escalate to **UI** for what the table ma
 |---|---|
 | `syntaxcheck` / `check_1c_code` / `review_1c_code` | BSL text only, not live form elements |
 | `Invoke-*FunctionalTest.ps1` / server-side API probe | Domain API or posting pipeline, not form layout |
-| `execute_code` + `ПолучитьФорму*` in data-mcp | Usually **unavailable** — `SKIP` ≠ PASS |
+| `vcexecutecode` + `ПолучитьФорму*` in data-mcp | Usually **unavailable** — `SKIP` ≠ PASS |
 | `/CheckConfig` (vendor Gate 6) | The configuration applies; nothing about the opened form |
 | "Reload extension, please check UI" | Handoff to user — a **Risks** line, not done |
 
@@ -97,17 +97,19 @@ Smoke checklist — all must pass before you read functional output as truth:
 
 1. Server process up; base URL returns `200` (not just "no connection error").
 2. `…/hs/mcp` returns `200` to a JSON-RPC `initialize` + `tools/list` **with Basic auth**. Anonymous 503 (`ibsrv`) or anonymous 401 (Apache that was not published anonymously) plus Basic 200 means the service is published and only the missing header was wrong — the call is the same in both cases. Basic 503 while the base URL is 200 means `http-services` is missing from `config.yml` (fix the list above and restart via `stop.sh` / `start.sh`). Do not conclude "no data" from either status.
-3. A trivial `execute_query` (`ВЫБРАТЬ 1`) returns the expected `1`.
-4. A trivial `execute_code` (assign `Результат = "OK"`) returns `OK`.
+3. A trivial `vcexecutequery` (`ВЫБРАТЬ 1`) returns the expected `1`.
+4. A trivial `vcexecutecode` (assign `Результат = "OK"`) returns `OK`.
 
 If 1–4 pass, empty / wrong functional results are about **your code or your query**, not the channel. If any fail, fix that rung first.
 
 ## `1c-data-mcp` call hygiene (mandatory)
 
+**Read-only by default.** Writing, posting or deleting through this channel needs the user's explicit consent and a way back (a copy of the base, or a transaction that is cancelled), and is never done with `INFOBASE_ROLE=prod` (`mcp-1c-tools/docs/1c-data-mcp.md`, `dev-standards-env.mdc` §1). A posting check without that consent reads the movements of documents already posted.
+
 These are quirks of the `APA_MCP` / `comol/mcp_designer_tools` stack. Violating them produces *false negatives* that look like logic bugs:
 
-- **Single line only.** `execute_code` / `execute_query` inject the payload into a server-side string literal escaping quotes **but not newlines**. Any `\n` → `"Неопознанный оператор"` (code) or silently empty (query). Write BSL as one line (statements separated by `;`); write queries without `|` continuations. Flatten before sending (`-replace "`r"," " -replace "`n"," "`).
-- **Return via `Результат`.** `execute_code` returns the value assigned to the `Результат` variable; nothing else comes back.
+- **Single line only.** `vcexecutecode` / `vcexecutequery` inject the payload into a server-side string literal escaping quotes **but not newlines**. Any `\n` → `"Неопознанный оператор"` (code) or silently empty (query). Write BSL as one line (statements separated by `;`); write queries without `|` continuations. Flatten before sending (`-replace "`r"," " -replace "`n"," "`).
+- **Return via `Результат`.** `vcexecutecode` returns the value assigned to the `Результат` variable; nothing else comes back.
 - **UTF-8 + explicit Basic auth.** Send credentials as proper UTF-8 (a legacy code page mangles Cyrillic logins → `401`); every request must carry Basic auth from `.dev.env`.
 - **Tool parameter names** come from `docs/1c-data-mcp.md` — confirm before the first call, do not guess aliases.
 

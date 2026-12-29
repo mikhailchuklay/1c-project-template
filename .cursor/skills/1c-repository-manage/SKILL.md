@@ -33,6 +33,8 @@ The wrapper enforces the `INFOBASE_ROLE=prod` boundary of [repo-sdlc.md → Boun
 5. **Never unbind while repository mode is on.** With `REPOSITORY_PATH` set, disconnecting the configuration from the repository is **forbidden**: `/ConfigurationRepositoryUnbindCfg`, the Designer action «Отключиться от хранилища», and any equivalent. A lock conflict, a read-only object, a failed `/update1cbase` load, or a user request to "just unbind so we can edit" is not a reason — a refusal is the correct outcome (same standing as routing around vendor support). Never empty `REPOSITORY_PATH` to drop this prohibition as a step of the current task.
 6. **Never bind** an unbound infobase to a repository (`/ConfigurationRepositoryBindCfg`), create repositories, or manage repository users — these are one-shot administrative acts outside this skill's scope; report the need to the user.
 
+*Project overlay — the only exception to 5 and 6:* a temporary task copy of an infobase is rebound (`BindCfg` / `UnbindCfg`) when the task prompt or the architect orders it, one launch with `DESIGNER_BATCH_REPO_BIND_APPROVED=1` and the order quoted in the report (`headless-agent.mdc` §2а, `designer-batch-checks.mdc`). It never serves to get around a lock.
+
 ## Dispatch
 
 | Task | Operation | Doc |

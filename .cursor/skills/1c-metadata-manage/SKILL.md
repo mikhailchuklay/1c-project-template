@@ -81,7 +81,7 @@ Delegate to the **`1c-metadata-manager`** subagent (`.cursor/agents/metadata-man
 | Command interface — edit, validate | [interface-manage.md](docs/interface-manage.md) |
 | Templates/layouts management — add, remove | [template-manage.md](docs/template-manage.md) |
 | Help pages — add, manage | [help-manage.md](docs/help-manage.md) |
-| SSL/BSP subsystems patterns | `standards(name="dev-standards-architecture") §4` + `.cursor/skills/mcp-1c-tools/docs/1c-ssl-mcp.md` |
+| SSL/BSP subsystems patterns | `.cursor/rules/1commerce-bsp-integration-checklists.mdc` + `.cursor/skills/mcp-1c-tools/docs/1c-ssl-mcp.md` |
 | Query writing — compose new queries from scratch | [query-writing.md](docs/query-writing.md) |
 | Query optimization | [query-optimization.md](docs/query-optimization.md) |
 | Web publishing — publish, unpublish, status, smoke test | [web-manage.md](docs/web-manage.md) |

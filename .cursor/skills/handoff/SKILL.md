@@ -102,7 +102,7 @@ Follow `.cursor/rules/extension-workspace.mdc → Handoff and resume`: recheck t
 ## After writing
 
 1. Tell the user the absolute path of the created file and its line count.
-2. If the session produced corrections / facts that may qualify for `memory.md` or `1c-templates-mcp` (`remember`) under `AGENTS.md → Project memory`, **list them separately** as candidates for long-term memory. Do not save automatically (`memory.md` is strict, `remember` is targeted).
+2. If the session produced corrections / facts that may qualify for `memory.md` or `1c-templates-mcp` (`remember`) under `AGENTS.md → Project memory`, save the **user's corrections, rejected approaches and standing conditions** right away if they are not saved yet (`project-memory.mdc` → Correction-capture), and **list the remaining facts separately** as candidates without saving them (`memory.md` is strict, `remember` is targeted).
 
 ## Boundaries
 

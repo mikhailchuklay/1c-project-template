@@ -39,7 +39,7 @@ Write it with `jira_add_comment` without asking, then show the posted text in th
 
 No secrets (passwords, tokens, connection strings with credentials). One comment per milestone; do not post a comment that repeats the previous one.
 
-**Issue linked to an Omnidesk ticket** (обращение) and the `omnidesk` server is in the session → write this as an internal note in the ticket by `.cursor/skills/omnidesk-correspondence/SKILL.md` instead: the note reaches the Jira issue automatically, so a Jira comment would duplicate it. Worklog and attachments (Steps 3–4) stay here.
+**Issue linked to an Omnidesk ticket** (обращение) and the `omnidesk` server is in the session → write this as an internal note in the ticket by `.cursor/skills/omnidesk-correspondence/SKILL.md` instead: the note reaches the Jira issue automatically, so a Jira comment would duplicate it. No Omnidesk login for this session (a headless agent whose prompt names none) → no note is possible, so write the Jira comment here as usual. Worklog and attachments (Steps 3–4) stay here.
 
 ## Step 3 — worklog (ask, then write)
 

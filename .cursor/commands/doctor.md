@@ -28,10 +28,11 @@ After the table, list only actionable fixes. Secret values from `.dev.env` appea
 3. Check that `USER-RULES.md` and `memory.md` exist at the project root. Check `LLM-RULES.md` too, but report a missing `LLM-RULES.md` as **WARN**, not FAIL — older installs predate it; it is placed by `/updaterules` or created by the first `/evolve` write.
 4. If `.ai-rules.json` exists, read it and verify:
    - the `tools` array contains the current tool ID. In a project created from `1c-project-template` it lists `cursor`; DSH is connected separately by `tools/dsh-setup.py`, so its absence from the array is not a finding;
-   - every key in `files` points to an existing file relative to the project root;
+   - every key in `files` points to an existing file relative to the project root (a file the template has removed on purpose — `CHANGELOG-TEMPLATE.md` — is not a finding);
    - the rules directory referenced by the installed `AGENTS.md` exists.
 5. If `.ai-rules.json` is missing:
-   - in an installed project, report **FAIL** and recommend `/updaterules`;
+   - in a project created from `1c-project-template` — **WARN**, not FAIL: `/updaterules` does not create this file; check `.rules-template-sync.json` instead (the template commit the rules came from) and copy `.ai-rules.json` from the template once, for the update-check date;
+   - in any other installed project, report **FAIL** and recommend `/updaterules`;
    - in the source repository of `1c-rules`, report **WARN** and continue with source-layout checks.
 6. Verify that the current tool has the files it can actually load:
    - DSH (`dsh`): the template connects it through `tools/dsh-setup.py` (`docs/dev-environment.md`) — check the `.dsh/skills` link to `.cursor/skills`, the `dsh-setup` block in `.dev.env` and the generated `.mcp.json`. Something is missing → **WARN**, rerun the script. The vendor layout `.dsh/rules-1c/` is not used here;
@@ -71,6 +72,7 @@ and report its output: every `ERRORS` line → **FAIL**, every `WARNINGS` line �
 3. If present, verify that critical fields are non-empty:
    - `PLATFORM_PATH`;
    - `INFOBASE_PATH`;
+   - `INFOBASE_ROLE` when `INFOBASE_PATH` is set — without it every template tool refuses; run `tools/dev-env-check.sh` and quote its verdict;
    - `EXPORT_PATH` when the repository root is not the configuration source directory;
    - `PLATFORM_VERSION` when platform-version-specific docs or checks are needed.
 
@@ -104,7 +106,7 @@ Check MCP at two levels:
 
 Pass criterion: required MCP tools for the expected 1C workflow are visible in the current session. HTTP-only availability is **WARN** because the agent still cannot call the tools until the client reconnects.
 
-When **no** 1C MCP tools are visible and `.dev.env` `SUPPORT_KEY` is empty and `integrations.mcp.mode` is not `external`, add the same MCP-effectiveness reminder as after install / `/updaterules` / `/checkupdates` (https://vibecoding1c.ru/mcp_server). This is **WARN**, not FAIL — the ruleset has graceful fallbacks. If the key or an external install is present but tools are still missing, report **WARN** with `/installmcp` or a client restart, without the purchase page.
+When **no** 1C MCP tools are visible and `.dev.env` `SUPPORT_KEY` is empty and `integrations.mcp.mode` is not `external`, add one line: «MCP не подключены: серверы 1commerce — `https://mcp.1commerce.ru/…`, адреса в `.cursor/mcp.json`; проверка — `/checkmcp`, затем перезапуск клиента». This is **WARN**, not FAIL — the ruleset has graceful fallbacks. If the key or an external install is present but tools are still missing, report **WARN** with `/installmcp` or a client restart, without the purchase page.
 
 ## Check 6. Active rules suitability
 

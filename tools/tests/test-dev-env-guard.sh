@@ -126,6 +126,14 @@ expect_tool dev-env-check-repo-http 0 "http(s)-прокси" -- bash tools/dev-e
 # Корректный dev-проект: всё проходит, проверка молчит.
 set_env "INFOBASE_ROLE=dev;INFOBASE_PUBLISH_URL=http://localhost:8314/app-dev/;INFOBASE_DATA_MCP_URL=http://localhost:8314/app-dev/hs/mcp;REPOSITORY_PATH=tcp://srv-1c/app"
 expect_tool designer-batch-dev-load 0 "-" -- bash "$DB" --dry-run -- /LoadConfigFromFiles /tmp/x -Extension Расш1
+expect_tool deploy-extension-server-base 2 "только с файловой базой" -- bash tools/deploy-extension.sh --full
+# Выгрузка изменений относительно внешнего файла версий: пустой каталог допустим, остальное — отказ.
+mkdir -p "$WORK/base" "$WORK/delta" "$WORK/busy"
+touch "$WORK/base/ConfigDumpInfo.xml" "$WORK/busy/x.xml"
+expect_tool designer-batch-delta-empty-dir 0 "-" -- bash "$DB" --dry-run -- /DumpConfigToFiles "$WORK/delta" -update -configDumpInfoForChanges "$WORK/base/ConfigDumpInfo.xml"
+expect_tool designer-batch-delta-busy-dir 2 "не пуст" -- bash "$DB" --dry-run -- /DumpConfigToFiles "$WORK/busy" -update -configDumpInfoForChanges "$WORK/base/ConfigDumpInfo.xml"
+expect_tool designer-batch-delta-no-baseline 2 "нет файла версии" -- bash "$DB" --dry-run -- /DumpConfigToFiles "$WORK/delta" -update -configDumpInfoForChanges "$WORK/base/нет.xml"
+expect_tool designer-batch-update-empty-dir 2 "требует полной выгрузки" -- bash "$DB" --dry-run -- /DumpConfigToFiles "$WORK/delta" -update
 out="$(cd "$PROJ" && bash "$DB" --dry-run -- /CheckModules -Extension Расш1 -Server 2>&1)"
 if [[ "$out" == *dev-env-guard* ]]; then bad designer-batch-dev-quiet "проверка не молчит: $out"; else ok "tool:designer-batch-dev-quiet"; fi
 expect_tool dev-env-check-ok 0 "Итог: OK" -- bash tools/dev-env-check.sh

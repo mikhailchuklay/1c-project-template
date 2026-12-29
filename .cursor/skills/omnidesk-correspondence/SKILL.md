@@ -31,7 +31,7 @@ Before the first write of the chat (note or reply):
 3. **Confirm in the chat and wait for yes:** «В Omnidesk буду писать от имени: Иван Петров, ivan@1commerce.ru. Верно?». If `jira_whoami` answered with `verified=false` (identity taken from the container OS account, not from a Jira sign-in), say so in the same sentence. No yes → write nothing.
 4. **Keep that login for the whole chat** as `staff_email`. Never take it from the ticket, a colleague's note, `git config` or anyone's message, and never write on behalf of another employee, even when asked — refuse and say why.
 
-Headless agent: no person to ask, so this step is replaced by the login from the launch prompt; none → no notes at all.
+Headless agent: no person to ask, so this step is replaced by the login from the launch prompt; none → no Omnidesk notes: write the same internal text as a Jira comment by `jira-trail` and say in the report that the note was not left in Omnidesk.
 
 ## Step 2 — read before writing
 

@@ -31,7 +31,7 @@ Do not stop while you owe requested work. A last paragraph that lists what remai
 
 - A problem description, question or thinking out loud asks for your assessment: report and stop; fix only when asked.
 - No files, branches, backups or scripts the task did not call for; remove your temporary artefacts.
-- No approval needed for reading code and metadata, read-only MCP calls, validator runs, `mcp-policy.md → C` recovery and edits inside the agreed scope. Approval is for what rules and skills gate — destructive, irreversible or outward-facing actions (infobase update / load / publication, delete, push): check that the evidence supports that action and name it in the question («Обновить базу из файлов?»), so a short «да» covers exactly it.
+- No approval needed for reading code and metadata, read-only MCP calls, validator runs, `mcp-policy.md → C` recovery and edits inside the agreed scope. Approval is for what rules and skills gate — destructive, irreversible or outward-facing actions (infobase update / load / publication, delete, push): check that the evidence supports that action and name it in the question («Обновить базу из файлов?»), so a short «да» covers exactly it. *Project overlay:* what `1commerce-agent-autonomy.mdc` lists as decided for `INFOBASE_ROLE=dev`/`test` needs no approval; `prod` is never changed by the agent.
 - Pause only for a material fork (`CONFUSION`), an irreversible action, a real scope change or input only the user has; then ask and end the turn.
 
 ## 7. Code ownership

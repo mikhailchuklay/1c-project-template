@@ -58,6 +58,8 @@ For `/installtools status`, report these states and stop here: no questions, pol
 
 Show all tools from the catalog with status, the one-line purpose, recommendation, and standalone command. Keep the MCP bundle first even when it is already installed. Distinguish memory tools that are connected now from installed providers awaiting startup or client restart. For tools without a `TOOL_*` setting (including Atlassian MCP and OfficeCLI), show policy as `not configured` rather than inventing a key.
 
+*Project overlay:* 1commerce projects use the shared servers `https://mcp.1commerce.ru/…` already listed in `.cursor/mcp.json`; do not ask about the vendor bundle there — check the connection with `/checkmcp`. The question below is only for a project outside that network.
+
 If the 1C MCP bundle is not clearly installed and at least one of its providers is permitted, ask first:
 
 > Have you purchased the 1C MCP server bundle, and should I install it now with `/installmcp`?

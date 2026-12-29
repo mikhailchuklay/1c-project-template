@@ -395,14 +395,21 @@ check_batch "${BATCH[@]}"
 # Известная ловушка: частичная (-listFile) или инкрементальная (-update) выгрузка
 # в каталог без полной выгрузки падает с ошибкой «объект метаданных не существует».
 if [[ "$CMD" == /dumpconfigtofiles ]]; then
-	dump_dir=""; partial=0
+	dump_dir=""; partial=0; baseline=""
 	for i in "${!BATCH[@]}"; do
 		case "${BATCH[$i],,}" in
 			/dumpconfigtofiles) dump_dir="${BATCH[$((i + 1))]:-}" ;;
 			-listfile|-update) partial=1 ;;
+			-configdumpinfoforchanges) baseline="${BATCH[$((i + 1))]:-}" ;;
 		esac
 	done
-	if ((partial)) && [[ ! -f "${dump_dir}/ConfigDumpInfo.xml" ]]; then
+	if [[ -n "$baseline" ]]; then
+		# Дельта относительно внешнего ConfigDumpInfo.xml идёт в пустой каталог (config-sync-contract.mdc).
+		[[ -f "$baseline" ]] || refuse "-configDumpInfoForChanges: нет файла версии ${baseline}"
+		if [[ -d "$dump_dir" && -n "$(ls -A -- "$dump_dir")" ]]; then
+			refuse "-configDumpInfoForChanges выгружает изменения в пустой каталог, а ${dump_dir} не пуст."
+		fi
+	elif ((partial)) && [[ ! -f "${dump_dir}/ConfigDumpInfo.xml" ]]; then
 		refuse "частичная выгрузка (-listFile/-update) требует полной выгрузки в том же каталоге: нет ${dump_dir}/ConfigDumpInfo.xml. Сначала полная /DumpConfigToFiles в этот каталог."
 	fi
 fi

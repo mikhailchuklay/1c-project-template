@@ -67,7 +67,7 @@ Prefer **one extension per functional area**. Do not duplicate interceptors on t
 
 1. **`&После`** — preferred for additive behaviour without touching the original body.
 2. **`&Перед`** — when preconditions or early exit are needed before the original runs.
-3. **`&ИзменениеИКонтроль`** — only when the method body must be modified; markers and `ПродолжитьВызов()` mandatory.
+3. **`&ИзменениеИКонтроль`** — only when the method body must be modified; `#Вставка` / `#Удаление` markers are mandatory, `ПродолжитьВызов()` is **not** used.
 4. **Platform `&Вместо` / full replacement** — **last resort**; highest merge risk on base-configuration update.
 
 ### Atomicity criterion

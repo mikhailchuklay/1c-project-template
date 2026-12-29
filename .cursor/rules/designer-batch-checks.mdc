@@ -74,7 +74,7 @@ Invariant in every environment: a `1cv8` / `1cv8c` process the agent starts neve
 | Linux with X | `tools/designer-batch.sh` — runs under `xvfb-run -a` or its own `Xvfb`; the session `DISPLAY` is never used |
 | Linux without X | `ibcmd` / `vrunner` (under `xvfb-run -a`); no virtual display → no Designer |
 
-`/DisableStartupDialogs /DisableStartupMessages /Out /DumpResult` and a timeout are mandatory on every launch. Prefer `ibcmd` (no display at all; `tools/deploy-extension.sh`) → `vrunner` → the wrapper. A hand-built `1cv8 DESIGNER …` line without the wrapper is forbidden.
+`/DisableStartupDialogs /DisableStartupMessages /Out /DumpResult` and a timeout are mandatory on every launch. Tool choice — the table in `1c-metadata-manage/docs/db-manage.md`: file infobase → `ibcmd` (`tools/deploy-extension.sh`), server infobase → `vrunner`, what neither covers → the wrapper. A hand-built `1cv8 DESIGNER …` line without the wrapper is forbidden.
 
 **Known trap — partial dump.** `/DumpConfigToFiles <dir> -listFile <list>` (and `-update`) works only on top of a full dump in the same `<dir>` (`ConfigDumpInfo.xml` present). Into an empty directory it fails with "объект метаданных не существует" — and, without the flags above, as a modal box. Make the full dump first; the wrapper refuses the partial one otherwise.
 
@@ -98,7 +98,7 @@ tools/designer-batch.sh -- /ConfigurationRepositoryUnLock -Extension "$EXTENSION
 - **Never pass `/ConfigurationRepositoryF|N|P` in the arguments** — separate or glued (`/ConfigurationRepositoryF"…"`). The wrapper refuses them (exit 2) exactly like `/N` / `/P` of the infobase; gluing a key to dodge the check is a bypass, not a workaround — report the tool gap instead.
 - Repository administration (`Create`, `AddUser`, `CopyUsers`, `OptimizeData`) and unknown `/ConfigurationRepository…` commands are refused: Devbox MCP `storage_*` or the repository owner.
 - **`BindCfg` / `UnbindCfg` need the architect's consent** (`1c-repository-manage` invariants 5–6: unbinding dodges locks, binding with `-forceReplaceCfg` replaces the base's configuration). Without `DESIGNER_BATCH_REPO_BIND_APPROVED=1` in the launch environment the wrapper refuses them (exit 2); a value in `.dev.env` does not count. A headless agent asks through `agent-state question` with the reason, unless the task prompt already orders the rebind (e.g. a temp copy rebound as the agent's repository user); then it sets the variable for that one launch and quotes the order in the report. A lock conflict is never a reason to unbind.
-- An extension kept in its own repository: `REPOSITORY_PATH` is that repository and every command carries `-Extension <name>`. What a headless agent may do in a repository (explicit object lists, no force, no bind/unbind) — `headless-agent.mdc` §2а and the `1c-repository-manage` skill.
+- An extension kept in its own repository: `REPOSITORY_PATH` is that repository and every command carries `-Extension <name>`. What a headless agent may do in a repository (explicit object lists, no force, bind/unbind only on the architect's order) — `headless-agent.mdc` §2а and the `1c-repository-manage` skill.
 - Lock/UnLock/Commit logs echo object names; the classifier ignores qualified names, so a clean lock of `ОбщийМакет.Расш1К_ЗвукОшибки` is not a failure. The verdict is still all three signals.
 
 Kill **only the PID this run started**; never blanket-kill `1cv8` (canon — `.cursor/commands/update1cbase.md → Update retry loop`, step 2).

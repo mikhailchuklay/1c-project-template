@@ -8,7 +8,7 @@ To connect already installed servers and memory to a new repository, use `/setup
 
 Load `.cursor/rules/mcp-deployment.mdc`. Use recorded full client URLs in every deployment mode, including custom local ports and shared Debian/Ubuntu hosts. Remote services require no local Docker/Desktop/WSL. Docker inspection/start runs only against the verified owning host/context; without that access report container state as unverified and continue client endpoint checks. Never allocate new ports during diagnosis of an existing service. Catalog ports are only candidates when no installation mapping exists, never replacements for custom managed endpoints. A proxy's client port need not equal the container's published host port.
 
-This command checks that all MCP servers from the project catalog (*Target server catalog* below, rendered on installation into the active tool config such as `.cursor/mcp.json` / `.mcp.json` / `.kilo/kilo.json` / `opencode.json` / `.codex/config.toml` / `.qwen/settings.json` / `.kimi-code/mcp.json` / `.zcode/config.json` under `mcp.servers` / `mimocode.json` under `mcp`) are actually available in the current session, and helps start or install missing ones. Config file, top-level key and per-server shape per client — including the Kilo legacy `.kilocode/mcp.json` warning and the OpenCode `onec-` key rule — are owned by `/installmcp` → *Step 7. Per-client MCP config*; `install.ps1` renders the same placement. This command only reads those files.
+This command checks that all MCP servers from the project catalog (*Target server catalog* below, rendered on installation into the active tool config such as `.cursor/mcp.json` / `.mcp.json` / `.kilo/kilo.json` / `opencode.json` / `.codex/config.toml` / `.qwen/settings.json` / `.kimi-code/mcp.json` / `.zcode/config.json` under `mcp.servers` / `mimocode.json` under `mcp`) are actually available in the current session, and helps start or install missing ones. Config file, top-level key and per-server shape per client — including the Kilo legacy `.kilocode/mcp.json` warning and the OpenCode `onec-` key rule — are owned by `/installmcp` → *Step 7. Per-client MCP config*; This command only reads those files.
 
 **External MCP installation (INSTALL.md, режим 3).** If `.ai-rules.json` has `integrations.mcp.mode = "external"` (or the env `BASESAI_MCP_GLOBAL_ROOT` points at a folder with `install.manifest.json`), the server set, ids, urls, and ports come from the **actual install artifacts**, not from the catalog or the default table below: read `install.manifest.json`, resolve paths via its `artifacts` / `consumers` / `resolution` contract (legacy manifest without `schema_version` → schema-v1 defaults: registry at `<GLOBAL_ROOT>/projects.registry.json`, global servers in `%USERPROFILE%/.cursor/mcp.json`, project servers in `<path_code>/.cursor/mcp.json`), then merge global + project `mcpServers` (project keys win on duplicate id). Client ports are parsed **only from each server's full URL**, preserving its host, scheme and path; Docker container names come from the registry's project row (`containers.*`). The `mcp:install_forme` section of `USER-RULES.md` holds the rendered tables as a convenient cache. Managed installs likewise retain actual endpoints; the catalog is only a source of default candidates.
 
@@ -39,7 +39,7 @@ The source of truth for images, ports, and environment variables is [docs.onerpa
 
 > In **external** mode the ports differ from this table by design (per-project port blocks like 8200/8206; versioned Help/SSL keys like `1c-docs-mcp-8-3-27`, `1c-ssl-mcp-3-1-11` with their own host ports). Match servers by id prefix (`1c-docs-mcp` / `1C-docs-mcp`, `1c-ssl-mcp`, `1c-code-metadata-mcp`, `1c-graph-metadata-mcp`, …) and always probe the url from the resolved mcp.json, not the port column above.
 
-> `1c-data-mcp` is **not** a docker container — it is an HTTP service (`hs/mcp`) published on the project's infobase. The 1c-rules installer derives its URL from `INFOBASE_PUBLISH_URL` in `.dev.env`: `<INFOBASE_PUBLISH_URL_BASE>/hs/mcp` (trailing `/` and trailing locale segment like `/ru/`, `/en/` are stripped). Docker / `docker ps` / `docker run` steps in this file do not apply to it — instead, verify that the HTTP service `mcp` is published on the infobase and that the URL responds. If `INFOBASE_PUBLISH_URL` is empty when the installer runs, the MCP config will contain the literal placeholder `{INFOBASE_PUBLISH_URL}/hs/mcp` — fill in `.dev.env` and re-run `install.ps1 update` (or edit the MCP config manually).
+> `1c-data-mcp` is **not** a docker container — it is an HTTP service (`hs/mcp`) published on the project's infobase. Its address is `INFOBASE_DATA_MCP_URL` from `.dev.env`, else `<INFOBASE_PUBLISH_URL>/hs/mcp` (trailing `/` and trailing locale segment like `/ru/`, `/en/` are stripped); `TOOL_DATA=off` — skip the check. Docker / `docker ps` / `docker run` steps in this file do not apply to it — instead, verify that the HTTP service `mcp` is published on the infobase and that the URL responds. If `.cursor/mcp.json` still contains the literal placeholder `{INFOBASE_PUBLISH_URL}/hs/mcp`, replace it with the real address by hand and restart the client; there is no installer in this template. Without native tools the same service is called through `tools/dev-standalone/Invoke-DataMcp.ps1`.
 >
 > **Authentication.** Cursor's MCP client does not send an `Authorization` header to `/hs/mcp`, so native tools appear only when the endpoint answers without a password. Two publications differ:
 >
@@ -59,7 +59,7 @@ The source of truth for images, ports, and environment variables is [docs.onerpa
 > </point>
 > ```
 >
-> `MCPUser` must exist in the infobase, have an empty password, and own a role that grants `Use` for the `mcp` HTTP service object plus `Read` for the metadata objects it touches. After editing `default.vrd`, restart the web server (`apachectl restart` / `systemctl restart httpd|apache2`). The 1c-rules installer probes this URL automatically right after rendering the MCP config and surfaces a warning when it sees 401 / 403.
+> `MCPUser` must exist in the infobase, have an empty password, and own a role that grants `Use` for the `mcp` HTTP service object plus `Read` for the metadata objects it touches. After editing `default.vrd`, restart the web server (`apachectl restart` / `systemctl restart httpd|apache2`). Answers 401 / 403 are explained by the check script below.
 
 ## Algorithm
 
@@ -135,9 +135,11 @@ foreach ($s in $servers) {
 
 Any HTTP response (even `405`/`400`/`406`) proves HTTP reachability — status **HTTP_OK**, not container identity or MCP readiness (a proxy can respond). Report auth/path failures separately. Full timeout / `Connection refused` means **HTTP_DOWN** from this client, not proof that the remote host port is free.
 
-For `1c-data-mcp` (HTTP service on the infobase, no docker container), check the URL rendered by the installer into the active client's MCP config:
+For `1c-data-mcp` (HTTP service on the infobase, no docker container), check the address from `.dev.env` (`tools/dev-env-check.sh` first: it refuses a production address):
 
 ```powershell
+$dataMcpUrl = (Select-String -Path '.dev.env' -Pattern '^INFOBASE_DATA_MCP_URL=(\S+)' |
+    Select-Object -First 1).Matches.Groups[1].Value
 $infobasePublishUrl = (Select-String -Path '.dev.env' -Pattern '^INFOBASE_PUBLISH_URL=(.+)$' |
     Select-Object -First 1).Matches.Groups[1].Value.Trim().TrimEnd('/')
 # Strip trailing locale segment (/ru, /en, /uk, …) — mirrors the installer.
@@ -147,10 +149,10 @@ if ($infobasePublishUrl -match '/([a-z]{2,3})$' -and
       'no','da','nl','pt','el','az','hy','mn','mk','th','ko','ar','he') -contains $Matches[1]) {
     $infobasePublishUrl = $infobasePublishUrl.Substring(0, $infobasePublishUrl.LastIndexOf('/'))
 }
-if (-not $infobasePublishUrl) {
-    Write-Host '1c-data-mcp                — INFOBASE_PUBLISH_URL пуст в .dev.env; пропустите проверку'
+if (-not $dataMcpUrl -and -not $infobasePublishUrl) {
+    Write-Host '1c-data-mcp                — INFOBASE_DATA_MCP_URL и INFOBASE_PUBLISH_URL пусты в .dev.env; пропустите проверку'
 } else {
-    $url = "$infobasePublishUrl/hs/mcp"
+    $url = if ($dataMcpUrl) { $dataMcpUrl } else { "$infobasePublishUrl/hs/mcp" }
     try {
         $r = Invoke-WebRequest -Uri $url -Method Get -TimeoutSec 3 -UseBasicParsing -ErrorAction Stop
         $code = [int]$r.StatusCode

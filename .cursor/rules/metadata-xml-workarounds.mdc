@@ -98,13 +98,15 @@ platform **8.5.1** gives diagnostics where **8.3.27** stays silent — prefer 8.
 - **Rights on non-securable objects → infinite hang.** A role granting rights on `CommonModule`
   (or `Enum`, `DefinedType`, `EventSubscription`, `ScheduledJob`, `StyleItem`, `Language`, `Role`)
   sends `/LoadConfigFromFiles` into an infinite CPU loop — no error, empty `/Out`. Caught by
-  `role-validate` / `cfe-validate` check 14.
+  `role-validate` / `cfe-validate` check 22.
 - **Exchange-plan content must be data objects only.** `DataProcessor`, `Subsystem`, `Role`,
-  `HTTPService` in `ExchangePlans/*/Ext/Content.xml` fail the load. Caught by `cfe-validate` check 15.
-- **`DefinedType` / type sets are forbidden in extensions** — a resource/attribute cannot reference a
-  `DefinedType` («использование наборов типов и определяемых типов в расширении недопустимо»). Use
-  concrete types; if that names base-config objects, keep the object in the adapter layer (name it
-  `<prefix>_<CONF>_*`), not in a "portable core".
+  `HTTPService` in `ExchangePlans/*/Ext/Content.xml` fail the load. Caught by `cfe-validate` check 23.
+- **`DefinedType` in extensions is limited** (measured on 8.3.24–8.3.27, `cfe-validate` check 19). An own
+  `DefinedType` whose composition names objects outside the extension does not load on any version. An
+  adopted one with such a composition works from 8.3.25 in attributes of adopted objects and in form
+  attributes, but in attributes / dimensions of **own** objects and own constants gives «Недопустимый тип».
+  There use concrete types; if that names base-config objects, keep the object in the adapter layer (name
+  it `<prefix>_<CONF>_*`), not in a "portable core".
 - **HTTP-service rights are per-Method** (`HTTPService.X.URLTemplate.Y.Method.Z`), not on the service
   object — a `Use` on the bare service is silently dropped.
 - **You cannot borrow-and-extend a typical HTTP service** (add `URLTemplate` children to an adopted
@@ -112,8 +114,8 @@ platform **8.5.1** gives diagnostics where **8.3.27** stays silent — prefer 8.
   `RootURL` instead.
 - **`-listFile` / `-partial` does not create new objects** — only updates existing ones («Неизвестный
   объект метаданных»). Add new objects with a full directory `/LoadConfigFromFiles` or a `.cfe`.
-- **XML format version must be uniform** across the extension (all files `version="2.21"`, matching a
-  platform dump) — a mismatch aborts the load («Версия формата загружаемого файла отличается…»).
+- **XML format version must be uniform** across the extension (all files carry the version of its `Configuration.xml`;
+  never raise or lower it — `platform-versions.mdc`) — a mismatch aborts the load («Версия формата загружаемого файла отличается…»).
 - **`ConfigDumpInfo.xml` is not required for load** — a hand-written / out-of-sync one is best deleted
   (the platform regenerates it on dump).
 - **Diagnosis rule:** a load that runs >2 min with the `1cv8` process burning CPU is a bad-metadata

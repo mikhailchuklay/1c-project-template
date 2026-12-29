@@ -8,7 +8,8 @@ BSL Language Server там, где такая диагностика есть; �
 Блокируют (ERROR):
   LineLength                    строка модуля длиннее 120 символов (стандарт 456);
   UsingGoto                     оператор Перейти (547);
-  CommentedCode                 закомментированный фрагмент кода (456);
+  CommentedCode                 закомментированный фрагмент кода (456); типовой код между метками изменения
+                                «// +++ …» и «// --- …» не считается (dev-standards-change-markers.mdc);
   PublicMethodsDescription      у экспортной процедуры или функции нет описания (453);
   MissingCodeTryCatchEx         в блоке Исключение нет кода (499);
   ExecuteExternalCode           Выполнить / Вычислить в серверном коде без УстановитьБезопасныйРежим(Истина)
@@ -128,6 +129,7 @@ COMMENTED_CODE_RE = re.compile(
     r"|(?:КонецПроцедуры|КонецФункции|EndProcedure|EndFunction)"
     r"|[\w.\[\]\"]+\s*=\s*[^=\s].*;"
     r"|[\w.]+\s*\(.*\)\s*;)$", FLAGS)
+MARKER_OPEN_RE, MARKER_CLOSE_RE = re.compile(r"^\s*\+{3}(?!\+)\s*\S"), re.compile(r"^\s*-{3}(?!-)\s*\S")
 SUPPRESS_RE = re.compile(r"check-1c:ignore\b\s*([\w\s,]*?)\s*(?:(?:—|–|-|:)\s*(.*))?$", FLAGS)
 PARAMS_DOC_RE = re.compile(r"^\s*(?:Параметры|Parameters)\s*:", FLAGS | re.M)
 RETURN_DOC_RE = re.compile(r"^\s*(?:Возвращаемое\s+значение|Returns)\s*:", FLAGS | re.M)
@@ -336,12 +338,22 @@ def check_bsl(rel, text, ctx):
                 add("ReadingAttributeFromDatabase", idx, snippet(m.group(0).lstrip(". ")))
 
     # Закомментированный код: одна находка на блок подряд идущих строк-комментариев; описания методов не в счёт.
+    # Внутри пары меток изменения типового кода закомментированный оригинал обязателен; метка без пары ничего не снимает.
+    marked, opened = set(), None
+    for idx, (raw, code, comment, strs) in enumerate(lines):
+        if code.strip() or comment is None:
+            continue
+        if MARKER_OPEN_RE.match(comment):
+            opened = idx
+        elif MARKER_CLOSE_RE.match(comment) and opened is not None:
+            marked.update(range(opened, idx + 1))
+            opened = None
     in_block = False
     for idx, (raw, code, comment, strs) in enumerate(lines):
         if code.strip() or comment is None:
             in_block = False
             continue
-        if idx in doc_lines or SUPPRESS_RE.search(comment):
+        if idx in marked or idx in doc_lines or SUPPRESS_RE.search(comment):
             continue
         if COMMENTED_CODE_RE.match(comment.strip()):
             if not in_block:

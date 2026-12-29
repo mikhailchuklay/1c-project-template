@@ -102,7 +102,7 @@ After wiring: `syntaxcheck` → `check_1c_code` → `review_1c_code`; `trace_imp
 ## Input-based-on
 
 1. **Register in creation menu** — `ssl_search`: «ПриОпределенииОбъектовСКомандамиСозданияНаОсновании» → wire in the appropriate `*Переопределяемый` module discovered by search.
-2. **Custom fill from basis** — `ssl_search`: «СозданиеНаОснованииПереопределяемый»; implement fill logic in manager `ОбработкаЗаполнения` or dedicated procedure per BSP pattern.
+2. **Custom fill from basis** — `ssl_search`: «СозданиеНаОснованииПереопределяемый»; implement fill logic in the **object module** handler `ОбработкаЗаполнения` (the manager module has no such event) or a dedicated procedure per BSP pattern.
 3. **Manager API** — `ssl_search`: «создание на основании менеджер документа» for standard manager methods.
 4. **Related documents UI** — `ssl_search`: «связанные документы форма списка» if the list form should show links.
 5. **Runtime confirm** — `codesearch` for an existing «создание на основании» wiring in a similar document; mirror the pattern.
@@ -129,7 +129,7 @@ Do not duplicate full rules — load companions when editing queries or forms:
 
 | Topic | Load |
 |---|---|
-| `РАЗРЕШЕННЫЕ`, `В()` → join, `Выразить`, query fragments | `dev-standards-architecture.mdc §3 → Queries` |
+| `РАЗРЕШЕННЫЕ` (not in calculations or posting), `В()` / `НЕ В()` → join, `Выразить`, query fragments | `dev-standards-architecture.mdc §3 → Queries` |
 | Form tabs, `{PREFIX}СтраницаСпециальная`, visibility procedure | `forms-add.mdc → Form UX (project-delta)` |
 | Multi-CFE strategy, `&Вместо` last resort | `extension-patterns.mdc → Multi-extension layout` |
 
