@@ -2703,7 +2703,7 @@
     },
     ".cursor/skills/form-ordinary/NOTICE.md": {
       "source": "content/skills/form-ordinary/NOTICE.md",
-      "installedHash": "9177a3ad173db63e03614e35e657994b7f7eefbbfe9e37814367289a29803853",
+      "installedHash": "9500148f8e189da7c234845f588fe0b4d3df0089fa828f4f2c0378d655341bde",
       "owners": [
         "cursor"
       ],
@@ -2711,7 +2711,7 @@
     },
     ".cursor/skills/form-ordinary/SKILL.md": {
       "source": "content/skills/form-ordinary/SKILL.md",
-      "installedHash": "0ac98c09e5a630feb5ae9b6a2bf717049197ad2149212272caeb9a7a85d057cd",
+      "installedHash": "1597f255ad93508fe42b727889e32804b5a7cd6abf463cdfbbcc7ff7cf28500f",
       "owners": [
         "cursor"
       ],
@@ -3318,6 +3318,2099 @@
     ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/index.json": {
       "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/index.json",
       "installedHash": "e3e8bd9bfe22749586c4e63c2dc15d079849a52741add067db0409363dcc81ca",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/АктивироватьЗадачу.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/АктивироватьЗадачу.png",
+      "installedHash": "4b723a215a8b7a4057f4df01e678f857bd241166c292cb072f26f1008e586f34",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/АктивныеПользователи.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/АктивныеПользователи.png",
+      "installedHash": "9e34ed8ef661a4c80df49cb20b9bf08ee1bc4e6bd917e69d31074a2ca5cc0630",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/БизнесПроцесс.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/БизнесПроцесс.png",
+      "installedHash": "5f815813da36f822281ff44f2e1af532260b63c4fabb0dcf5c1d43a02d20a7cb",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/БизнесПроцессОбъект.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/БизнесПроцессОбъект.png",
+      "installedHash": "5f815813da36f822281ff44f2e1af532260b63c4fabb0dcf5c1d43a02d20a7cb",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ВводНаОсновании.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ВводНаОсновании.png",
+      "installedHash": "3027dc3f752bc90ec0f6bfa4795bac81a9611c5b4b1184bea03acad2e3316e5f",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ВидРасчета.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ВидРасчета.png",
+      "installedHash": "f85111d124f94dba76f674f5b5de5613809f5b9836b53985d263a34bd3683756",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ВложеннаяТаблица.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ВложеннаяТаблица.png",
+      "installedHash": "5947277da7a383906265c28ace0903041e4b5601bfcc98d2934a260b5366bcf2",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ВнешнийИсточникДанных.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ВнешнийИсточникДанных.png",
+      "installedHash": "8b0c78dfb75d7069bd906b72f4ba0b351d9dabd73c6517fcf720f3d0316d8673",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ВнешнийИсточникДанныхКуб.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ВнешнийИсточникДанныхКуб.png",
+      "installedHash": "0b1725a569eba7785304e2d4c930fdd1b1dd92088f7bc0e43b93686ed0505019",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ВнешнийИсточникДанныхКубТаблицаИзмерения.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ВнешнийИсточникДанныхКубТаблицаИзмерения.png",
+      "installedHash": "b9439ec0ed1cad168977d67970941877d7af35027f5564b391127be1b267f384",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ВнешнийИсточникДанныхТаблица.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ВнешнийИсточникДанныхТаблица.png",
+      "installedHash": "b65036a3b6747c39ea09b065675997bd3602f660ed9ed79a635c4015cae09d0e",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ВнешнийИсточникДанныхФункция.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ВнешнийИсточникДанныхФункция.png",
+      "installedHash": "21bc6232f083f780dcb202df333ce1eb83afda728d6b560435c1ab33ccba6628",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ВнешнийПользовательСистемыВзаимодействия.svg": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ВнешнийПользовательСистемыВзаимодействия.svg",
+      "installedHash": "e0544dab0c63229310b02ebc9bc78945cda6cb80b1858b22ce224f4c352e388e",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ВосстановитьЗначения.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ВосстановитьЗначения.png",
+      "installedHash": "b23ab967498b53b4f1cca86957e713bd87285d778c75cb7a6478df1748153f5c",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Вперед.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Вперед.png",
+      "installedHash": "f39bc904327568dba90ca280f5434800d14ecba84833c9b1af7db94ead77327c",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ВыборКомпоновкиДанных.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ВыборКомпоновкиДанных.png",
+      "installedHash": "4a50337e034391ad5545844b02011ed493775bdfa1bfd8b5b3ebdd95fc5918d3",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ВыборКомпоновкиДанныхНедоступный.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ВыборКомпоновкиДанныхНедоступный.png",
+      "installedHash": "a72bd2c995f00181be7ec7d64f05b3c9755f5ad234d2e4dfd388732d00218553",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Выбрать.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Выбрать.png",
+      "installedHash": "a423e4d2b3224e283b16a64f4e0c6e9eb00dc75befc224c5b809d8d5c24ee680",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ВыбратьВерхнийУровень.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ВыбратьВерхнийУровень.png",
+      "installedHash": "c9049471485f815fdb407b2faef13955bef52fe42dc9abbe8c57889981a28aeb",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ВыбратьЗначение.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ВыбратьЗначение.png",
+      "installedHash": "b89821194424d33be99721d4b4a716568e4f6c262f8c9f71a4c66515cd00454b",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ВыбратьИзСписка.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ВыбратьИзСписка.png",
+      "installedHash": "b89821194424d33be99721d4b4a716568e4f6c262f8c9f71a4c66515cd00454b",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ВыбратьТип.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ВыбратьТип.png",
+      "installedHash": "dc7badb2febac18a17f529521ca3e53f2e29d46cedca2f4ab9a59abefbca65b9",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ВывестиСписок.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ВывестиСписок.png",
+      "installedHash": "f768330ce87c0b21d7d30458f64233dcefb2862fbb48e33bca62c9a1262e5e69",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ВыполнитьЗадачу.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ВыполнитьЗадачу.png",
+      "installedHash": "6a9feb7887b331d2f218db1ad58ecfecea03ca2c9cb2c6bb9b7d4878baa94479",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ГеографическаяСхема.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ГеографическаяСхема.png",
+      "installedHash": "f34c6574ae8c4da3a3a62aa19d77d260fe3c98d45234fe50af474b13ed9eaeae",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ГрафическаяСхема.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ГрафическаяСхема.png",
+      "installedHash": "c8a47c613974774b7cf0614a9545f66e82c0e92bff086afe7a77534fb06d42b4",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ГрупповоеОбсуждение.svg": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ГрупповоеОбсуждение.svg",
+      "installedHash": "39d9c376564a182d5f823cda503b40f17cd19652470ad9f2bd865f3d74859e97",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Дебет.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Дебет.png",
+      "installedHash": "847593bcb70aeb217d7eb33cc9d61851a3688e275d1d28191619fe50dfd465ee",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ДебетКредит.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ДебетКредит.png",
+      "installedHash": "6a03d1c4e0f698c2f2121c2d4aeab3fc0d7d78cf858f158690ee4999997ee943",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Дендрограмма.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Дендрограмма.png",
+      "installedHash": "9c8e369240ad6bc1810aae00cafb41c7456774f1d8ed5d783b6d67b5281b4a59",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Диаграмма.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Диаграмма.png",
+      "installedHash": "7c7cfb6592f2b62a7db4595682aa1f7e101f9d5f85e71b5d40ffaa0ec13bbf1f",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ДиаграммаГанта.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ДиаграммаГанта.png",
+      "installedHash": "f4e8bd9530b9a24cb43e700ee4501e3f519ae9025f38f723ee498540e496929c",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ДиалогВопрос.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ДиалогВопрос.png",
+      "installedHash": "95f47c1e679db89eefbbd6585f16e976cf8739faa137b4b70da5960206b5c5f7",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ДиалогВосклицание.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ДиалогВосклицание.png",
+      "installedHash": "793a7288e75298fca00c5b2b312d853edc608501fea7a1f7fd9a45acb55b33ca",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ДиалогИнформация.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ДиалогИнформация.png",
+      "installedHash": "c1f15728fc38b852b4d940bfeb3426214cff7b2b196e69a68d88fededbac98ae",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ДиалогСтоп.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ДиалогСтоп.png",
+      "installedHash": "486aef048244693c16c11b5c14b623deb91ea6d044dd2eb5d6dddf1d649792b1",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ДобавитьВИзбранное.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ДобавитьВИзбранное.png",
+      "installedHash": "0aeccd553438248f643527fa1c03deeb8bb17ad4d2272bc62de8d93dba5e1295",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ДобавитьЭлементСписка.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ДобавитьЭлементСписка.png",
+      "installedHash": "650d232ad2fa8c05592a1d3bc453fac476064ec449763cd2e6add954f582d055",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Документ.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Документ.png",
+      "installedHash": "c2610c766f49dc673af012a329a598ce6775e59896b383bd40b223e355584a36",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ДокументОбъект.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ДокументОбъект.png",
+      "installedHash": "c2610c766f49dc673af012a329a598ce6775e59896b383bd40b223e355584a36",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ЖурналДокументов.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ЖурналДокументов.png",
+      "installedHash": "991f008a43e91cda32924cb473ce8f81ac0e3bf29a915be75d1669f05ed45814",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ЖурналРегистрации.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ЖурналРегистрации.png",
+      "installedHash": "d9789cc244717affa2a3c5e27ae01068d3d7f63f8d56ba0420c8c8507928b00b",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ЖурналРегистрацииПоПользователю.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ЖурналРегистрацииПоПользователю.png",
+      "installedHash": "8233de45742ce3e8203680c6dd2d6ae6b5062be88a78b8fe02ed4020906b91f1",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ЗагрузитьНастройкиОтчета.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ЗагрузитьНастройкиОтчета.png",
+      "installedHash": "a3f653bbddeb55f37af1fe49cc93ee6443094d66a3756645d68178c0ed86c99f",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Задача.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Задача.png",
+      "installedHash": "98469a441f0539f55061a6cefd267d88258d1ab8813de084a79bb60d76061a6b",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ЗадачаОбъект.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ЗадачаОбъект.png",
+      "installedHash": "98469a441f0539f55061a6cefd267d88258d1ab8813de084a79bb60d76061a6b",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ЗакончитьРедактирование.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ЗакончитьРедактирование.png",
+      "installedHash": "e39f43fea38d414491cad25f9b14ad9aab9bfbf27b969085ce055a1361209ece",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Закрыть.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Закрыть.png",
+      "installedHash": "ac40343bdbc9321bfa7ff9edc2c216ec468952be007b9287c8852d57dcb6617f",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Заменить.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Заменить.png",
+      "installedHash": "9473e19a75483ced5859c4b3c86ea896d6caeba2bd6ee0cac3e7c3e499ee6808",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Записать.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Записать.png",
+      "installedHash": "a101141f788b968f2cde5eb37041ae742616c1cdd3f39ee754931c58ec4bd52e",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ЗаписатьИЗакрыть.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ЗаписатьИЗакрыть.png",
+      "installedHash": "7990f48f6c20457dcd89a515de70bc98153a50723aed9392939554715217714f",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ЗаписатьИзменения.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ЗаписатьИзменения.png",
+      "installedHash": "a9d46d2612871bc1be0e6fd01b35e305ae10104f9bc3c2259e557baaa7eea43b",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ЗатенитьФлажки.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ЗатенитьФлажки.png",
+      "installedHash": "766770aafbc23d67fb12b43e80cb01511554c875138c25cee666ec38ff370c90",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ЗафиксироватьТаблицу.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ЗафиксироватьТаблицу.png",
+      "installedHash": "dded473c06a172e4dcc17dc28586f12af62248bcd7f70879def39f75fddd4596",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ИерархическийПросмотр.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ИерархическийПросмотр.png",
+      "installedHash": "ab5c625c3d41f9ff91118455b692d6be3f74736c6c14aa7362dbbc91f62463ad",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Избранное.svg": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Избранное.svg",
+      "installedHash": "c1530328b80a6f4e90c41adf26ae2972a71f4d30545f6e95d10539b94f2ffdac",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Изменить.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Изменить.png",
+      "installedHash": "a0dd579c69abc97e122b6257790a4b0d4c2a3970a6e6b4aecac97e91e158fa14",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ИзменитьМасштаб.svg": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ИзменитьМасштаб.svg",
+      "installedHash": "881f51110f3e0ae78f1d1308160c258dda382c27ccb6aaa864a4b617cb3db328",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ИзменитьФорму.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ИзменитьФорму.png",
+      "installedHash": "3543c54c320673c1c2a851ce8c685ec201fa58ae1460a6e60a1b74663d62d738",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ИзменитьЭлементСписка.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ИзменитьЭлементСписка.png",
+      "installedHash": "a0dd579c69abc97e122b6257790a4b0d4c2a3970a6e6b4aecac97e91e158fa14",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Измерение.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Измерение.png",
+      "installedHash": "72807dc344ac149549afadfe055bb00eae28cf8f67b30fdf2dad43a0cee33afb",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Информация.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Информация.png",
+      "installedHash": "81bde947fbca0fb5f9c5568846817e88ae012c63e2453ac5b405bf6e74b6e9f2",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/История.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/История.png",
+      "installedHash": "c532f47c693032f3beaec80a4c5ba2d0cfd06f0950b6d11d4c435bd6616bb3a4",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ИсторияДанных.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ИсторияДанных.png",
+      "installedHash": "f43001e7f668425f21cc3450d50865064b4507d8090aadb9d642ddfc29aed674",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ИсторияОтборов.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ИсторияОтборов.png",
+      "installedHash": "a12b8d23bee57b1c57c95d85c2b4dcdb4845c9995965c3e53fd3855c2ac91677",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ИсторияСообщений.svg": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ИсторияСообщений.svg",
+      "installedHash": "ae37778eeefa8d0afa2f6f1f7869050ca418fa7055c93898d804827ed64aeb83",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Календарь.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Календарь.png",
+      "installedHash": "6523a30bbaa0dc30ceab80b2e6807130bdaec4cfea9aa53150c2027402d1f4c5",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Калькулятор.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Калькулятор.png",
+      "installedHash": "5022c13d9ae18f9ec7366612f6f96f101db054b66a4c55666b91a0a3a0276558",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Картинка.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Картинка.png",
+      "installedHash": "81e61b91b584510baee177e161f0f315bb11ba3a37b634622fb2608afbee513e",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/КомандаМенюФункций.svg": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/КомандаМенюФункций.svg",
+      "installedHash": "f62adf7a5a22c2832417f126c0fcaae6839a80d44e8a55da1f923b43a7a1eaa8",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Константа.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Константа.png",
+      "installedHash": "3ac89032287a79e2ceb0d951c29c99a9b1390e5125b2eb487e178c6eebdd3e6c",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторЗапроса.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторЗапроса.png",
+      "installedHash": "21b35474dc8e94c5e9d8b879f3fa41fea5656694435908c6387c7eebad4d736e",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторЗапросаВложенныйЗапрос.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторЗапросаВложенныйЗапрос.png",
+      "installedHash": "a5c45fcf3fba1a9c239dfea2c5343310dcbf22bd2613a8daa2f5dab615477ad3",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторЗапросаВременнаяТаблица.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторЗапросаВременнаяТаблица.png",
+      "installedHash": "002c230e8b7b61e63c362746c4c273bd62bfe64cea20ad5947eb60dc2a430e67",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторЗапросаГруппаВременныхТаблиц.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторЗапросаГруппаВременныхТаблиц.png",
+      "installedHash": "4349260cfd16f8cf28a203426735a1956fec3c64484e404d994f970a56c52651",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторЗапросаЗаменитьТаблицу.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторЗапросаЗаменитьТаблицу.png",
+      "installedHash": "9625c74c6ba3b4da14a354990a90dc9de273062f26aeef938d9d458f38d3bee1",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторЗапросаОписаниеВременнойТаблицы.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторЗапросаОписаниеВременнойТаблицы.png",
+      "installedHash": "3fe28c8924bf036f40aa9851d361f7fdf26e414ebbf1a99fcb287eb9bc827d3f",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторЗапросаОтображатьТаблицыИзменений.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторЗапросаОтображатьТаблицыИзменений.png",
+      "installedHash": "80973d330fbd80a69a1d8965f6a832a1d3bbf23afcdfaf14b41549e87e1ebbed",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторЗапросаПараметрыТаблицы.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторЗапросаПараметрыТаблицы.png",
+      "installedHash": "eb38ba5b73112b6c5dc4148f9581ed1ede53b6d817f8c48c84b3420c165d22ad",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторЗапросаСоздатьВложенныйЗапрос.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторЗапросаСоздатьВложенныйЗапрос.png",
+      "installedHash": "12fab1ba4545b10dd423adc84283da110adcd27bfceb8e882de6d7596e14d488",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторЗапросаСоздатьЗапросУничтоженияВременнойТаблицы.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторЗапросаСоздатьЗапросУничтоженияВременнойТаблицы.png",
+      "installedHash": "f1b5f8b75acbc692c04f3584f859406412a96444c7c601b4a8b6b65ea5b6a38c",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторЗапросаСоздатьОписаниеВременнойТаблицы.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторЗапросаСоздатьОписаниеВременнойТаблицы.png",
+      "installedHash": "5febd01c93fa8241ae479dc304d4b910db1fd82401bd1edc0291be238c0da68c",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторНастроекКомпоновкиДанных.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/КонструкторНастроекКомпоновкиДанных.png",
+      "installedHash": "27f8e06ab0b8e30d6de23e4a9f789562d41d6cc9df82564440fb7769a909f2ba",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Кредит.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Кредит.png",
+      "installedHash": "9257260b04c773b752ccaa1ca1eccb1b6955049650bd98158c0e53dab679f0a0",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/КритерийОтбора.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/КритерийОтбора.png",
+      "installedHash": "239a833b01144a44d4c291fd67a6b981e157780be7e4d87e07763135f42604cc",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Лупа.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Лупа.png",
+      "installedHash": "0e71cfbba7ec3fde0e811909a68af142486c6a576019dcda6da10f81a8c480ce",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Назад.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Назад.png",
+      "installedHash": "b9639aa5adc57bc2e4687dcc189377c2cf6138ce1f3f4c3b04e4c38a8381d461",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Найти.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Найти.png",
+      "installedHash": "614ba2a6bf6cbad2083249dfdf8e76495b273a507b19d171ed837fbcf80d9e21",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/НайтиВДереве.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/НайтиВДереве.png",
+      "installedHash": "6b96b6c6b28753dd9aa2f55f80ded74c3cb1c8bf153fb2307cf5d57f8cf0c10c",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/НайтиВСодержании.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/НайтиВСодержании.png",
+      "installedHash": "7b6080d8e54dd5987e42964eea6a7115940a8a0f0e8f958b2707bb3b2919e0f9",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/НайтиВСписке.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/НайтиВСписке.png",
+      "installedHash": "c2b6e314cf5131856a515d11a41f586ef25de20f76bcd302a4d9c468854edc50",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/НайтиПоНомеру.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/НайтиПоНомеру.png",
+      "installedHash": "bb217571e69838b8753a819eac61ece2977d7687af5c13c0b2693799b7ba278b",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/НайтиПредыдущий.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/НайтиПредыдущий.png",
+      "installedHash": "0ed0022f6ed07cb9a00449bf8ee94d1be8f35c91ec9d75a310ac675c3a81909f",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/НайтиСледующий.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/НайтиСледующий.png",
+      "installedHash": "65f3ac3933f6309a4009c76c56908945f2f920c6c42b281472edceb1cdb8bbde",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/НастроитьСписок.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/НастроитьСписок.png",
+      "installedHash": "8fb0089aede583988eb3430642683d2741de1b63fb0052382633117c535931fa",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Настройка.svg": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Настройка.svg",
+      "installedHash": "45ac6740ae2549ec40a3716a0486148e72478f59a25c87bd7ef82da2456e4658",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/НастройкаСписка.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/НастройкаСписка.png",
+      "installedHash": "af1494da083ff1db684bcea93fa657fb9f15f52c4ee9422cf56a5d839f05d629",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/НастройкиОтчета.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/НастройкиОтчета.png",
+      "installedHash": "d1adc4be270990d689677a928e62bf1bded1f971a34738bd92c2d4986dd15201",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/НачатьВидеоконференцию.svg": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/НачатьВидеоконференцию.svg",
+      "installedHash": "91487453ec6131214a8cc2975382c4a649f085a400d7a7cc72a2da96e4624f19",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/НеБеспокоить.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/НеБеспокоить.png",
+      "installedHash": "ffff0d600f68c95367f98bd06a88f2182789634d138acb98c786ed8b40ab25e6",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/НеОповещать.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/НеОповещать.png",
+      "installedHash": "2101d5448ff4816f1243bffc366d871f1e40a50b324e124432d04bbe2fc3bfff",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/НоваяВложеннаяСхемаКомпоновкиДанных.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/НоваяВложеннаяСхемаКомпоновкиДанных.png",
+      "installedHash": "3981f1be619c7fa992b11ecbfb01f950c278470be6145795605716af225bc630",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/НоваяГруппа.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/НоваяГруппа.png",
+      "installedHash": "67351ecc38eb7cca49cae04fa4bd13b1b690d3d2e96bbf33e96f27529fb5548c",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/НоваяГруппировкаКомпоновкиДанных.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/НоваяГруппировкаКомпоновкиДанных.png",
+      "installedHash": "419b40ff89feef50d604e87a963c854a8cf724b9fb669163ee4a570ee07b987a",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/НоваяДиаграммаКомпоновкиДанных.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/НоваяДиаграммаКомпоновкиДанных.png",
+      "installedHash": "7961acf029a584766edbb463b50a9bb007c0b77c4808250acf1257c8ed7e9e7b",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/НоваяТаблицаКомпоновкиДанных.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/НоваяТаблицаКомпоновкиДанных.png",
+      "installedHash": "488ef5b42790bb4079516526a3a516a98d801a0648cf7c1339b618a8ecac79b5",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/НовоеОбсуждение.svg": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/НовоеОбсуждение.svg",
+      "installedHash": "86febfc12f0b98e880e21b3d006e4dd9e3576d2bc7a7b611539fa27a0f468ceb",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/НовоеОкно.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/НовоеОкно.png",
+      "installedHash": "c537cce657648b446fcdf4264f248a34806dece8161c14aba074c35eb103b9ca",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Обновить.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Обновить.png",
+      "installedHash": "9dfae6ce0d9b5b70d80caec989fc53c1cfc94f3447d06e664982993ea506bd8d",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Обработка.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Обработка.png",
+      "installedHash": "07c3944c2b1bca39d8fbdc041295f524444e482ce020c69acb21274731ab054b",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Обсуждения.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Обсуждения.png",
+      "installedHash": "f94fb613e7c4cdb06842df072003eafd177c47f94025ac7f61e616fff128dcb5",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Оповещать.svg": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Оповещать.svg",
+      "installedHash": "c236c20ccb340aa8439970b28639effae8b6212e495dda23eaeb98d823445c64",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Оповещения.svg": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Оповещения.svg",
+      "installedHash": "895832de24bc7eeb2eec44362f6a6ea258ab0769017fd63a143f08bd343bb58d",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Остановить.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Остановить.png",
+      "installedHash": "791dd4b0d10457327437dc4210b54edf26e6c951b956439ed88e4ea8969225cc",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОтборИСортировка.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОтборИСортировка.png",
+      "installedHash": "d998f01dbb211748eb3c53a73ac152eff8c79bd268b43ec9ea323de337512f82",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОтборКомпоновкиДанных.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОтборКомпоновкиДанных.png",
+      "installedHash": "d96c7f2a93df9657c5bf966f76be5e319e412e9a8bb131f5f59a929755d215fd",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОтборКомпоновкиДанныхНедоступный.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОтборКомпоновкиДанныхНедоступный.png",
+      "installedHash": "d46624ba43872c3c1c4f12629a899c1b1e58fb8fe3f3f0f56112c762fa9bfe03",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОтборПоВиду.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОтборПоВиду.png",
+      "installedHash": "06d1a6f7ee00897b18ab0270d7e9f0a0e0360e8fd5845e9ec24b7060d028464a",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОтборПоТекущемуЗначению.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОтборПоТекущемуЗначению.png",
+      "installedHash": "d15a2fbbd497f4aa64af62f725bed12fd5ec64b7fc5ca4f87c11f25c19d1f9b1",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОтключитьОтбор.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОтключитьОтбор.png",
+      "installedHash": "52009e9360127335507a5a80eafb8e04ce311f44aaebd362695bed63c80dc1c6",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОткрытьСАвтономногоСервера.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОткрытьСАвтономногоСервера.png",
+      "installedHash": "9dc9b368457e823b5151267e4963a8bdfd7c13623112b8cee1492478acacc168",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОткрытьСОсновногоСервера.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОткрытьСОсновногоСервера.png",
+      "installedHash": "0d2f550f708e8efb25ea5a9a4f6a6dd6c1d7fa0c774234bb512bc9a9499df913",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОткрытьФайл.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОткрытьФайл.png",
+      "installedHash": "5f7abb8cfe5dabec2db5edd3084a28e0ff4d87c87d0524fe0af76a464c70c23e",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОтменаПроведения.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОтменаПроведения.png",
+      "installedHash": "94a81d20140e5f35a694b4052623da9d5559f46e2b3ed626a200a8ae1989c081",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОтменитьПоиск.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОтменитьПоиск.png",
+      "installedHash": "979483f46763750b67845e9510b4964c54418fc11f93fbe83e046c19c46adcd1",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОтправитьСообщение.svg": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОтправитьСообщение.svg",
+      "installedHash": "04382294cb6fd5e0860f580ef1d8b1974795117422a965839e01a40d6f79f3d8",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Отчет.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Отчет.png",
+      "installedHash": "985d279fb08366be358296f860075951f75282474e0d54838c83e21a25ba6040",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеВосклицательныйЗнак.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеВосклицательныйЗнак.png",
+      "installedHash": "d5a774352414f9e433adc204dbb68f88187ba08b75db0af0f8727a5a0ba88c51",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеДефисЖелтый.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеДефисЖелтый.png",
+      "installedHash": "1b15fb8c82e5148a3af18b43285a32a26271a5e652853f0a7209c0dbda30a3bb",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеЗвездаЗаполненная.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеЗвездаЗаполненная.png",
+      "installedHash": "18e2abf69e4f429e2aab08f3f726bbbc0b4cb68a6c5f3968b0832fbd59dcc1be",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеЗвездаЗаполненнаяНаполовину.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеЗвездаЗаполненнаяНаполовину.png",
+      "installedHash": "d0ef2cc90e7c12ef9be40be1a576c93a4767a717a9dd1b810e2f04d0911bd165",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеЗвездаПустая.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеЗвездаПустая.png",
+      "installedHash": "3fa1f6e2b69282c8e8d531dbf9d9ca05c87903632a197a5c5260543cb2d2e296",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеЗнакВосклицательныйЗнак.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеЗнакВосклицательныйЗнак.png",
+      "installedHash": "07e02576f079fa014e532a5542828673f5d6169b95cf4701f5e1446e841e545e",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеЗнакКрест.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеЗнакКрест.png",
+      "installedHash": "9f2bc9d4ffa1c82aa9471561705267dc063024ea1be335975d3ba21bd96e295a",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеЗнакФлажок.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеЗнакФлажок.png",
+      "installedHash": "da631014f8673f6db1e6a3e96fb8ebc1b604b31d341a8662f84d7fcfb162bf74",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКвадратыЗаполненные.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКвадратыЗаполненные.png",
+      "installedHash": "e386797d3f4c39483c75e3476ca923d78a7dacf1381efe549625e078106d514c",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКвадратыЗаполненныеДва.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКвадратыЗаполненныеДва.png",
+      "installedHash": "e750a2fdcc8099d735fc7b0e9846ae5480179ed0909cd1bf944e521528199b1d",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКвадратыЗаполненныеОдин.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКвадратыЗаполненныеОдин.png",
+      "installedHash": "c9e2d8366931b67a7148b70888afd9b7f58facc23dde2e384922221ea12071dc",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКвадратыЗаполненныеТри.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКвадратыЗаполненныеТри.png",
+      "installedHash": "39ca3010e21edb0cac612d090b56047397eb667a47b4f63b34bce4d9803e3330",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКвадратыПустые.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКвадратыПустые.png",
+      "installedHash": "249e1d7b68077e33e554bbdf68d7f200727119799cffb01dc1f05759603321ac",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКрест.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКрест.png",
+      "installedHash": "cd5da60823bfe7d09308911a6f8e5baabd451cd0cef9f8f98a34ddc35d1a021a",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКругЖелтый.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКругЖелтый.png",
+      "installedHash": "1cfca839ec5f76f246e02565cc0d38a3027f41493617aba4d1f32f5febe0d684",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКругЗаполненный.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКругЗаполненный.png",
+      "installedHash": "33a6a57a2d49d8a73ea2ed09bfac50fc781ee2c29f99c1c0541b175e91b758d7",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКругЗаполненныйНаДвеЧетверти.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКругЗаполненныйНаДвеЧетверти.png",
+      "installedHash": "e15e699dfde89d4f28cf7aecb445ef2966557d605eee70537de20378133d4335",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКругЗаполненныйНаОднуЧетверть.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКругЗаполненныйНаОднуЧетверть.png",
+      "installedHash": "6913fd8ff5b215f05522cbed6e74458fbbc7f62d7dc24c995e59baa76660053c",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКругЗаполненныйНаТриЧетверти.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКругЗаполненныйНаТриЧетверти.png",
+      "installedHash": "5ee31abc583f74859562be19a445526129088694df60b6c45c9f3bb528691781",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКругЗеленый.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКругЗеленый.png",
+      "installedHash": "e91ddd0d3ba50ee1422d31b2b146f9ad92e4b4d93081e249e55676f4577a96a6",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКругКрасный.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКругКрасный.png",
+      "installedHash": "c3855b186323884bf889655a7b6cd70bae28aa94209f62cf2a5026248421be64",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКругПустой.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКругПустой.png",
+      "installedHash": "d4aa3df170818be85e0bfe2ccf13da156da84865b5ed072ff14b7cd5995067c1",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКругЧерный.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеКругЧерный.png",
+      "installedHash": "78239ba7e47aed8a1e0e1c4d5de83defb31e17210b329f0c9ca058c5bf379c56",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаВверхЗеленая.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаВверхЗеленая.png",
+      "installedHash": "e806cee80d39d858bf6b32a784b2ec98957100997d699552be207c505a9922ea",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаВверхСерая.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаВверхСерая.png",
+      "installedHash": "34619c9954f3d7c11b4b9b676f81ced9708b6fe75f628fa3891a4cc5770f113a",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаВнизКрасная.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаВнизКрасная.png",
+      "installedHash": "8de7c5ce40b8e14a7cbfe16b1f20b39c59c1307df509b46b130211c7bcef87f2",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаВнизСерая.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаВнизСерая.png",
+      "installedHash": "a50ab48d16d4cb8ef4c5a889cf20d859314325867e026b562e2903f4c438b01f",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаВправоЖелтая.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаВправоЖелтая.png",
+      "installedHash": "9797cfb971e3971c8a0cb250f67e514cc514e58350d0c7a301e3276c05660e2e",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаВправоСерая.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаВправоСерая.png",
+      "installedHash": "8b93313de385249f811e880be5bacc78ec40736fc2502b5c102179e4b651fe86",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаНаклоннаяВверхЖелтая.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаНаклоннаяВверхЖелтая.png",
+      "installedHash": "5bacfcdc8db4f3300ecd4bb6d4f06d82547012ee354d2ea0d67c79d0d2592b1c",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаНаклоннаяВверхЗеленая.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаНаклоннаяВверхЗеленая.png",
+      "installedHash": "f0fd96cc40e19af1a8298ec65b88f7e94c13b1763d6bd4767e7d1f441776c392",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаНаклоннаяВверхСерая.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаНаклоннаяВверхСерая.png",
+      "installedHash": "2bdc3261916634cfd4c93962e4985832eb6339d93a766660efa2125e6880cbf8",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаНаклоннаяВнизЖелтая.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаНаклоннаяВнизЖелтая.png",
+      "installedHash": "1bf741bd97a9247403548bb3bf83a44098935325c82234255dee1aa930a77dae",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаНаклоннаяВнизКрасная.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаНаклоннаяВнизКрасная.png",
+      "installedHash": "6cdc1c5a4f8c465ea3f10cde6c80e0392055d536ccca491e23fcc78cb2b8673b",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаНаклоннаяВнизСерая.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеСтрелкаНаклоннаяВнизСерая.png",
+      "installedHash": "cb4dfd520f4e4a5046368abdf247901f9a0390db6e5b310dfc61c5925b673c38",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеТреугольникВверхЗеленый.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеТреугольникВверхЗеленый.png",
+      "installedHash": "c65765587727bf2015e1391f43d73f342d54b289b625a18abbabd931f8d008af",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеТреугольникВнизКрасный.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеТреугольникВнизКрасный.png",
+      "installedHash": "fe5974dabf471a86c69a7a49165cd69426a198b8de4dbf9b1d5b0c8abae40e54",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеФлагЖелтый.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеФлагЖелтый.png",
+      "installedHash": "42a01ad62229be8f3cb12027252b0bc6476455eef5f2bda00198296b73f92256",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеФлагЗеленый.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеФлагЗеленый.png",
+      "installedHash": "099fe775a1875557e5362a62d44bbf81ca5bc8a67e616863ca0cc1b3c46fddee",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеФлагКрасный.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеФлагКрасный.png",
+      "installedHash": "44944381b091c8ebdb237e28d6d01c1a3fe6eac26c7260a0a3a70d2e4ad96685",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеФлажок.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ОформлениеФлажок.png",
+      "installedHash": "c1dffac4dce47c5f56e6c94c5d8526e3126e0cbebe4086f90cd76a664548c583",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Очистить.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Очистить.png",
+      "installedHash": "efde314812b4cd0a408e35d8db6626a1bd0c2f0b2622f5476e21da8e7b6e6d48",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Параметры.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Параметры.png",
+      "installedHash": "4d4ed83479cf75103ba622e6bd22a5d484db4b4c9155ceca62ee93c484ab206d",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПараметрыВыводаКомпоновкиДанных.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПараметрыВыводаКомпоновкиДанных.png",
+      "installedHash": "98a9e23c258658a770876273a8ca604c766bbd209496aa0d33c55b747a853a2f",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПараметрыВыводаКомпоновкиДанныхНедоступные.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПараметрыВыводаКомпоновкиДанныхНедоступные.png",
+      "installedHash": "b6aaffa8e2ac9dd4e73b5959e4a612556031128f56ea0dbd0b3878e859a91a58",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПараметрыДанныхКомпоновкиДанных.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПараметрыДанныхКомпоновкиДанных.png",
+      "installedHash": "a0b1ccce56d7bff5fca52046f080d968ba4036cee965c38002500dbf7f4fca72",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Переименовать.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Переименовать.png",
+      "installedHash": "c491ffd77c00846d7ceaa1a6c009520c44a5be94e3ab5b9392bc7ff380cab080",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПерейтиВперед.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПерейтиВперед.png",
+      "installedHash": "f965a9f15ed870bdbc91c7590cfb77d8ff97e1aef523284a88d442871b44ebdb",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПерейтиККонцу.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПерейтиККонцу.png",
+      "installedHash": "dc805b3dca9502c8c86d76f96293020fb8e1f4663731a843617481aea2f74a00",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПерейтиКНачалу.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПерейтиКНачалу.png",
+      "installedHash": "08507e9349143a6bc0d364773b8e2451ef01f8b30a01cf03b79f1e102508963a",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПерейтиНазад.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПерейтиНазад.png",
+      "installedHash": "2228dea2b8e891eef30851b5e0604e16da66f37f7f74371edc11b60d60fbdb10",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПерейтиПоВнешнейНавигационнойСсылке.svg": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПерейтиПоВнешнейНавигационнойСсылке.svg",
+      "installedHash": "7a21748d557b3fb12830071234714611b440a09bc09a9558143a9642773746f6",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПерейтиПоНавигационнойСсылке.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПерейтиПоНавигационнойСсылке.png",
+      "installedHash": "e0431353f5120f466dd0f0e50d8b027d4eda43b1a9ddb423c9fe13ba665893cd",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПереключитьАктивность.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПереключитьАктивность.png",
+      "installedHash": "81a2202a7ec967bf0caf6ce3b9ba9baf1d49010afccd7c37a69ac1fe8fa64ef3",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПереместитьВверх.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПереместитьВверх.png",
+      "installedHash": "f23ae503b36f18482ada57b96995d6a2074771357e8028ad2d18612e07532b05",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПереместитьВлево.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПереместитьВлево.png",
+      "installedHash": "8408e34c9f9747640eff0025142e52d68af6a6acf02bf4f4850b170cd023a00d",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПереместитьВниз.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПереместитьВниз.png",
+      "installedHash": "0b70d380b6dcf258fcc15a4633a077e6d40990e72cd27af6d25575f2e24a8372",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПереместитьВправо.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПереместитьВправо.png",
+      "installedHash": "2ce975ccf3985a27f5c89a71df34e7155944a744e1e6e7b173c314d5507414e6",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПеренестиЭлемент.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПеренестиЭлемент.png",
+      "installedHash": "5b45b260fcda69c64d97c0bcb48d804787584dc0f8f5d9dbdb65e73c928e3083",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Перечисление.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Перечисление.png",
+      "installedHash": "eb09e437dd20114497d90cb58a1b84bbe07e5dc2cd99d6c87db135e488d490aa",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Перечитать.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Перечитать.png",
+      "installedHash": "7b56f51fb9bc86ca694438fe6439e28e32c57af45c4661ac855a845cdadd29a3",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Печать.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Печать.png",
+      "installedHash": "6f3c82cd6ccd974b0604c1c8bb9fb4dfed26014569ca9823bd403f3efbb5fa97",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПечатьСразу.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПечатьСразу.png",
+      "installedHash": "9b6e797d97ee18bce752028673e7f526c8a29af31ed7d49b0b470fc60612f96f",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПланВидовРасчета.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПланВидовРасчета.png",
+      "installedHash": "f85111d124f94dba76f674f5b5de5613809f5b9836b53985d263a34bd3683756",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПланВидовРасчетаОбъект.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПланВидовРасчетаОбъект.png",
+      "installedHash": "bf053741c589d8eb69d0cb6a00663f011d9051398b7a2357394667d047244cdb",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПланВидовХарактеристик.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПланВидовХарактеристик.png",
+      "installedHash": "f13b28432a4a6cd18536cee1df1dac63967eeafa9f3ffb9aa771efe5afe54666",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПланВидовХарактеристикОбъект.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПланВидовХарактеристикОбъект.png",
+      "installedHash": "adde7d02813454832137071da4f39d6d56c6b8b563d89075f9bb2dfb264e9f9a",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПланОбмена.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПланОбмена.png",
+      "installedHash": "d0e18eb37e11449a3980c89639935d8e4a7aaf9a09505c3d0a2d1cb24ae45222",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПланОбменаОбъект.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПланОбменаОбъект.png",
+      "installedHash": "74af14d765f7af986b1143de8ae97b3a136f6989320b5c6c6b94c06387844635",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПланСчетов.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПланСчетов.png",
+      "installedHash": "334614c1127c8ce0102d1aec0735a0fa817cab0ca72365320bf106fb397e3925",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПланСчетовОбъект.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПланСчетовОбъект.png",
+      "installedHash": "64f84f081c426432d375ed9429b714b8c1a72f352438d3fa62ad725f266c03b7",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПовернутьПоЧасовойСтрелке.svg": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПовернутьПоЧасовойСтрелке.svg",
+      "installedHash": "3f7a4021695019b2bd1b0873750d81653cb2c2ac8ed5a60ea54bfa0c76181809",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПовернутьПротивЧасовойСтрелки.svg": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПовернутьПротивЧасовойСтрелки.svg",
+      "installedHash": "8abd0d142d58f33ca14d0b4a671673bf2494a07a93922b93f43a6df6a36d06fb",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПоискДанных.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПоискДанных.png",
+      "installedHash": "301da4823a560714080196b1fca72a6e671890a756593905743cbd50e80d536b",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПоказатьВСписке.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПоказатьВСписке.png",
+      "installedHash": "edb9931ae41bcb26a0362bfb65f7ed69163f85c30bcf8e7760d9e90e51e648d8",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПоказатьДанные.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПоказатьДанные.png",
+      "installedHash": "23348c5f2a4245c2f945f60b292dc41b92132fa4b922bd1291e25f8325f93142",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПоказатьПароль.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПоказатьПароль.png",
+      "installedHash": "134349661313863bf42c3d3b3c16b877de6cdc59324e7b3bfefd54044f6b0887",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПолеВводаВыбрать.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПолеВводаВыбрать.png",
+      "installedHash": "a423e4d2b3224e283b16a64f4e0c6e9eb00dc75befc224c5b809d8d5c24ee680",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПолеВводаВыбратьТип.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПолеВводаВыбратьТип.png",
+      "installedHash": "dc7badb2febac18a17f529521ca3e53f2e29d46cedca2f4ab9a59abefbca65b9",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПолеВводаКалендарь.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПолеВводаКалендарь.png",
+      "installedHash": "be7301e273db87d21bf8549add41b1d33b04406a1f5c43cb7abbd96a34157703",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПолеВводаКалькулятор.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПолеВводаКалькулятор.png",
+      "installedHash": "6105ba8579fa7f32ef427cd7e9c58cd5b93424862a30201a78f1c4ebef9a861f",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПолеВводаОткрыть.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПолеВводаОткрыть.png",
+      "installedHash": "0e71cfbba7ec3fde0e811909a68af142486c6a576019dcda6da10f81a8c480ce",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПолеВводаОчистить.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПолеВводаОчистить.png",
+      "installedHash": "efde314812b4cd0a408e35d8db6626a1bd0c2f0b2622f5476e21da8e7b6e6d48",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПолучитьНавигационнуюСсылку.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПолучитьНавигационнуюСсылку.png",
+      "installedHash": "87043d5fc1182d24dd984e3585a950e8877fe756f7653fb0ceb695fa601ba5bb",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Пользователь.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Пользователь.png",
+      "installedHash": "e687dacc165838d4d6e939c8afd5eb03533f44549b7ee0026fe8541b51ca29c1",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПользовательБезНеобходимыхСвойств.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПользовательБезНеобходимыхСвойств.png",
+      "installedHash": "dc702487107795e6c1f5b47b5e617b0adc8d817fc7608c7d11c27cd23821ccbd",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПользовательИнтеграцииСистемыВзаимодействия.svg": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПользовательИнтеграцииСистемыВзаимодействия.svg",
+      "installedHash": "d09991fcfd90b71fc4982a733b31de185bbde02d76fbf42852b3100265dad943",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПользовательСАутентификацией.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПользовательСАутентификацией.png",
+      "installedHash": "36f4aadbce9170d416c4e83df7615f0fdd27efc87c006b814356a175534379dd",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПользовательСистемыВзаимодействия.svg": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПользовательСистемыВзаимодействия.svg",
+      "installedHash": "f9e659d4b21ee16a686044db2365ed590172a5ecbd789ab3d45d78aef80b8ccc",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПользовательскиеПоляКомпоновкиДанных.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПользовательскиеПоляКомпоновкиДанных.png",
+      "installedHash": "c35e859a737b789801b96e3fcb3f49e9d239d0dbe21406bc40d04df9f5cba465",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПоляГруппировкиКомпоновкиДанных.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПоляГруппировкиКомпоновкиДанных.png",
+      "installedHash": "a08132c970d0059c3dbb5b5cb00d598de426597e3345d2ac5b4619a0d82fe8c0",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПоляГруппировкиКомпоновкиДанныхНедоступные.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПоляГруппировкиКомпоновкиДанныхНедоступные.png",
+      "installedHash": "ec30039dc9059b12103233a908a85a73afe5e96300a3bb29d2399662e1a6354a",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПометитьНаУдаление.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПометитьНаУдаление.png",
+      "installedHash": "9d9dcb8e413e72b0fee829755882130f90a137f9f598ac2460ba49529062761a",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПорядокКомпоновкиДанных.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПорядокКомпоновкиДанных.png",
+      "installedHash": "e6317e726ca9013d30128bac33fc07e078acf8d47453a5c0896aaddcdf9c4091",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПорядокКомпоновкиДанныхНедоступный.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПорядокКомпоновкиДанныхНедоступный.png",
+      "installedHash": "61d27ee54076ebf4923ff0d04d95d1df09fa87afc63a0fabc0b9b0ccd776747c",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Предыдущий.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Предыдущий.png",
+      "installedHash": "cbfe1c26713eadc5af907f945f313752b8110454f69ae5c2ae4454d70be566e1",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Прикрепить.svg": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Прикрепить.svg",
+      "installedHash": "c62694f7b7aadb9c87e12687076f518960c39e57905340ca651a6204b6fc5986",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Провести.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Провести.png",
+      "installedHash": "fea79030eb24b6badbe31d03f28ccdf70f80278c98f868b99c6effd126c54277",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПроизвольноеВыражение.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПроизвольноеВыражение.png",
+      "installedHash": "83353360c95a17bcf9d6475d6ef4369ca10fcf8e5bcc6e88bd849bd6da0c41e7",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПросмотрПоВладельцу.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПросмотрПоВладельцу.png",
+      "installedHash": "aab473b9e6c061893d35391df288259402c19ed09b50b4b8b9895f2ecd389185",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ПрочитатьИзменения.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ПрочитатьИзменения.png",
+      "installedHash": "b6fbb026882a98c9e70d98f4272b0671c275d002effa15ae626baf0d1d9c396a",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/РазвернутьВсе.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/РазвернутьВсе.png",
+      "installedHash": "3fbb3ae66752cd6440ee58ac05060f53a309c550e39334dfc344ef671c9e601c",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/РегистрБухгалтерии.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/РегистрБухгалтерии.png",
+      "installedHash": "1b38dacefa527f316ae6aaf90595b99744aa4d8d692dde9d81bc310d27563a2b",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/РегистрНакопления.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/РегистрНакопления.png",
+      "installedHash": "740fbe6a7d4fc1c86ee909ca48a2f75889a3612930fb1a314cff3b036c3ff5e8",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/РегистрРасчета.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/РегистрРасчета.png",
+      "installedHash": "f3931bead8f77efef476c0acab90144b2f225f5200131eae7f277e08ea8f397c",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/РегистрСведений.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/РегистрСведений.png",
+      "installedHash": "c34ceca518317541bbf5869e0686be50dacd11153bea47235eafe78a309dcb6a",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/РегистрСведенийЗапись.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/РегистрСведенийЗапись.png",
+      "installedHash": "3ba0df3d494af95c806409eeb2b8dd23b7076b479dad9be68ffe6c78c5542255",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/РегламентноеЗадание.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/РегламентноеЗадание.png",
+      "installedHash": "64dc3aa30f7ec693ce4f760924c1330e0eaa6e19dc1e7b1ecb9d0c9545fff194",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/РегламентныеЗадания.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/РегламентныеЗадания.png",
+      "installedHash": "64dc3aa30f7ec693ce4f760924c1330e0eaa6e19dc1e7b1ecb9d0c9545fff194",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/РедактироватьВДиалоге.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/РедактироватьВДиалоге.png",
+      "installedHash": "af3f59c86b72b6ebc69b7dfba116d1f4b5d080a89e2ea184094a24e0de4d4003",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/РежимПросмотраСписка.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/РежимПросмотраСписка.png",
+      "installedHash": "ab5c625c3d41f9ff91118455b692d6be3f74736c6c14aa7362dbbc91f62463ad",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/РежимПросмотраСпискаДерево.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/РежимПросмотраСпискаДерево.png",
+      "installedHash": "59302c9b0e544681b2118b6d3cbd6db15e7759be28188a2218ca667b4214a4de",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/РежимПросмотраСпискаИерархическийСписок.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/РежимПросмотраСпискаИерархическийСписок.png",
+      "installedHash": "c66b77d3643baa2e740b7d5b802c4c9e362b4b3992a1afe45b77a5a409e4c994",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/РежимПросмотраСпискаСписок.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/РежимПросмотраСпискаСписок.png",
+      "installedHash": "fa8563c8b99ca7c3d6fd8cc5f6909f943ca52e6054d11a4a4849616a48cd805c",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Реквизит.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Реквизит.png",
+      "installedHash": "21d4442780eb50dc04fd18e3dc9ebfc6f214a02adf91d19698f56c48474654e3",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Ресурс.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Ресурс.png",
+      "installedHash": "21ae5e04cea461d5e6bea04199539d30c802411ec0ddc32b5d8913ee6fcad887",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/СвернутьВсе.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/СвернутьВсе.png",
+      "installedHash": "82e3fe9c941acd138decf45c1ec8f688cdbaa85451de4b3224766ade5cd5f2eb",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/СводнаяДиаграмма.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/СводнаяДиаграмма.png",
+      "installedHash": "6f36445b641c2d6e2b10cb428cfd6554d54cad25313810bc676edf6d4b36a52f",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Свойства.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Свойства.png",
+      "installedHash": "5c1e460b588976dafd13cbabb4086a24834bb27d5a3c571c54c1cfd32cfba0c7",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Сегодня.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Сегодня.png",
+      "installedHash": "89c238a9573a039e74c8eae97c5396184c704e86981a390ee178c22db86d5c4b",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Символ.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Символ.png",
+      "installedHash": "2d0fa436ad522fef0fab0e02a9726e976bec90a2c5ea41cdfa8b1b4c28407df2",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/СинтаксическийКонтроль.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/СинтаксическийКонтроль.png",
+      "installedHash": "0cb0765d6f50f3412b0e9e39b4db7fbafc0bbc50d4df6a55051274c6039ee150",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/СкопироватьОбъект.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/СкопироватьОбъект.png",
+      "installedHash": "1abe6298c0795af9f53939ead3681efc065d987d6fd3fef9504d9ba1384b8dc2",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/СкопироватьЭлементСписка.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/СкопироватьЭлементСписка.png",
+      "installedHash": "825d4caa1843d50910ea8adedcee8c22c3cbb4417b2ff2a12485d7983192a658",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/СкрытьПароль.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/СкрытьПароль.png",
+      "installedHash": "85ebe388d8b5f0cbb19118a59d051d891d88d980f0b8d6215f3a35197306cf6d",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Следующий.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Следующий.png",
+      "installedHash": "a1af721fed00ed4118ff2068f39c45e8fdf400e77f9940895777b4a2a1027169",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/СнятьФлажки.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/СнятьФлажки.png",
+      "installedHash": "626ade252ef73f4629b30f7c4085473c97d3f17de69bfac7f9a67701ec029a1c",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/СоздатьГруппу.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/СоздатьГруппу.png",
+      "installedHash": "67351ecc38eb7cca49cae04fa4bd13b1b690d3d2e96bbf33e96f27529fb5548c",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/СоздатьНачальныйОбраз.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/СоздатьНачальныйОбраз.png",
+      "installedHash": "b6d538094289161ec5b4c7d7729d54371920d139d66a99e07363e2e8877ed66f",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/СоздатьЭлементСписка.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/СоздатьЭлементСписка.png",
+      "installedHash": "650d232ad2fa8c05592a1d3bc453fac476064ec449763cd2e6add954f582d055",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Сообщение.svg": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Сообщение.svg",
+      "installedHash": "ca69f58a7f8ca6086634eb127a8347d1716ed57f564df74e6735bd9ee1ecb2ff",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/СортироватьСписок.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/СортироватьСписок.png",
+      "installedHash": "60a86b338e2a313aeffd5b76466a5e64cab3bb8ed22f2eb4cf604fb4af0cb26f",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/СортироватьСписокПоВозрастанию.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/СортироватьСписокПоВозрастанию.png",
+      "installedHash": "d1071da909541b7e018c2380ceab0d2388eb552a9c4293bca1992c3899734942",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/СортироватьСписокПоУбыванию.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/СортироватьСписокПоУбыванию.png",
+      "installedHash": "41628e39ce14e33810773af2219561a915b167526aca0b229e0f5d98ef6f1755",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Сортировка.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Сортировка.png",
+      "installedHash": "0520682b6e8183b98a9229fb6e995055151fd8b004d4c6491152a6b76556d2f1",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/СохранитьЗначения.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/СохранитьЗначения.png",
+      "installedHash": "974f3c0a4950e5f94bfd32e5bbebc22fe1fe4f2a61874813a19e7eb6b1830976",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/СохранитьНастройкиОтчета.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/СохранитьНастройкиОтчета.png",
+      "installedHash": "91d62cc83eeb72fd9846ae3b3c2402552b6f38aa9efec73079b63963f6292c70",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/СохранитьФайл.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/СохранитьФайл.png",
+      "installedHash": "5d23451c5b288952d627575c09530bee2a1bed0c4f4cec684378774d3056147f",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Справка.svg": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Справка.svg",
+      "installedHash": "8a89f18f9cc2792e5882efc1bfec2f65543d1ab8b6c15c974110fa2fdca3f5b9",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/СправкаФормы.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/СправкаФормы.png",
+      "installedHash": "cd6aa50348f59f1831ebbbcf454d52dbd9221f7c68d15bed124771691a60029d",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Справочник.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Справочник.png",
+      "installedHash": "db9f5cdb61ee34b79451b67557ed7f6cac72f92419090593303b4edcee3a5bfb",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/СправочникОбъект.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/СправочникОбъект.png",
+      "installedHash": "db9f5cdb61ee34b79451b67557ed7f6cac72f92419090593303b4edcee3a5bfb",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/СтандартнаяНастройкаКомпоновкиДанных.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/СтандартнаяНастройкаКомпоновкиДанных.png",
+      "installedHash": "15638b4aab57e10e30c4f203b76640a2b88ccdb8d737a2074393597b39e1b4f5",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/СтартБизнесПроцесса.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/СтартБизнесПроцесса.png",
+      "installedHash": "cbf3c7530d25ee3a8a8f3993f2253b3ce53c161f8691c88b521b64792a086646",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/СформироватьОтчет.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/СформироватьОтчет.png",
+      "installedHash": "3d1e1efa124a8eae7b0d2578eaefe61b32f277d0a87f33c65bbb238a660c6f9c",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ТабличныйДокументВставитьПримечание.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ТабличныйДокументВставитьПримечание.png",
+      "installedHash": "e619dc382adff598a1935f1399e5c48910fac550d39d514aa4c9c9012e06b7ef",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ТабличныйДокументВставитьРазрывСтраницы.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ТабличныйДокументВставитьРазрывСтраницы.png",
+      "installedHash": "48845005b9e5ff82722d3c23587fad5b2e874b12310d95eaf69d7c0755124317",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ТабличныйДокументОтображатьГруппировки.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ТабличныйДокументОтображатьГруппировки.png",
+      "installedHash": "70394b91c9970eb22e7bbd6626dd264e1c3ea6eb65a7635f4d45b8a0fcd93dfa",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ТабличныйДокументОтображатьЗаголовки.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ТабличныйДокументОтображатьЗаголовки.png",
+      "installedHash": "8b3e5f148433a0ba9d6438f37ce58796f8453ed2e064dcf0aaa4a2070ecc2054",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ТабличныйДокументОтображатьПримечания.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ТабличныйДокументОтображатьПримечания.png",
+      "installedHash": "0d5afa2921f4b803586dd98c522adefe8677bc99cac10653bc80f8132130aea6",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ТабличныйДокументОтображатьСетку.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ТабличныйДокументОтображатьСетку.png",
+      "installedHash": "9e9fdf6f15e22691358b4a1480474fa20b22877456c619b1c106ff389c8e8f49",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ТабличныйДокументТолькоПросмотр.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ТабличныйДокументТолькоПросмотр.png",
+      "installedHash": "0d0e2ff8bb2f48fdc7d624304f0654a4c300ed6caf7e40a114a81fdf9c850fb8",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ТабличныйДокументУдалитьПримечание.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ТабличныйДокументУдалитьПримечание.png",
+      "installedHash": "b4d0c3e59c918de34508c434f41bc376a0a5315acaf9d1cb066dbcb81db48c25",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ТабличныйДокументУдалитьРазрывСтраницы.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ТабличныйДокументУдалитьРазрывСтраницы.png",
+      "installedHash": "f2c96476f2e48326b036d075606b4bc79ad2be3cf79b4ab6b24952957524b9fc",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/УвеличитьМасштаб.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/УвеличитьМасштаб.png",
+      "installedHash": "ac10f70bf1313e27e0c182f3ddd17aed76e677db604d91d6c7a76752940e6248",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Удалить.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Удалить.png",
+      "installedHash": "367ddaf5e8ab816749074a21cc1dae257514af24e29f40a2eb183cd99cd904ae",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/УдалитьНепосредственно.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/УдалитьНепосредственно.png",
+      "installedHash": "6bc33025de8f65fabe7fbcaa808ef030cf394a8f0fb4c559dba324678ab12d64",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/УдалитьЭлементСписка.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/УдалитьЭлементСписка.png",
+      "installedHash": "367ddaf5e8ab816749074a21cc1dae257514af24e29f40a2eb183cd99cd904ae",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/УдалитьЭлементСпискаНепосредственно.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/УдалитьЭлементСпискаНепосредственно.png",
+      "installedHash": "6bc33025de8f65fabe7fbcaa808ef030cf394a8f0fb4c559dba324678ab12d64",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/УменьшитьМасштаб.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/УменьшитьМасштаб.png",
+      "installedHash": "3881ecaec9e6f0d2df5ed64e8b68f8fd3b6e3eb67d35205e1e9b5e6816e93fc4",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/УправлениеПоиском.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/УправлениеПоиском.png",
+      "installedHash": "7cb429bec9e3abbe6958f874c545b26bae2d5615ae1bf9a244f929a8e6c400d8",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/УровеньВверх.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/УровеньВверх.png",
+      "installedHash": "e1ea05d02fc746dfcd354609dcae21262be42cc19b4688c8137e5a2cdf026a77",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/УровеньВниз.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/УровеньВниз.png",
+      "installedHash": "234d0b835dbfc280e341ebcd2f5909f2a68d9ee88a3cc68645ac5b791e94153f",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/УсловноеОформлениеКомпоновкиДанных.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/УсловноеОформлениеКомпоновкиДанных.png",
+      "installedHash": "89dff88934422579593d60dbf044d0e3149d77bb28bfdf4c9fe24a359661af69",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/УсловноеОформлениеКомпоновкиДанныхНедоступное.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/УсловноеОформлениеКомпоновкиДанныхНедоступное.png",
+      "installedHash": "aa73ef49ef3ddfebc72190b479a5c3d6fd25e299b1bac81956c07b027fb6d64a",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/УстановитьВремя.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/УстановитьВремя.png",
+      "installedHash": "d17b522b0bebcad896af0e46fe5438f794b670f4aa35dfcb273ae3e2d727568e",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/УстановитьИнтервал.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/УстановитьИнтервал.png",
+      "installedHash": "1f9616fc600096ebeb9dc896dccdf379f53d6dc8db072d398315bd4d4bd9282a",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/УстановитьПометкуУдаленияЭлементаСписка.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/УстановитьПометкуУдаленияЭлементаСписка.png",
+      "installedHash": "9d9dcb8e413e72b0fee829755882130f90a137f9f598ac2460ba49529062761a",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/УстановитьФлажки.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/УстановитьФлажки.png",
+      "installedHash": "c4f2e233ad90792205b15ef5c097ab5cbf56dce22c375148b206b599ac97b5b5",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/Форма.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/Форма.png",
+      "installedHash": "c898094003f91b25b9d58ecf85f07237ba95a6e7f15f28873a5c292d4d8f233d",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ФорматированнаяСтрока.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ФорматированнаяСтрока.png",
+      "installedHash": "44925f610708c6e1aab5dc29487fdeaab3a008339c9b50a71299784b07ac6a97",
+      "owners": [
+        "cursor"
+      ]
+    },
+    ".cursor/skills/form-ordinary/frm_codec/data/platform_pictures/ХранилищеНастроек.png": {
+      "source": "content/skills/form-ordinary/frm_codec/data/platform_pictures/ХранилищеНастроек.png",
+      "installedHash": "3f577a9ef9194823831e8a0d6e742f2f4aad4c2dbabdfc3e2e09c419ec8c2eb1",
       "owners": [
         "cursor"
       ]
