@@ -1,5 +1,5 @@
 ---
-description: "1C test client for QA MCP checks — start and stop (qa-testclient.sh), visible or hidden window, screenshots, developer-licence trap, extension safe mode, data confirmation through 1c-data-mcp"
+description: "1C test client for QA MCP — qa-testclient.sh start/stop, visible/hidden window, screenshots, dev-licence trap, CFE safe mode, 1c-data-mcp check"
 alwaysApply: false
 ---
 
