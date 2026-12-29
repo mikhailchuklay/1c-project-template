@@ -8,7 +8,9 @@
 #     собственный Xvfb); унаследованный DISPLAY не используется никогда;
 #   - сама добавляет /DisableStartupDialogs /DisableStartupMessages /Out /DumpResult;
 #   - ограничивает запуск тайм-аутом и при срабатывании гасит только свою группу процессов;
-#   - выносит вердикт по трём сигналам: код возврата, /DumpResult, текст /Out.
+#   - выносит вердикт по трём сигналам: код возврата, /DumpResult, текст /Out;
+#   - у команд, которые пишут один файл (/DumpCfg, /DumpIB, сборка обработки и т. п.), проверяет сам
+#     файл: платформа пишет его во временный каталог рядом, на место он встаёт только после успеха.
 #
 # Сначала ibcmd (tools/deploy-extension.sh), затем vrunner; эта обёртка — для того,
 # чего у них нет (проверки /CheckModules, /CheckConfig, /CheckCanApplyConfigurationExtensions,
@@ -74,7 +76,12 @@ usage() {
 При неуспехе печатаются последние непустые строки /Out; при срабатывании тайм-аута —
 «превышен предел N с».
 
-Коды возврата: 0 — все три сигнала чистые; 1 — проверка не прошла или тайм-аут;
+Команды, которые пишут файл (/DumpCfg, /DumpDBCfg, /DumpIB, /LoadExternalDataProcessorOrReportFromFiles,
+/ConfigurationRepositoryDumpCfg, /ConfigurationRepositoryReport): новый файл сначала создаётся во временном
+каталоге рядом с указанным и заменяет прежний только при успехе и если он не пуст. Иначе код 1,
+прежний файл остаётся как был. На время выгрузки нужно место под обе копии.
+
+Коды возврата: 0 — все сигналы чистые; 1 — проверка не прошла или тайм-аут;
 2 — запуск отклонён (аргументы, запрещённый ключ, нет параметров);
 3 — нет виртуального экрана (используйте ibcmd или vrunner).
 EOF
@@ -231,6 +238,23 @@ check_batch() {
 		fi
 	done
 	((cmd_count == 1)) || refuse "нужна ровно одна пакетная команда на запуск, передано: $cmd_count (платформа выполняет только последнюю)"
+}
+
+# Файл, который пишет команда: задаёт OUTPUT_AT — его номер в аргументах — или пусто, если команда
+# файла не пишет либо имя не распознано.
+find_output_arg() {
+	local args=("$@") i shift_by=0 value
+	OUTPUT_AT=""
+	case "$CMD" in
+		/dumpcfg|/dumpdbcfg|/dumpib|/configurationrepositorydumpcfg|/configurationrepositoryreport) shift_by=1 ;;
+		/loadexternaldataprocessororreportfromfiles) shift_by=2 ;;   # исходники, затем файл
+		*) return 0 ;;
+	esac
+	for i in "${!args[@]}"; do
+		[[ "${args[$i],,}" == "$CMD" ]] || continue
+		value="${args[$((i + shift_by))]:-}"
+		[[ -z "$value" || "$value" == -* ]] || OUTPUT_AT=$((i + shift_by))
+	done
 }
 
 self_test() {
@@ -514,6 +538,7 @@ if ((WITH_REPO)); then
 	[[ -n "$REPO_USER" ]] && ARGS+=(/ConfigurationRepositoryN "$REPO_USER")
 	[[ -n "$REPO_PWD" ]] && ARGS+=(/ConfigurationRepositoryP "$REPO_PWD")
 fi
+BATCH_AT=${#ARGS[@]}
 ARGS+=("${BATCH[@]}" /Out "$OUT_FILE" /DumpResult "$RESULT_FILE")
 
 masked() {
@@ -575,11 +600,28 @@ mkdir -p "$(dirname "$OUT_FILE")" "$(dirname "$RESULT_FILE")"
 rm -f "$RESULT_FILE"   # устаревший файл читался бы как вердикт этого запуска
 : >"$OUT_FILE"
 
+# Файл выгрузки: платформа пишет его под тем же именем во временный каталог рядом (та же файловая
+# система — замена одним переименованием). Прежний файл не сходит за новый и не портится при сбое.
+STAGE_DIR=""
+TARGET=""
+find_output_arg "${BATCH[@]}"
+if [[ -n "$OUTPUT_AT" ]]; then
+	TARGET="${BATCH[$OUTPUT_AT]}"
+	[[ ! -L "$TARGET" ]] || TARGET="$(readlink -f -- "$TARGET")"
+	[[ ! -e "$TARGET" || -f "$TARGET" ]] || refuse "файл выгрузки: «$TARGET» — не обычный файл"
+	mkdir -p "$(dirname "$TARGET")"
+	STAGE_DIR="$(mktemp -d "$(dirname "$TARGET")/.designer-batch.XXXXXX")" || refuse "не создать временный каталог рядом с $TARGET"
+	ARGS[BATCH_AT + OUTPUT_AT]="$STAGE_DIR/$(basename "$TARGET")"
+fi
+
 # Окружение процесса 1cv8: только виртуальный экран, без Wayland сеанса.
 RUN_ENV=(env -u WAYLAND_DISPLAY -u DISPLAY GDK_BACKEND=x11)
 
 XVFB_PID=""
-cleanup() { [[ -n "$XVFB_PID" ]] && kill "$XVFB_PID" 2>/dev/null || true; }
+cleanup() {
+	[[ -n "$XVFB_PID" ]] && kill "$XVFB_PID" 2>/dev/null || true
+	[[ -n "$STAGE_DIR" ]] && rm -rf -- "$STAGE_DIR" || true
+}
 trap cleanup EXIT
 
 rc=0
@@ -637,6 +679,38 @@ if command -v python3 >/dev/null 2>&1; then
 else
 	echo "сигнал 3, /Out: не проверен — нет python3 ($OUT_FILE); результат не подтверждён"
 	verdict=1
+fi
+
+# Файл выгрузки: успех платформы без нового непустого файла — не успех.
+if [[ -n "$STAGE_DIR" ]]; then
+	kept=""
+	[[ ! -e "$TARGET" ]] || kept="; прежний файл не тронут"
+	if ((verdict != 0)); then
+		echo "файл выгрузки: запуск не прошёл, $TARGET не обновлён${kept}"
+	else
+		made="$STAGE_DIR/$(basename "$TARGET")"
+		if [[ ! -e "$made" ]]; then
+			# Платформа могла записать файл под другим расширением: он один и не пуст — берём его имя.
+			mapfile -d '' -t found < <(find "$STAGE_DIR" -mindepth 1 -maxdepth 1 -type f -print0)
+			if ((${#found[@]} == 1)); then
+				made="${found[0]}"
+				TARGET="$(dirname "$TARGET")/$(basename "$made")"
+				echo "файл выгрузки: платформа записала его под именем $TARGET"
+			fi
+		fi
+		if [[ ! -f "$made" ]]; then
+			echo "файл выгрузки: не создан, хотя платформа сообщила об успехе — $TARGET${kept}"
+			verdict=1
+		elif [[ ! -s "$made" ]]; then
+			echo "файл выгрузки: пустой, хотя платформа сообщила об успехе — $TARGET${kept}"
+			verdict=1
+		elif mv -f -- "$made" "$TARGET"; then
+			echo "файл выгрузки: записан, $(stat -c %s -- "$TARGET") байт — $TARGET"
+		else
+			echo "файл выгрузки: не удалось поставить на место $TARGET${kept}"
+			verdict=1
+		fi
+	fi
 fi
 
 # Запуск не прошёл — последние непустые строки /Out: причину не приходится искать в журнале руками.
