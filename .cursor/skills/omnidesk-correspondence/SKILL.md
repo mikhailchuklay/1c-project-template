@@ -49,7 +49,11 @@ Write with `omnidesk_add_note` (`content_html`, `staff_email` from Step 1) at a 
 - the first paragraph says what is needed from whom and by when, the mention `@[note_mention:::s<ID>]` at its start; nothing needed → «к сведению, делать ничего не нужно»; mention only when an action or decision is needed;
 - then up to three blocks `<b>Заголовок</b><br>текст` (for example «Что выяснил», «Что дальше»); no empty blocks;
 - a hypothesis is written as one: «Гипотеза (не проверено): …»;
-- a draft for the client goes last, after `<hr>`, first line `<b>Черновик клиенту</b>`; one current draft per question — edit it (`omnidesk_edit_note`), do not post competing versions;
+- figures (a count, a breakdown, a reconciliation) go as a column, not a paragraph: the first line is the conclusion with the total, then one line per group «<число> — <что это>» through `<br>`; groups do not overlap and add up to the total; the counting method is left out, what remains unestablished is named;
+- a clarification to your own earlier note is a new note with the full result stated again, not «дополняю» to the previous one;
+- several decisions needed from one colleague at the same time — one note, one line per decision;
+- something failed — say what is not done and who will do it;
+- a draft for the client goes last, after `<hr>`, first line `<b>Черновик клиенту</b>`; one current draft per question — a corrected draft is given in full and replaces the previous one (`omnidesk_edit_note`), without «уточняю черновик N» and without competing versions;
 - only what a colleague can check: ticket and document numbers, sums, dates; not tool names, field names, ids, the course of your checks;
 - no secrets from the environment (tokens, `.dev.env`); access a client needs for work may be given in the client text (SVC-022-G §5).
 
@@ -66,11 +70,11 @@ The client needs four things: what happened, why, what we do, when they will see
 - **Address.** Always «вы». Every message opens with the client's name: «Алексей, проверил…»; «добрый день» only in the first message of the day (counted by the send time). Name everyone waiting in the thread: «Ксения, Антон, добрый день!».
 - **Person.** «Я» where you did the work yourself.
 - **Start with the point.** No service lead-ins, no retelling the client's question or their own data back to them; conclusion from what was found, not a description of the search; no report of what was not done («ничего не менял»).
-- **Facts.** Only confirmed. A supposition is marked once («предполагаю, что…, проверю…»), never given as the cause. «Сделано» only when the result works in the client's **production** infobase and is checked on their data — a commit, a Jira status or a test-contour run is not «сделано» (§6); until then a progress status: what is established, what is next, when the next message.
+- **Facts.** Only confirmed. A supposition is marked once («предполагаю, что…, проверю…»), never given as the cause. «Сделано» only when the result works in the client's **production** infobase and is checked on their data — a commit, a Jira status or a test-contour run is not «сделано» (§6); until then a progress status of two points: what is established (facts, not «работаем над вопросом») and what is done next. The date of the next message is given only if the client asked «когда» — then a concrete one, and it is kept (SVC-001-R §6.4).
 - **Not in the text** (§5): Jira keys and statuses, hours spent, employees' names and who does what, internal regulations, gateway infobase ids (`ep-trade` → «Управление торговлей, Москва» or the client's own name for it), internal service words («абонент», «сверх лимита», «допработы» — use the name from the client's contract), our work order («проверим на копии», «протестируем и выложим») unless the client asked, visits «на месте».
 - **Program behaviour** — as the result in the client's data (which balance, which price), not service documents and their rows.
 - **Questions.** Only what the client alone knows; a technical question about 1С or an exchange — check it yourself or ask for access. One question → a separate last paragraph; two or more → a numbered block «Вопросы» at the end. A yes/no question says what happens after «да» («сначала пришлём оценку на согласование»).
-- **Form.** Paragraph — one thought, up to 4 lines; numbers in digits; lists as lists; bold topic phrases only with four or more blocks about different things; sums «80 000 руб.», estimates as a range of hours; no deadlines the client did not ask about; no «Надеюсь, это поможет», «Обратите внимание», «Если остались вопросы — пишите».
+- **Form.** Paragraph — one thought, up to 4 lines; numbers in digits; lists as lists; bold topic phrases only with four or more blocks about different things; sums «80 000 руб.», estimates as a range of hours; none of our deadlines unless the client asked, while a deadline set for the client by a state body, a bank or an external service is always named if their actions depend on it; no «Надеюсь, это поможет», «Обратите внимание», «Если остались вопросы — пишите».
 
 Run the draft through `humanizer-ru`, then through the pre-send table SVC-022-G §8 line by line (or the list above if the regulations are not at hand) — fix before showing, not after a remark. A new version after remarks → the whole check again.
 
