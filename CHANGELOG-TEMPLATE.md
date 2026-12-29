@@ -13,6 +13,7 @@
 
 ## 2026-12-29
 
+- `tools/update-from-template.sh` сам удаляет в проекте два файла, переименованных в #205: `.cursor/rules/model-deepseek4.mdc` (теперь `model-deepseekglmqwen.mdc`) и `.cursor/commands/install-windows-mcp.md` (теперь `install-agent-desktop.md`). Удалять их вручную не нужно (#208).
 - `[несовместимо]` Windows не поддерживается: удалены скрипты и рецепты только для Windows — `db-*`, `epf-build`, `epf-dump`, `mxl-render`, `cfe-update-from-bin`, `web-*.ps1`, `repo-ops.ps1`, `qa-testclient.ps1`, `tools/dev-standalone/*.ps1` (кроме `Invoke-DataMcp.ps1` и `Test-FormModuleStatic.ps1`), `tools/dev-env-check.ps1`, `tools/update-from-template.ps1`, навык `powershell-windows`, команда `/installfilesupdatescript`; из `.dev.env.example` убраны `PLATFORM_ARGS` и `IBCMD_ARGS`. Базы, хранилища и публикации ведёт Devbox MCP, загрузку и выгрузку — `ibcmd`, `vrunner` и `tools/designer-batch.sh` (таблица замен — `docs/linux-compat.md`). Проекту: обновляйтесь только через `tools/update-from-template.sh`, он сам удалит эти файлы; если ваши скрипты их вызывают, замените вызовы до обновления; в `.cursor/mcp.json` и `.vscode/launch.json` исправьте пути Windows по образцу шаблона или запустите `tools/dev-env/linux/apply.sh` (#206).
 
 ## 2026-12-28
