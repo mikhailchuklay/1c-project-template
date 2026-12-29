@@ -19,6 +19,7 @@ Use `syntaxcheck` (code as text) **only** when one of these holds:
 
 - `syntaxcheck_file` is **not exposed** in the current session's tool schema. The server registers it only when a sources directory is mounted (`FILES_DIR`); treat it as available only when it is actually visible in the schema.
 - The code **has no file yet** — a fragment just generated in the conversation and not yet written to a module. Once the fragment is written and saved, the confirming run is a `syntaxcheck_file` call: the gate is evidence about the on-disk state, which is what will be loaded into the infobase.
+- The client session is lost (`Session not found`, usually after 30 min without calls): `python3 tools/mcp-call.py syntaxcheck --file <module.bsl>` — `mcp-policy.mdc → C. Server answers → actions`.
 - The file lies **outside the mounted sources directory**, or a path call already failed once with "file not found" — fall back then, and do not keep trying path variations.
 
 `syntaxcheck` and `syntaxcheck_file` are the **same validator** for budgeting purposes: the per-cycle limit below applies to their combined calls, not to each tool separately.

@@ -90,7 +90,7 @@ def project_root():
     return here
 
 
-def url_from_config(root, server):
+def url_from_config(root, server, hint="code-check"):
     """Адрес и заголовки сервера из конфигурации MCP проекта; заголовки с подстановками окружения не берутся."""
     for rel in CONFIGS:
         path = root / rel
@@ -103,7 +103,7 @@ def url_from_config(root, server):
         for name, spec in servers.items():
             if not isinstance(spec, dict) or not spec.get("url"):
                 continue
-            if (server and name == server) or (not server and "code-check" in name.lower()):
+            if (server and name == server) or (not server and hint in name.lower()):
                 headers = {k: v for k, v in (spec.get("headers") or {}).items()
                            if isinstance(v, str) and "${" not in v}
                 return spec["url"], headers, f"{rel}: {name}"
@@ -162,9 +162,9 @@ class Client:
             raise Unavailable(f"initialize: неожиданный ответ {raw.decode('utf-8', 'replace')[:300]}")
         self.request({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
-    def call(self, tool, code):
+    def call(self, tool, arguments):
         _, headers, raw = self.request({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-                                        "params": {"name": tool, "arguments": {"code": code}}})
+                                        "params": {"name": tool, "arguments": arguments}})
         try:
             answer = parse_body(raw, headers.get("Content-Type", ""))
         except ValueError:
@@ -269,15 +269,15 @@ def merge_ranges(ranges):
     return merged
 
 
-def call_part(client, tool, code, log):
-    """Один вызов по части; на 404 — один раз заново initialize и повтор. Возвращает (ответ | None, ошибка, повторов)."""
+def call_part(client, tool, arguments, log):
+    """Один вызов инструмента; на 404 — один раз заново initialize и повтор. Возвращает (ответ | None, ошибка, повторов)."""
     reopened = 0
     try:
         for attempt in (1, 2):
             try:
                 if not client.session:
                     client.open()
-                return client.call(tool, code), None, reopened
+                return client.call(tool, arguments), None, reopened
             except SessionLost as err:
                 client.session = None
                 if attempt == 2:
@@ -314,7 +314,7 @@ def check_module(client, tool, path, text, limit, log, state):
         else:
             log(f"{tool} {path}: строки {first}–{last} из {total} (часть {index} из {len(ranges)})")
             started = time.monotonic()
-            answer, error, reopened = call_part(client, tool, body, log)
+            answer, error, reopened = call_part(client, tool, {"code": body}, log)
             part["seconds"] = round(time.monotonic() - started, 1)
             state["calls"] += 1
             state["reopened"] += reopened
