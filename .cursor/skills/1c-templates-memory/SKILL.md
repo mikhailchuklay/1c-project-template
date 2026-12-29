@@ -1,6 +1,6 @@
 ---
 name: 1c-templates-memory
-description: "Search reusable 1C code templates with the task text and adapt a fitting result. Use when the selected 1C workflow needs a template; memory-only work enters through project-memory.md."
+description: "Find reusable 1C code templates via templates MCP when a 1C workflow needs a template; memory-only work uses project-memory.md."
 argument-hint: "<task description | memory query>"
 allowed-tools: mcp__1c-templates-mcp__templatesearch, mcp__1c-templates-mcp__get_template, mcp__1c-templates-mcp__list_templates, mcp__1c-templates-mcp__recall, mcp__1c-templates-mcp__remember
 ---
@@ -14,9 +14,11 @@ Template obligations and rejection criteria: `.cursor/rules/mcp-policy.mdc → A
 | Need | Call | Arguments |
 |---|---|---|
 | Find a ready pattern | `templatesearch` | `query` = the user's task **as Russian prose**, verbatim or a same-goal paraphrase — never keywords, never query-language tokens |
-| Read a hit in full | `get_template` | `template_id` |
+| Read a hit in full | `get_template` | `template_id` — required before copy-then-adapt: a `templatesearch` card cuts code at 3 KB (`templatesearch/truncated`) |
 | Browse | `list_templates` | `limit=50`, `offset=0`, follow `next_offset` |
 | Persist a pattern (explicit request only) | `add_template` | `description`, `code` |
+
+`index_unavailable`, `empty_index` or `degraded_no_match` means the index did not answer: report the template check as not done, never «no template exists».
 
 Pre-flight before every `templatesearch`: the query reads as complete sentences with subject and goal; no `ВЫБРАТЬ` / `ПОМЕСТИТЬ` / `СОЕДИНЕНИЕ` unless the user wrote them; on a miss rephrase as another task description, at most two attempts. Keyword salad is a defect equal to skipping the tool.
 

@@ -1,6 +1,6 @@
 ---
 name: 1c-meta-info
-description: "Facts about 1C metadata objects — passport, typed attributes, tabular-part columns, forms, predefined items, objects by category or Russian description — from the graph and code-metadata MCP. Use before code or metadata that depends on an object's structure, and to find objects by synonym."
+description: "Read 1C metadata facts — passport, attributes, tabular-part columns, forms, predefined items, search by Russian synonym — via graph/code MCP."
 argument-hint: "<Kind.Name | description> [sections]"
 allowed-tools: mcp__1c-graph-metadata-mcp__get_object_dossier, mcp__1c-graph-metadata-mcp__search_metadata, mcp__1c-graph-metadata-mcp__search_metadata_by_description, mcp__1c-graph-metadata-mcp__business_search, mcp__1c-graph-metadata-mcp__resolve_qualified_name, mcp__1c-graph-metadata-mcp__find_by_guid, mcp__1c-graph-metadata-mcp__run_graph_cypher_template, mcp__1c-code-metadata-mcp__metadatasearch, mcp__1c-code-metadata-mcp__get_metadata_details
 ---
@@ -19,7 +19,9 @@ Graph object lookups accept qualified names such as `Справочник.Кон
 
 | Need | Call | Arguments |
 |---|---|---|
-| Passport of a known object | `get_object_dossier` (graph) | `object_name`, optional `sections` as a list of `structure`, `forms`, `subscriptions`, `roles`, `dependencies`, `code`, `business_info` |
+| Passport of a known object | `get_object_dossier` (graph) | `object_name`, optional `sections` as a list of `structure`, `forms`, `subscriptions`, `roles`, `dependencies`, `code`, `business_info`, `virtual_tables` (field names of `.Остатки`, `.СрезПоследних`… before a register query); `reading_order`, `event="write" \| "posting"` and `module` only when the exposed schema lists them (newer server builds) |
+| Do these objects / attributes / tabular parts / columns exist | `check_metadata_paths` (graph) | `paths=["Справочник.Контрагенты.Реквизит.ИНН", …]` (up to 100); `unknown` is not absent; with extension layers pass `project_name`, otherwise nothing is reported absent. Newer server builds only: tool not exposed → `get_metadata_details` / dossier `structure` |
+| Predefined items, chart-of-accounts code | `find_predefined_values` (graph) | `object_name`, `name`, `is_folder`, `depth`; `code` (exact account code incl. subaccounts) only when the exposed schema lists it |
 | Header attributes, properties, predefined | `get_metadata_details` (code) | `object_name`, `sections="attributes,tabular_parts,properties,predefined"`, `detail_level="outline" \| "full"`, `max_items`, `cursor`, `include_provenance=false` |
 | Tabular-part **columns** | `get_metadata_details` (code) | `sections="tabular_parts"` or `tabular_part="<name>"` — current graph generations can include columns; `tabular_part_columns_not_indexed` on an older/incomplete generation routes here in one step |
 | Objects by category / structure | `search_metadata` (graph) | `query` = JSON operation, e.g. `{"operation":"list_objects_by_category","category_name":"Документы"}` |
@@ -28,6 +30,10 @@ Graph object lookups accept qualified names such as `Справочник.Кон
 | Identification fallback | `metadatasearch` (code) | `query`, `names_only=true`, `limit=5`, `object_type` |
 | Identity | `resolve_qualified_name(qualified_name)`, `find_by_guid(guid)` | — |
 | Cypher template | `run_graph_cypher_template` | `template_id`, `arguments.object_name` = bare name (`Контрагенты`), optional `arguments.category_name` |
+
+## Metadata shared across deliverables
+
+If the task already has an agreed metadata block (for example, `метаданные.json`), use that revision for the specification, mockup and review. Match each affected object, field path and type against the target layer in the current sources or EDT workspace. Distinguish proposed additions from existing fields. For example, if the block puts `Склад` in the document header and the export shows it only on item rows, report both paths and the intended change before judging the mockup. Link to the shared block instead of maintaining separate lists.
 
 ## Calls
 

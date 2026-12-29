@@ -1,33 +1,41 @@
 ---
-description: "Entry point for managed-form work — pick the exact companion rules for `Form.xml`, `Form.Module.bsl`, events, async code, reserved names, and XML validation. Load first for any form task; load companions only via the routing table below."
+description: "Entry point for 1C form work — routes managed-form companions (Form.xml, Form.Module.bsl, events, async) and ordinary forms (`form-ordinary` skill). Load first for any form task."
 alwaysApply: false
 ---
 
 # Managed Forms — Entry Point
 
-This file is the **router** for managed-form work. Load it first, then load only the companion rules selected by the table below — companion files are not auto-attached by file pattern.
+This file is the **router** for managed-form work. Load it first, then load **only** the single companion matching your task — never preload sibling docs or unrelated `1c-metadata-manage/docs/*` files.
 
-> **Execution gate.** Companion rules define *what* a correct form looks like; the *mutation* of `Form.xml` / layouts itself goes through the **`1c-metadata-manage`** skill (`.cursor/skills/1c-metadata-manage/docs/form-manage.md`, form-compile DSL) or the `1c-metadata-manager` subagent — hard gate per `AGENTS.md → Skills and Subagents`, exceptions only per the skill's `SKILL.md → Hard rule`. Editing `Form.Module.bsl` logic is regular BSL work and is not covered by this gate. The form tools also append empty handler stubs to `Form.Module.bsl` for every handler they bind (no switch) — expect the module to change and see `form-module.md → Adding Form Event Handlers`.
+**Stop-cascade rule (read only what applies):**
+- **Pure `Form.Module.bsl` edit** (no `Form.xml` change) → read `form-module.md` only; do **not** load `forms-add.md`, `.cursor/skills/1c-metadata-manage/SKILL.md` or its docs.
+- **Small `Form.xml` edit** (adding/fixing `<Events>`, XML prefixes or attributes on an existing form) → if shell execution is unavailable in the session (cannot run `1c-metadata-manage` scripts), do **not** load `.cursor/skills/1c-metadata-manage/SKILL.md`, `.cursor/skills/1c-metadata-manage/docs/form-manage.md`, `forms-add.md`, or any `*.ps1`/`*.py` script source — read `form-module.md` + `metadata-xml-workarounds.md` only, apply the minimal XML fix, and report `verify_xml` / `form-validate` / form open as unrun (Gate 5). When shell is available, read `form-module.md` + only the `form-edit` / `form-validate` section of `.cursor/skills/1c-metadata-manage/docs/form-manage.md` (skip `forms-add.md` and never read script `*.ps1`/`*.py` source code).
+- **New form creation / structural layout** → `forms-add.md` + `.cursor/skills/1c-metadata-manage/docs/form-manage.md` (open `.cursor/skills/1c-metadata-manage/docs/form-compile-dsl.md` only when authoring JSON DSL).
+
+> **Execution gate.** Companion rules define *what* a correct form looks like; the *mutation* of `Form.xml` / layouts itself goes through the **`1c-metadata-manage`** skill (`.cursor/skills/1c-metadata-manage/docs/form-manage.md`, form-compile DSL) or the `1c-metadata-manager` subagent — hard gate per `AGENTS.md → Skills and Subagents` (except the shell-unavailable small-edit path in the Stop-cascade rule above, which does **not** need the skill or its docs). Editing `Form.Module.bsl` logic is regular BSL work and is not covered by this gate. The form tools also append empty handler stubs to `Form.Module.bsl` for every handler they bind (no switch) — expect the module to change and see `form-module.md → Adding Form Event Handlers`.
 
 ## Routing
 
+Rows pointing to `standards(name="…")` are `1C-docs-mcp` calls — when `1C-docs-mcp` is unavailable, skip their disk router stubs (`AGENTS.md → Path convention`).
+
 | Task | Load |
 |---|---|
-| Design a form layout from scratch, or when requirements do not specify element placement | `standards(name="form-patterns")` |
-| Create or structurally modify `Form.xml` | `forms-add.md`, `metadata-xml-workarounds.md` |
+| Design a managed form layout or prepare its requirements mockup | `.cursor/rules/forms-add.mdc → Interface mode and mockups` and `standards(name="form-patterns")` |
+| Arrange or review visible groups, field order, captions and table widths | `.cursor/skills/1c-form-design/SKILL.md` |
+| Create or structurally modify `Form.xml` | `forms-add.md` (`metadata-xml-workarounds.md` only for a hand edit under a skill exception) |
 | Programmatic modification of typical forms (element placement, fill checking, form commands) | `forms-add.md → Form-Presentation Rules` |
 | Add or rename form event handlers | `form-module.md → Adding Form Event Handlers` |
 | Edit `Form.Module.bsl` logic | `form-module.md` |
 | Server-side form-module code (reserved names `ПараметрыВыбора`, `СвязиПараметровВыбора`, `СписокВыбора`, `ПараметрыОтбора`, `ОтборСтрок`) | `form-module.md → Reserved Names` |
-| Set up module regions in a new form module | `module-structure.md → Form Module` (5 mandatory regions) |
+| Set up module regions in a new form module | `module-structure.md → Form Module` (mandatory regions) |
 | Client-server architecture (directives, round trips) | `standards(name="dev-standards-architecture") §3 → "Client-Server Interaction"`, `standards(name="anti-patterns") → "Excessive Client-Server Calls"`, `standards(name="anti-patterns") → "Using &НаСервере Instead of &НаСервереБезКонтекста"` |
 | Client-side async code (`Асинх` / `Ждать`) | `standards(name="async-methods")` |
 | Working on an adopted form of an extension | `standards(name="extension-patterns")`, `standards(name="dev-standards-architecture") §2` |
-| **Ordinary form (обычная форма)** — `Ext/Form.bin` and no `Form.xml` | Read only: `.cursor/skills/v8unpack-cf/SKILL.md → Ordinary forms`. The agent never builds or edits `Form.bin` — a person changes the form in Designer (`.cursor/skills/1c-metadata-manage/SKILL.md → Hard rule`). Nothing on this page applies |
+| **Ordinary form (обычная форма)** — `Ext/Form.bin` (or `form.frm` beside it) and no `Form.xml` | `.cursor/skills/form-ordinary/SKILL.md`: reading, checks, preview, editing and generation by its *Editing* procedure; without a test infobase a person changes the form in Designer (`.cursor/skills/1c-metadata-manage/SKILL.md → Hard rule`). Nothing on this page applies |
 | Form blocking / BSP hooks for a new object type (project overlay) | `1commerce-bsp-integration-checklists.md` (Form blocking section), `forms-add.md → Form UX (project-delta)` |
 
 > To check an ordinary form in a running infobase, use the skill `1c-thick-client-test` (`tools/thick-client-check.sh`). This page does not describe that run.
 >
-> **Ordinary forms are a different document, not a variant of this one.** A 1C form is either managed (`Forms/<Имя>/Ext/Form.xml`, declarative, `DataPath` bindings) or ordinary (`Forms/<Имя>/Ext/Form.bin`, a binary container holding the layout and the form module). The sidecar `Forms/<Имя>.xml` says which, via `<FormType>`. Everything on this page — `forms-add.md`, `standards(name="form-patterns")`, the `1c-metadata-manage` gate — is about the managed document. For an ordinary form the layout is binary: the agent only reads it — `unpack_ordinary_form` per the `v8unpack-cf` skill or, when the project has no code-index MCP with this tool or the server cannot see the file, the local `tools/ordinary-form.py unpack` (same contract). **The agent never builds or edits `Form.bin` (nor an interface's `Ext/Interface.bin`), in any situation** — not by hand, not by a script, not with `build_ordinary_form` / `tools/ordinary-form.py build`; the module inside `Form.bin` included. A person changes the form in Designer and it returns to the sources by export; the agent hands over a manual package (`1c-change-package`) and the task carries a step «создаёт владелец» (`.cursor/skills/1c-metadata-manage/SKILL.md → Hard rule`; `verification-delivery.mdc` → *Ordinary form*). Its form module is regular BSL and `form-module.md` still applies to the code the package proposes.
+> **Ordinary forms are a different document, not a variant of this one.** A 1C form is either managed (`Forms/<Имя>/Ext/Form.xml`, declarative, `DataPath` bindings) or ordinary (`Forms/<Имя>/Ext/Form.bin`, a binary container holding the layout and the form module). The sidecar `Forms/<Имя>.xml` says which, via `<FormType>`. Everything on this page — `forms-add.md`, `standards(name="form-patterns")`, the `1c-metadata-manage` gate — is about the managed document. For an ordinary form the layout is binary: read it with the `form-ordinary` skill (named elements, bindings, preview); when that skill cannot run, `unpack_ordinary_form` or the local `tools/ordinary-form.py unpack` per `v8unpack-cf`. **The agent does not build or edit `Form.bin`** by hand, by a script or with `build_ordinary_form` / `tools/ordinary-form.py build`, the module inside it included; changes and new forms go through the procedure of `.cursor/skills/form-ordinary/SKILL.md → Editing`, where the built file goes to the test infobase and the checked export goes to the sources; the agent does it without a person. An interface's `Ext/Interface.bin` has no exception. In every other case a person changes the form in Designer and it returns to the sources by export; the agent hands over a manual package (`1c-change-package`) and the task carries a step «создаёт владелец» (`.cursor/skills/1c-metadata-manage/SKILL.md → Hard rule`; `verification-delivery.mdc` → *Ordinary form*). Its form module is regular BSL and `form-module.md` still applies to the code the package proposes.
 
 Each companion file is self-contained — load only the ones that match the task. Do not preload the whole set "to be safe".

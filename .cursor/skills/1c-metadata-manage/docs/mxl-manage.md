@@ -1,8 +1,8 @@
 # 1C MXL Manage — Compile, Decompile, Info, Validate
 
-Spreadsheet document (MXL) layouts: create from JSON, reverse-engineer to JSON, analyze structure, validate. Tools: `mxl-compile` v1.61, `mxl-decompile` v1.32, `mxl-info` v1.7, `mxl-validate` v1.11.
+Spreadsheet document (MXL) layouts: create from JSON, reverse-engineer to JSON, analyze structure, validate. Tools: `mxl-compile` v1.67, `mxl-decompile` v1.34, `mxl-info` v1.9, `mxl-validate` v1.16.
 
-The JSON DSL the compiler reads and the decompiler writes is described in [mxl-dsl-spec.md](../tools/1c-mxl-compile/mxl-dsl-spec.md). Read the section the task needs (styles, column layouts, input cells, notes, groups, print, pictures), not the whole file.
+The JSON DSL the compiler reads and the decompiler writes is described in [mxl-dsl-spec.md](../tools/1c-mxl-compile/mxl-dsl-spec.md). Read the section the task needs (styles, column layouts, merges, input cells, notes, groups, print, pictures), not the whole file.
 
 ---
 ## 1. Compile — Create from JSON
@@ -23,7 +23,7 @@ Takes a compact JSON definition and generates `Template.xml` of a spreadsheet do
 ### Command
 
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-mxl-compile/scripts/mxl-compile.ps1 -JsonPath "<path>.json" -OutputPath "<path>/Template.xml"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-mxl-compile/scripts/mxl-compile.ps1 -JsonPath "<path>.json" -OutputPath "<path>/Template.xml"
 ```
 
 Parameters are named only (`-JsonPath`, `-OutputPath`); positional arguments are not bound.
@@ -37,7 +37,7 @@ Parameters are named only (`-JsonPath`, `-OutputPath`); positional arguments are
 
 A new template object in the configuration is registered by `add-template` ([template-manage.md](template-manage.md)); `mxl-compile` only writes the layout body.
 
-**If creating a layout from an image** (screenshot, scanned print form) — first use the `img-grid-analysis` skill to overlay a grid, determine column boundaries and proportions, then use `"Nx"` widths + `"page"` for automatic size calculation.
+**If creating a layout from an image** (screenshot, scanned print form) — first use the `img-grid-analysis` skill to overlay a grid, determine column boundaries and proportions, then use `"Nx"` widths + `"page"` for automatic size calculation. **If the source is an Excel file (`.xlsx`)** — use `.cursor/skills/1c-layout-from-excel/SKILL.md` (OfficeCLI structural inspection) instead of screenshotting Excel.
 
 ### DSL at a glance
 
@@ -96,7 +96,11 @@ Key rules:
 - `text` / `template` may be a language object (`{ "ru": …, "en": … }`); a plain string is written for every language in `textLanguages` (default `["ru"]`).
 - `page` — `"A4-landscape"` / `"A4-portrait"` / a number: derives `defaultWidth` from the `"Nx"` shares of `columnWidths`.
 
-New in the DSL since the previous sync (all in [mxl-dsl-spec.md](../tools/1c-mxl-compile/mxl-dsl-spec.md)): column layouts (`columnSets` + area `columnSet`) and named areas bound to them; `columnStyles`; row format (`height`, `hidden`, `rowStyle`); every format property in styles; multilingual text and `textLanguages`; input-field cells (`valueType`, `controlType`, `value`); cell notes; row / column groups; header, footer and `printSettings`; pictures, the picture palette and drawings; font references and fractional sizes.
+Other DSL features (all in [mxl-dsl-spec.md](../tools/1c-mxl-compile/mxl-dsl-spec.md)): column layouts (`columnSets` + area `columnSet`) and named areas bound to them; `columnStyles`; row format (`height`, `hidden`, `rowStyle`); every format property in styles; multilingual text and `textLanguages`; input-field cells (`valueType`, `controlType`, `value`); cell notes; row / column groups; header, footer and `printSettings`; pictures, the picture palette and drawings; font references and fractional sizes.
+
+### Merges across the sheet
+
+Use `columnMerges` to join the same columns in each row. List rows to leave separate in `exceptRows`, for example a heading. Use `rowMerges` with `exceptCols` for the other direction. See [the DSL reference, §2](../tools/1c-mxl-compile/mxl-dsl-spec.md#2-areas-rows-cells) for the input format and examples.
 
 ### What stops the compile
 
@@ -105,6 +109,7 @@ Exit code 1 with a one-line message on stderr, nothing written:
 - `columns` or `areas` missing; the JSON file missing, invalid, or not UTF-8 without a BOM;
 - an unknown **enum value** in a style (`verticalAlignment: "middle"`, `align: "centre"`), an unknown line style or border side, an unknown `controlType`, drawing `type` or `rowStyle.apply`;
 - an unknown `printSettings` key;
+- a malformed merge range, invalid exception index or undeclared merge `columnSet`;
 - `col` outside the layout, cells with and without `col` mixed in one row, a positional row longer than `columns`, a `">"` / `"|"` with nothing to continue;
 - `columnSet` not declared in `columnSets`; a `namedAreas` entry without a name or axes, or with a comma list;
 - `rowGroups` / `columnGroups` that overlap partially;
@@ -149,7 +154,7 @@ Takes a `Template.xml` of a spreadsheet document and generates the JSON DSL. Rev
 ### Command
 
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-mxl-decompile/scripts/mxl-decompile.ps1 -TemplatePath "<path>/Template.xml" -OutputPath "<path>.json"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-mxl-decompile/scripts/mxl-decompile.ps1 -TemplatePath "<path>/Template.xml" -OutputPath "<path>.json"
 ```
 
 Always pass `-OutputPath`: without it the JSON goes to stdout followed by two summary lines (`Areas: …`, `Fonts: …`), so captured stdout is not valid JSON.
@@ -167,12 +172,13 @@ Always pass `-OutputPath`: without it the JSON goes to stdout followed by two su
 - **Positional cells** — a row without its own properties is written as a list (`["N", "{Item}", ">", null]`); cells that need `style`, `detail` and the like stay objects without `col`.
 - **Generated names.** Fonts: palette entry 0 is `default`; others `bold`, `italic`, `underline`, `header` (larger bold), `small`, the reference name for `{ ref }` fonts, or `<face>-<size>-bold…`. Styles are labelled by their visible traits — font name, `bordered` / `border-left,top`, `center` / `right`, `vcenter` / `vtop`, `wrap`, `bg`, `fmt` (e.g. `bold-bordered-center-wrap`, `bordered-right-fmt`); a style of inconspicuous properties only is `style`; clashes get `2`, `3`, …. Names are labels — rename freely, keeping references consistent.
 - **Row styles** may come back as `{ "style": …, "apply": "row" | "cells" }`, column layouts keyed by their original UUID, and further keys that exist only for the round trip (`languages`, `controlType: "none"`, base64 `control`, `note.anchor`, drawing `id` / `zOrder`). Leave them in place — they are listed in the DSL reference, § "Keys you meet only in decompiled JSON".
+- **Merge records.** Keep `mergedRanges`, `verticalUnmerges` and `horizontalUnmerges` from the decompiler. They carry ranges without a starting cell and exceptions that cannot be folded into a merge. Adjust their absolute coordinates when inserting or deleting rows or columns.
 
 ### Round trip: what survives
 
-Everything the DSL expresses is read back: texts in every language, parameters, templates, drill-down parameters (also on cells without a parameter), input-field type / value / control settings, every format property (fonts with fractional sizes and references, colours, patterns, borders, protection, masks), row height and hiding, column widths and styles, column layouts and the binding of areas to them, named areas of every type, cell-bound merges, notes, row / column groups, header and footer, print settings, pictures and drawings, the layout's language declaration.
+Everything the DSL expresses is read back: texts in every language, parameters, templates, drill-down parameters (also on cells without a parameter), input-field type / value / control settings, every format property (fonts with fractional sizes and references, colours, patterns, borders, protection, masks), row height and hiding, column widths and styles, column layouts and the binding of areas to them, named areas of every type, cell-bound merges, ranges with no starting cell, whole-row and whole-column merges with exceptions, notes, row / column groups, header and footer, print settings, pictures and drawings, the layout's language declaration.
 
-Lost on decompile → compile (not in the DSL): merges not bound to a cell (full height or width of the document), chart contents of `Chart` / `GanttChart` drawings (the drawing itself survives), the print area and print-repeat ranges. Set those in Configurator after a rebuild.
+Lost on decompile → compile (not in the DSL): chart contents of `Chart` / `GanttChart` drawings (the drawing itself survives), the print area and print-repeat ranges. Set those in Configurator after a rebuild.
 
 **Byte-for-byte.** On upstream's control set of layouts saved by the platform, 7 of 10 rebuild byte-for-byte. The other three differ in one thing only — leftovers of earlier edits: a cell's format still points at a palette entry carrying a column `width` from before the columns were resized. Such values describe nothing in the final document and are not reproduced — the content is identical, the bytes are not. Re-run with the tools of this sync over the 14 Configurator-saved layouts upstream keeps as round-trip fixtures: 13 rebuild byte-for-byte; the 14th, a vendor (УТ) print form, keeps its areas, texts and drill-down conditions, but its format palette shrinks from 18 to 10 entries — its cell formats carry column widths and row heights of earlier states, and some rows point at a zero-height format; none of that is reproduced. Long-edited vendor layouts show more of this, so the diff after a rebuild is often wider than the edit itself. A rebuild is always a full regeneration, not a patch: if the task is to keep a vendor layout as is and change a little, check the result with `mxl-info` or a diff.
 
@@ -181,7 +187,7 @@ Checked on 2026-11-01 with a throwaway file infobase: a layout compiled by `mxl-
 ---
 ## 3. Info — Analyze Structure
 
-Reads `Template.xml` of a spreadsheet document and outputs a compact summary: named areas, parameters, column sets. Replaces the need to read thousands of XML lines.
+Reads `Template.xml` (Designer export) or `Template.mxlx` (1C:EDT) of a spreadsheet document and outputs a compact summary: named areas, parameters, column sets. Replaces the need to read thousands of XML lines.
 
 ### Usage
 
@@ -192,27 +198,33 @@ Reads `Template.xml` of a spreadsheet document and outputs a compact summary: na
 
 | Parameter | Required | Default | Description |
 |-----------|:--------:|---------|-------------|
-| TemplatePath | no | — | Path to `Template.xml` (alias `-Path`) |
+| TemplatePath | no | — | Path to `Template.xml`, EDT `Template.mxlx`, or template directory (`Templates/<Name>`, resolves `Ext/Template.xml` then `Template.mxlx`) (alias `-Path`) |
 | ProcessorName | no | — | Processor name (alternative to path) |
 | TemplateName | no | — | Template name (alternative to path) |
 | SrcDir | no | `src` | Source directory |
 | Format | no | `text` | Output format: `text` or `json` |
 | WithText | no | false | Include static text and templates |
+| Area | no | — | Filter output to a single named area or named drawing (case-insensitive; alias `-AreaName`) |
 | MaxParams | no | 10 | Max parameters per area in listing |
-| Limit | no | 150 | Max output lines (overflow protection) |
+| Limit | no | 150 | Max output lines (`0` = unlimited) |
 | Offset | no | 0 | Skip N lines (for pagination) |
 
-Specify either `-TemplatePath` (the file itself — unlike `mxl-validate`, a template directory is not resolved), or both `-ProcessorName` and `-TemplateName`. A malformed XML file gives a location block (line, position, excerpt) and exit 1.
+Specify either `-TemplatePath` (a `Template.xml` / `Template.mxlx` file or its `Templates/<Name>` directory), or both `-ProcessorName` and `-TemplateName`. A malformed XML file gives a location block (line, position, excerpt) and exit 1.
 
 ### Command
 
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-mxl-info/scripts/mxl-info.ps1 -TemplatePath "<path>/Ext/Template.xml"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-mxl-info/scripts/mxl-info.ps1 -TemplatePath "<path>/Ext/Template.xml"
+```
+
+Or on an EDT `Template.mxlx` / template directory, optionally filtered to one area:
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-mxl-info/scripts/mxl-info.ps1 -TemplatePath "<edt-src>/Catalogs/X/Templates/PrintForm/Template.mxlx" -Area "Header"
 ```
 
 Or by processor/template name:
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-mxl-info/scripts/mxl-info.ps1 -ProcessorName "<Name>" -TemplateName "<Template>" [-SrcDir "<dir>"]
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-mxl-info/scripts/mxl-info.ps1 -ProcessorName "<Name>" -TemplateName "<Template>" [-SrcDir "<dir>"]
 ```
 
 Additional flags:
@@ -223,13 +235,13 @@ Additional flags:
 ... -Offset 150            # pagination: skip first 150 lines
 ```
 
-The header line also prints the support state of the layout's owner.
+The header line also prints the support state of the layout's owner for Designer exports; for EDT `Template.mxlx` it prints `Поддержка: не определена (EDT)` because EDT stores support data in `src/Configuration/ParentConfigurations.bin` rather than `Ext/ParentConfigurations.bin`.
 
 ### Reading the Output
 
 #### Areas — Sorted Top to Bottom
 
-Areas are listed in document order (by row position), not alphabetically. This matches the area output order in fill code — top to bottom. Row and column numbers here are the XML's **0-based** indices (the DSL counts from 1).
+Areas are listed in document order (by row position), not alphabetically. This matches the area output order in fill code — top to bottom. Row and column numbers here are the XML's **0-based** indices (the DSL counts from 1). For a `Columns` area stored with the platform's `beginColumn=-1` sentinel (starting from the first column, shown as `0-N` in 1-based `mxl-decompile` DSL), text output displays `cols 0-<endColumn>` without a negative coordinate and sorts it at column `0`, while `-Format json` preserves raw XML `beginCol: -1`.
 
 ```
 --- Named areas ---
@@ -330,12 +342,13 @@ Shows static text (labels, headers) and template strings with substitutions `[Pa
 
 ### Overflow Protection
 
-Output is limited to 150 lines by default. When exceeded:
+Output is limited to 150 lines by default (`-Limit 0` disables truncation). When exceeded:
 ```
-[TRUNCATED] Shown 150 of 220 lines. Use -Offset 150 to continue.
+[TRUNCATED] Showing lines 1-150 of 220 (70 more).
+NEXT PAGE (lines 151-220): /mxl-info -TemplatePath '<path>' -Limit 150 -Offset 150
 ```
 
-Use `-Offset N` and `-Limit N` for paginated viewing.
+With `-Format json`, the full JSON is always written and explicitly passed `-Limit` (other than `0`), `-Offset` (other than `0`), or `-MaxParams` (other than `10`) trigger a `[WARN]` on stderr (`-Limit 0`, `-Offset 0`, and `-MaxParams 10` do not warn even when passed explicitly). Use `-Offset N` and `-Limit N` for paginated viewing in text mode.
 
 ---
 ## 4. Validate — Check Correctness
@@ -361,19 +374,20 @@ Checks `Template.xml` for structural errors that the 1C platform may silently ig
 ### Command
 
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-mxl-validate/scripts/mxl-validate.ps1 -TemplatePath "<path>"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-mxl-validate/scripts/mxl-validate.ps1 -TemplatePath "<path>"
 ```
 
 Or by processor/template name:
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-mxl-validate/scripts/mxl-validate.ps1 -ProcessorName "<Name>" -TemplateName "<Template>" [-SrcDir "<dir>"]
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-mxl-validate/scripts/mxl-validate.ps1 -ProcessorName "<Name>" -TemplateName "<Template>" [-SrcDir "<dir>"]
 ```
 
 ### Checks Performed
 
 | # | Check | Severity |
 |---|-------|----------|
-| 1 | `<height>` >= max row index + 1 | ERROR |
+| 0 | Root element: `<document>` (`http://v8.1c.ru/8.2/data/spreadsheet`) or an empty legacy `<SpreadsheetDocument/>` scaffold; foreign 1C XML roots report the matching validator | ERROR |
+| 1 | `<height>` >= max row index + 1 (an empty platform `<document>` with `height=0` and only an empty row placeholder at index 0 is accepted) | ERROR |
 | 2 | `<vgRows>` <= `<height>` | WARN |
 | 3 | Cell and note format indices (`<f>`, note `<formatIndex>`) within the format palette | ERROR |
 | 4 | Row / column `<formatIndex>` within the palette | ERROR |
@@ -381,7 +395,7 @@ powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-mxl-validate/
 | 6 | Row `<columnsID>` references an existing column set | ERROR |
 | 7 | Named area `<columnsID>` references an existing set | ERROR |
 | 8 | Named area ranges within document boundaries | ERROR |
-| 9 | Merge ranges within document boundaries; merge `<columnsID>` exists | ERROR |
+| 9 | Row bounds and known `columnsID` for `merge`, `verticalUnmerge` and `horizontalUnmerge` | ERROR |
 | 10 | Font indices in formats within the font palette | ERROR |
 | 11 | Border line indices in formats within the line palette | ERROR |
 | 12 | Drawing `pictureIndex` within the picture palette; drawing `formatIndex` within the format palette | ERROR |

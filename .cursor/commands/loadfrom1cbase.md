@@ -5,7 +5,7 @@ argumentHint: "[full|changes|partial|all]"
 
 # /loadfrom1cbase — dump from infobase to repository
 
-Refresh configuration files from the infobase defined in `.dev.env`: full dump, incremental refresh or selected-object export. Read `.cursor/rules/getconfigfiles.mdc → Configuration file synchronization contract` before choosing the scope. With `all` (or an explicit "with extensions" request), dump the **full snapshot** — main configuration plus every extension from `EXTENSION_NAMES`; see "Full-snapshot mode" below.
+Refresh configuration files from the infobase defined in `.dev.env`: full dump, incremental refresh or selected-object export. Read `.cursor/rules/config-sync-contract.mdc` before choosing the scope. With `all` (or an explicit "with extensions" request), dump the **full snapshot** — main configuration plus every extension from `EXTENSION_NAMES`; see "Full-snapshot mode" below.
 
 This is the directory-refresh stage of the workflow shared with `/update1cbase`. It does not load files into the infobase or apply the database configuration.
 
@@ -18,7 +18,7 @@ This is the directory-refresh stage of the workflow shared with `/update1cbase`.
 - `partial`: follow `/getconfigfiles` with the selected objects in `repoobjects.txt`; then return to this command's result report. This is a supported branch of directory refresh, not a full dump followed by file filtering.
 - No explicit mode: use the scope already established by the task; selected objects imply `partial`, a repeated refresh of a complete dump with a valid baseline implies `changes`, and a first complete export implies `full`. State the choice. An explicit partial request never falls back to full automatically.
 
-For a change report (`-getChanges`) or a delta directory (`-configDumpInfoForChanges`), use the Designer modes from the same contract. A report-only operation does not count as refreshing the directory.
+For a change report (`-getChanges`) or a delta directory (`-configDumpInfoForChanges`), use the Designer modes from the same contract. A report-only operation does not count as refreshing the directory. When you only need an isolated snapshot of the infobase for diffing or AI-Merge without touching the working tree, use `db-fetch.ps1` (`.cursor/skills/1c-metadata-manage/docs/db-manage.md`) to write into `.build/snapshots/...`.
 
 **EDT gate:** the dump this command writes is in **Designer XML format**. In a project developed in 1C:EDT (`.dev.env` `USE_EDT=true`) whose working tree is an EDT (`src/**/*.mdo`) workspace, dumping into that tree is wrong — pick a separate target directory and state that the result is a dump, not the workspace; bringing changes back into EDT is a separate, confirmed step (`.cursor/rules/edt-workflow.mdc`).
 
@@ -75,8 +75,7 @@ Map `.dev.env` keys to Designer flags:
     {INFOBASE_FLAG} '{INFOBASE_PATH}' `
     /N '{IB_USER}' `
     /P '{IB_PASSWORD}' `
-    /DisableStartupMessages `
-    /DisableStartupDialogs `
+    /DisableStartupMessages /DisableStartupDialogs `
     /DumpConfigToFiles '{EXPORT_PATH}' `
     -Format Hierarchical `
     -Extension {EXTENSION_NAME} `
@@ -84,7 +83,7 @@ Map `.dev.env` keys to Designer flags:
     /DumpResult '{RESULT_PATH}'
 ```
 
-Remove empty optional keys (`/N`, `/P`, `-Extension`). When exporting the main configuration, remove `-Extension {EXTENSION_NAME}` entirely. Use the existing dump format (`Plain` when applicable). For `changes`, add `-update`; for `full`, add neither `-update` nor `-listFile`. For `partial`, run the selected-object template in `/getconfigfiles` instead. Resolve `RESULT_PATH` from `.dev.env` / its documented default and remove a stale result before each launch.
+Remove empty optional keys (`/N`, `/P`, `-Extension`). When exporting the main configuration, remove `-Extension {EXTENSION_NAME}` entirely. Use the existing dump format (`Plain` when applicable). On platform 8.5.4+ remove `-Format …`: the key and the flat format no longer exist (`.cursor/rules/platform-versions.mdc → Batch Configuration Commands by Version`). For `changes`, add `-update`; for `full`, add neither `-update` nor `-listFile`. For `partial`, run the selected-object template in `/getconfigfiles` instead. Resolve `RESULT_PATH` from `.dev.env` / its documented default and remove a stale result before each launch.
 
 The specified directory is the dump root; preserve the selected format's object subdirectories. Keep log, result and selection files outside that tree (especially an empty delta destination).
 

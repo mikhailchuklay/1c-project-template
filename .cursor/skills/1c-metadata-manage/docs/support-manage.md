@@ -42,7 +42,7 @@ A blocked run exits with code `1` and prints a diagnostic naming the state, the 
 
 `.dev.env` is looked up by walking up from the working directory, exactly like the rest of the toolkit. Upstream `cc-1c-skills` reads `editingAllowedCheck` from `.v8-project.json` instead; that path still works as a fallback for projects that have such a file, but **`.dev.env` wins** — it is this project's single source of truth ([db-manage.md](db-manage.md)).
 
-**Direct edits (optional hook, experimental).** The guard runs inside the tools, so an agent that writes the XML or a module of a locked object with its own `Edit` / `Write` is not stopped by it. In Claude Code with the `1c-rules` plugin, `SUPPORT_GUARD_HOOK=on` in `.dev.env` adds a `PreToolUse` hook that applies the same rule and the same `SUPPORT_GUARD` reaction to such edits of dump files (Node 18+; without Node it lets the edit through with a notice). It is off by default and absent on other hosts — there the tools' guard and this document are the protection. A refusal from the hook is answered exactly like one from a tool: an extension, or `support-edit`; never a write through another tool. Details: `plugins/1c-rules/README.md` in the ruleset source.
+**Direct edits (optional hook, experimental).** The guard runs inside the tools, so an agent that writes the XML or a module of a locked object with its own `Edit` / `Write` is not stopped by it. In Cursor, `SUPPORT_GUARD_HOOK=on` in `.dev.env` adds a `preToolUse` hook that applies the same rule and the same `SUPPORT_GUARD` reaction to such edits of dump files (Node 18+; without Node it lets the edit through silently). It is off by default and absent on other hosts — there the tools' guard and this document are the protection. A refusal from the hook is answered exactly like one from a tool: an extension, or `support-edit`; never a write through another tool. Hook files and sources: `.cursor/hooks/1c-rules/NOTICE.md`.
 
 ---
 
@@ -57,7 +57,7 @@ Changing support state is the right call when the change genuinely cannot live i
 ## Part 3: `support-edit` — Changing the State
 
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-support-manage/scripts/support-edit.ps1 -Path "<target>" -Set editable
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-support-manage/scripts/support-edit.ps1 -Path "<target>" -Set editable
 ```
 
 | Parameter | Description |

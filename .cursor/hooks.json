@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeShellExecution": [
+      {
+        "command": "node .cursor/hooks/1c-rules/hook.mjs shell",
+        "matcher": "git|1cv8|DESIGNER|ibcmd|\\brac\\b|kill|Stop-Process|spps",
+        "timeout": 10
+      }
+    ],
+    "preToolUse": [
+      {
+        "command": "node .cursor/hooks/1c-rules/hook.mjs before-edit",
+        "matcher": "^(Write|StrReplace|Edit|MultiEdit|ApplyPatch)$",
+        "timeout": 10
+      }
+    ],
+    "postToolUse": [
+      {
+        "command": "node .cursor/hooks/1c-rules/hook.mjs after-edit",
+        "matcher": "^(Write|StrReplace|Edit|MultiEdit|ApplyPatch)$",
+        "timeout": 10
+      }
+    ]
+  }
+}

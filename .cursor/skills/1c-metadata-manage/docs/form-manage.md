@@ -40,13 +40,15 @@ Creates a managed form (metadata XML + Form.xml + Module.bsl) and registers it i
 | Purpose | no | primary form of the kind | Purpose — see the table below. Empty = the kind's primary form: object form of a catalog / document, record form of an information register, list form of a journal or an accumulation register |
 | Synonym | no | = FormName | Form synonym |
 | --set-default | no | auto | Set as default form (auto for the first form of that purpose) |
+| -RegisterExisting | no | — | Local, PowerShell only: register a form whose files already exist, write nothing else — see below |
 
 **Command:**
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-form-scaffold/scripts/form-add.ps1 -ObjectPath "<ObjectPath>" -FormName "<FormName>" [-Purpose "<Purpose>"] [-Synonym "<Synonym>"] [-SetDefault]
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-scaffold/scripts/form-add.ps1 -ObjectPath "<ObjectPath>" -FormName "<FormName>" [-Purpose "<Purpose>"] [-Synonym "<Synonym>"] [-SetDefault]
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-scaffold/scripts/form-add.ps1 -ObjectPath "<ObjectPath>" -FormName "<FormName>" -RegisterExisting
 ```
 
-Linux / macOS: the same command with `pwsh -NoLogo -NonInteractive -File` instead of `powershell.exe -NoProfile -File`, identical parameters. Python ports exist for `form-add`, `remove-form` and `form-compile` (`python3 <script>.py`, same switches); `form-edit`, `form-info` and `form-validate` are PowerShell only — [runtime-selection.md](runtime-selection.md).
+Linux / macOS: the same command with `pwsh -NoLogo -NonInteractive -File` instead of `powershell.exe -NoProfile -ExecutionPolicy Bypass -File`, identical parameters. Python ports exist for `form-add`, `remove-form` and `form-compile` (`python3 <script>.py`, same switches); `form-edit`, `form-info` and `form-validate` are PowerShell only — [runtime-selection.md](runtime-selection.md).
 
 The format version of `Form.xml` comes from the object's own root XML (or the nearest `Configuration.xml` / external-processor root); `xmlns:dcssch` in the form header follows the configuration's compatibility mode (declared always from 8.3.19, otherwise only when used).
 
@@ -106,6 +108,15 @@ A purpose the kind does not have is refused with the list of valid ones (an info
 
 Every kind of the purpose table above. The kind is the first element under `MetaDataObject`, not a name search.
 
+#### Registering an existing form (`-RegisterExisting`)
+
+For carrying a ready form onto a new dump (the form files were copied from the previous version into `<ObjectDir>/Forms/`). Ordinary creation over an existing `Forms/<FormName>.xml` stays refused — a new form would get a new uuid. With `-RegisterExisting` the tool only adds `<Form>FormName</Form>` to the owner's `ChildObjects`; it writes no form file, keeps every uuid and leaves `Default*Form` / `Auxiliary*Form` as they are, even an empty slot (assign one afterwards with `meta-edit -Operation modify-property` if needed).
+
+- Required on disk: `Forms/<FormName>.xml`, `Forms/<FormName>/Ext/Form.xml`, `Forms/<FormName>/Ext/Form/Module.bsl`. A missing one is exit 1, nothing written.
+- Also refused (exit 1): a path that leaves the owner's `Forms` directory or goes through a symlink / junction; a descriptor that is not `MetaDataObject/Form`, whose `Properties/Name` is not `FormName`, or whose uuid is invalid or already used by the owner or another of its forms; a `Form.xml` that is not a managed form (`logform:Form`). `-SetDefault`, `-Synonym`, `-Purpose` together with it are exit 2.
+- Already registered — exit 0, nothing written. A descriptor or `Form.xml` in another format version than the owner is a `[WARN]`; `meta-validate` / `form-validate` report the mismatch.
+- The support guard applies as for ordinary creation. `form-add.py` has no `-RegisterExisting` yet.
+
 ---
 
 ### Removing a Form
@@ -127,13 +138,13 @@ Unified across configuration objects and EPF/ERF — pass the object name (or al
 
 **Commands (preview first, then execute):**
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-form-scaffold/scripts/remove-form.ps1 -ObjectName "<ObjectName>" -FormName "<FormName>" [-SrcDir "<SrcDir>"] -DryRun
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-form-scaffold/scripts/remove-form.ps1 -ObjectName "<ObjectName>" -FormName "<FormName>" [-SrcDir "<SrcDir>"] -Force
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-scaffold/scripts/remove-form.ps1 -ObjectName "<ObjectName>" -FormName "<FormName>" [-SrcDir "<SrcDir>"] -DryRun
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-scaffold/scripts/remove-form.ps1 -ObjectName "<ObjectName>" -FormName "<FormName>" [-SrcDir "<SrcDir>"] -Force
 ```
 
 The script refuses a real deletion without `-Force`. It parses and serializes every XML it will change before mutating the source tree; the deletion and all rewrites are one transaction (renames into `.remove-form-quarantine`, rolled back as a whole on any failure). After execution, run the form / metadata validator required by the main workflow.
 
-**References from the rest of the configuration.** Before deleting, the script scans every `*.xml` under the configuration root (`-SrcDir` or one of its three parents with `Configuration.xml`; without one — only the object's own directory) for the form's **full reference** `<Kind>.<Object>.Form.<Name>`: `ChoiceForm` / `Default*Form` slots of other objects, `ChoiceForm` / `SettingsStorage` inside other forms, home-page items. The plan lists every hit (`reference: <file> <Tag>`). With such references, `-Force` alone exits **2** and changes nothing; `-Force -CleanReferences` clears them: an object slot becomes `<Tag/>`, the property is removed inside a `Form.xml`, a home-page `Item` is cut out. A same-named form of another object (`DocumentJournal.J.Form.ФормаСписка`) or a `CommonForm.<Name>` is never touched — the match is on the full reference, not on the `Form.<Name>` tail. Upstream's own `-Force` cleans references implicitly; here the deletion gate and the cleaning are two explicit switches.
+**References from the rest of the configuration.** Before deleting, the script scans every `*.xml` under the configuration root (`-SrcDir` or one of its three parents with `Configuration.xml`; without one — only the object's own directory) for the form's **full reference** `<Kind>.<Object>.Form.<Name>`: `ChoiceForm` / `Default*Form` slots of other objects, `ChoiceForm` / `SettingsStorage` inside other forms, home-page items. The plan lists every hit (`reference: <file> <Tag>`). With such references, `-Force` alone exits **2** and changes nothing. Calls in BSL (`ОткрытьФорму`, `ПолучитьФорму`) are not scanned: search the code yourself. `-Force -CleanReferences` clears the listed references: an object slot becomes `<Tag/>`, the property is removed inside a `Form.xml`, a home-page `Item` is cut out. A same-named form of another object (`DocumentJournal.J.Form.ФормаСписка`) or a `CommonForm.<Name>` is never touched — the match is on the full reference, not on the `Form.<Name>` tail. Upstream's own `-Force` cleans references implicitly; here the deletion gate and the cleaning are two explicit switches.
 
 #### What Gets Removed
 
@@ -170,6 +181,9 @@ The script refuses a real deletion without `-Force`. It parses and serializes ev
 
 # EPF / ERF form (same unified script — pass the path to the EPF root XML)
 1c-form-scaffold add src/MyProcessor.xml MainForm --synonym "Main Form" --set-default
+
+# A form carried over from the previous dump: register it, write nothing else
+1c-form-scaffold add Catalogs/Products.xml CustomItemForm --register-existing
 
 # Preview, then remove a form (works for both config objects and EPF/ERF)
 1c-form-scaffold remove MyProcessor OldForm -DryRun
@@ -208,10 +222,10 @@ Two modes:
 
 ```powershell
 # JSON DSL
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-form-compile/scripts/form-compile.ps1 -JsonPath "<json>" -OutputPath "<xml>"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-compile/scripts/form-compile.ps1 -JsonPath "<json>" -OutputPath "<xml>"
 
 # From-object (Catalog / Document / Register / ChartOf* / ExchangePlan)
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-form-compile/scripts/form-compile.ps1 -FromObject -OutputPath "<.../TypePlural/ObjectName/Forms/FormName/Ext/Form.xml>"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-compile/scripts/form-compile.ps1 -FromObject -OutputPath "<.../TypePlural/ObjectName/Forms/FormName/Ext/Form.xml>"
 ```
 
 ### JSON DSL — reference
@@ -250,7 +264,7 @@ Saving uses Configurator-style compact empty tags (`<Tag/>`) and keeps the file'
 ### Command
 
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-form-edit/scripts/form-edit.ps1 -FormPath "<path>" -JsonPath "<path>"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-edit/scripts/form-edit.ps1 -FormPath "<path>" -JsonPath "<path>"
 ```
 
 ### What can be edited
@@ -278,7 +292,7 @@ All keys are optional and combine freely. Take names from `1c-form-info`.
 | `move` | Move a name or a list of names (kept together, in that order) with their content; a position is required |
 | `set` | Change properties of a name or a list of names; `null` resets a property; a string `title` changes the Russian text only; `group` changes a group's orientation; `events` adds handlers. Name, element type, data path and a button's command are not changed by `set` — remove and add again |
 | `remove` | Delete a name or a list; a group / page / table with its content. Refused while `Module.bsl` still references what is being removed |
-| `autoCmdBar` | Properties of the form command bar: `{ "autoCmdBar": "ФормаКоманднаяПанель", "autofill": false }`, `horizontalAlign` |
+| `autoCmdBar` | Properties of the form command bar: `{ "autoCmdBar": "ФормаКоманднаяПанель", "autofill": false }`, `horizontalAlign`, `displayImportance` (empty string or `null` removes the attribute) |
 
 | Position keys | Where |
 |---------------|-------|
@@ -318,7 +332,7 @@ A borrowed form (`<BaseForm>`) is detected automatically. Name the extension's o
 
 #### Element keys, events, types
 
-Same DSL as `1c-form-compile` — element keys, `command` / `stdCommand`, event names and attribute types are in [`form-compile-dsl.md`](form-compile-dsl.md); the companion elements each type receives are listed in its *Auto-generation* section. Unlike `form-compile`, an event outside the catalog is only a `[WARN]` here (upstream behaviour). Handler stubs for new bindings are appended to `Module.bsl` exactly as `form-compile` does (§3).
+Same DSL as `1c-form-compile` — element keys, `command` / `stdCommand`, event names and attribute types are in [`form-compile-dsl.md`](form-compile-dsl.md); the companion elements each type receives are listed in its *Auto-generation* section. The local `input` key `autoEditMode` (`<AutoEditMode>`, format 2.21 only, `true` / `false` only) works on add and in `set`; `null` in `set` removes it. An event this element does not have is only a `[WARN]` here. `form-compile` refuses it on an 8.3 form (the form is not written) and warns on 8.5. Handler stubs for new bindings are appended to `Module.bsl` exactly as `form-compile` does (§3).
 
 A `DynamicList` attribute **must** carry `settings.mainTable` and/or `settings.query` (local rule). Without a source the designer accepts the XML, but the form fails to open (`не задан ни текст запроса, ни основная таблица`). `form-edit` refuses that JSON before writing; `form-validate` reports the same gap on an existing form. All `settings` keys of `form-compile` are accepted (filters, order, conditional appearance, fields, parameters).
 
@@ -363,7 +377,7 @@ Reads a Form.xml of a managed form and outputs a compact summary: element tree, 
 |-----------|:--------:|---------|-------------|
 | `Path` (alias `FormPath`) | yes | — | Path to `Form.xml` (also accepts a folder, the script resolves to `Forms/<Name>/Ext/Form.xml`) |
 | `Expand` | no | — | Page names to expand: list of names, single name, or `*` for all |
-| `Limit` | no | `150` | Max output lines (overflow protection) |
+| `Limit` | no | `150` | Max output lines (`0` = unlimited) |
 | `Offset` | no | `0` | Skip N lines (for pagination) |
 | `Handlers` | no | off | Switch. Shows each bound handler (form and element events, command actions) with its line range in `Ext/Form/Module.bsl`; a handler missing from the module is marked |
 
@@ -371,23 +385,23 @@ Reads a Form.xml of a managed form and outputs a compact summary: element tree, 
 
 ```powershell
 # Default — pages collapsed, main command bar shown as a separate section
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-form-info/scripts/form-info.ps1 -Path "<path to Form.xml>"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-info/scripts/form-info.ps1 -Path "<path to Form.xml>"
 
 # Expand a specific page
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-form-info/scripts/form-info.ps1 -Path "<path>" -Expand "Goods"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-info/scripts/form-info.ps1 -Path "<path>" -Expand "Goods"
 
 # Expand all pages
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-form-info/scripts/form-info.ps1 -Path "<path>" -Expand "*"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-info/scripts/form-info.ps1 -Path "<path>" -Expand "*"
 ```
 
 Handlers with their module lines (before editing the module):
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-form-info/scripts/form-info.ps1 -Path "<path>" -Handlers
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-info/scripts/form-info.ps1 -Path "<path>" -Handlers
 ```
 
 With pagination:
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-form-info/scripts/form-info.ps1 -Path "<path>" -Offset 150
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-info/scripts/form-info.ps1 -Path "<path>" -Offset 150
 ```
 
 ### Reading the Output
@@ -526,12 +540,13 @@ For detailed inspection — use grep on element name from the summary.
 
 ### Overflow Protection
 
-Output is limited to 150 lines by default. When exceeded:
+Output is limited to 150 lines by default (`-Limit 0` disables truncation). When exceeded:
 ```
-[TRUNCATED] Shown 150 of 220 lines. Use -Offset 150 to continue.
+[TRUNCATED] Showing lines 1-150 of 220 (70 more).
+NEXT PAGE (lines 151-220): /form-info -FormPath '<path>' -Limit 150 -Offset 150
 ```
 
-Use `-Offset N` and `-Limit N` for paginated viewing.
+Hints are printed after the page and footer. Use `-Offset N` and `-Limit N` for paginated viewing.
 
 ---
 
@@ -550,11 +565,13 @@ Checks Form.xml of a managed form for structural errors: ID uniqueness, companio
 | FormPath | yes | — | Path to Form.xml file |
 | Detailed | no | off | Print every check, not only problems |
 | MaxErrors | no | 30 | Stop after N errors |
+| ContextFormPath | no | — | Real form path in the dump when validating a staged copy of `Form.xml` (resolves dump anchor, owner descriptor, default module path) |
+| ModulePath | no | `<form>/Form/Module.bsl` | Explicit `Module.bsl` path when validating a staged form module |
 
 ### Command
 
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-form-validate/scripts/form-validate.ps1 -FormPath "<path>"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-validate/scripts/form-validate.ps1 -FormPath "<path>"
 ```
 
 ### Checks Performed
@@ -609,6 +626,23 @@ Return code: 0 = no errors (warnings allowed), 1 = errors found.
 - **After `1c-form-compile`**: verify correctness of generated form
 - **After manual Form.xml editing**: ensure IDs are unique, companions are present, references are valid
 - **When debugging**: identify structural errors before building
+
+---
+
+## 7. Decompile — Draft JSON from Form.xml
+
+Reads an existing managed form (`Ext/Form.xml`) and generates a compact JSON draft in `form-compile` DSL format (`form-dsl-spec.md`) for building a **new** form by analogy or studying a complex layout.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-decompile/scripts/form-decompile.ps1 -FormPath "Documents/Заказ/Forms/ФормаДокумента/Ext/Form.xml" -OutputPath "draft.form.json"
+```
+
+| Parameter | Required | Default | Description |
+|-----------|:--------:|---------|-------------|
+| `FormPath` (`-Path`) | yes | — | Path to source `Form.xml` |
+| `OutputPath` | no | `<stem>.form.json` / stdout | Destination JSON draft file |
+
+**Draft with `_todo` markers — NOT a lossless round-trip:** constructs unsupported by the DSL (rare field kinds, `ConditionalAppearance`, `CommandInterface`, role visibility, custom layout styling) are marked with `_todo` keys and `[TODO]` console notices. Review and resolve every `_todo` before calling `form-compile`. **Never** use `decompile → compile` for surgical edits on a live form (use `form-edit` instead so unsupported XML constructs are preserved).
 
 ---
 

@@ -4,7 +4,7 @@
 
 > Load this file only if the `v8std-mcp` server is actually available in the current session.
 
-**Authority.** v8std is a curated navigation layer over ITS standards. For normative decisions, disputes, or compliance questions — always confirm via `its_help` → `fetch_its` on `1c-code-check-mcp`. Project rules marked `[Project rule — stricter than ITS standard]` override v8std when stricter.
+**Authority.** v8std is a curated navigation layer over ITS standards. For disputes quote the standard number and the page text. `its_help` → `fetch_its` confirms it only when it returned real records (`mcp-policy.md → A.6`); currently it does not. Project rules marked `[Project rule — stricter than ITS standard]` override v8std when stricter.
 
 **Endpoint.** Public hosted MCP: `https://ai.v8std.ru/mcp` ([documentation](https://v8std.ru/mcp/)).
 
@@ -37,14 +37,14 @@ Do **not** use `v8std_search` first when you already have diagnostic codes or a 
 1. Collect diagnostic codes from the `syntaxcheck` result.
 2. `v8std_explain_diagnostics(codes=[...])`.
 3. `v8std_get_page` for each relevant returned id.
-4. If the fix is normatively ambiguous — `its_help` → `fetch_its` for the linked standard number.
+4. If the fix is normatively ambiguous — read the linked standard with `v8std_get_page` and state the ambiguity.
 
 ### Code review — snippet check
 
 1. `v8std_explain_snippet(snippet="...")` on the suspect fragment.
 2. `v8std_get_page` on top matches.
 3. Cross-check project rules (`.cursor/rules/`) for stricter project deltas.
-4. `review_1c_code` / `its_help` → `fetch_its` remain the normative gates — v8std does not replace them.
+4. `review_1c_code` stays a required gate — v8std does not replace it.
 
 ## Query formats
 
@@ -60,7 +60,7 @@ Do **not** use `v8std_search` first when you already have diagnostic codes or a 
 
 | Server | Role vs v8std |
 |---|---|
-| `1c-code-check-mcp` (`its_help` → `fetch_its`) | **Authoritative** ITS text — use for normative decisions |
+| `1c-code-check-mcp` (`its_help` → `fetch_its`) | ITS text only when real `records` come back; otherwise model text, not ITS |
 | `1c-code-check-mcp` (`review_1c_code`) | Normative compliance check after edits — mandatory gate |
 | `1c-syntax-checker-mcp` (`syntaxcheck`) | Produces BSLLS codes — feed into `v8std_explain_diagnostics` |
 | `1C-docs-mcp` | Platform API documentation — orthogonal to development standards |

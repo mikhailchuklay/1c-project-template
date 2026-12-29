@@ -1,4 +1,4 @@
-﻿# role-compile v1.49 — Compile 1C role from JSON
+﻿# role-compile v1.51 — Compile 1C role from JSON
 # Source: https://github.com/Nikolay-Shirokov/cc-1c-skills
 # Local: support guard reads .dev.env SUPPORT_GUARD first and fails closed on an unreadable
 # support state; new <ChildObjects> position from .dev.env NEW_OBJECT_POSITION (fallback
@@ -18,6 +18,41 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# --- Булевы флаги DSL: прощающий ввод ---
+# Флаг строкой или числом — однозначная ошибка автора JSON: true|да|истина|1 / false|нет|ложь|0 (без
+# регистра; 1/0 — и числом) приводим к bool молча. Иное — ошибка без записи: молчаливое «false» из «yes»
+# хуже отказа. Без общего читателя порты расходились: PS (-eq) принимал "false", py (is) — нет.
+function ConvertTo-DslBool {
+	param($Value, [string]$Key, [bool]$Default)
+	if ($null -eq $Value) { return $Default }
+	if ($Value -is [bool]) { return $Value }
+	if ($Value -is [string]) {
+		$t = $Value.Trim().ToLowerInvariant()
+		if (@('true', 'да', 'истина', '1') -ccontains $t) { return $true }
+		if (@('false', 'нет', 'ложь', '0') -ccontains $t) { return $false }
+	} elseif ($Value -is [int] -or $Value -is [long] -or $Value -is [double] -or $Value -is [decimal]) {
+		if ($Value -eq 1) { return $true }
+		if ($Value -eq 0) { return $false }
+	}
+	$shown = if ($Value -is [string]) { '"' + $Value + '"' } else { "$Value" }
+	[Console]::Error.WriteLine("[ERROR] $Key = ${shown}: expected true or false")
+	exit 1
+}
+
+# Первый найденный ключ из $Keys (синонимы, без регистра) → ConvertTo-DslBool; не объект / нет ключа → $Default.
+function Get-DslBool {
+	param($Obj, [string[]]$Keys, [bool]$Default)
+	if ($null -eq $Obj -or $Obj -is [string] -or $Obj -is [ValueType]) { return $Default }
+	foreach ($k in $Keys) {
+		if ($Obj -is [System.Collections.IDictionary]) {
+			if ($Obj.Contains($k)) { return (ConvertTo-DslBool $Obj[$k] $k $Default) }
+		} elseif ($Obj.PSObject.Properties[$k]) {
+			return (ConvertTo-DslBool $Obj.PSObject.Properties[$k].Value $k $Default)
+		}
+	}
+	return $Default
+}
+
 # --- Разбор пользовательского JSON ---
 # Одна строка в stderr вместо дампа исключения ConvertFrom-Json (issue #80): агент по стектрейсу
 # идёт чинить скрипт, а не свой вызов. $source — файл или параметр. $expected заполняем только
@@ -26,6 +61,7 @@ $ErrorActionPreference = "Stop"
 # Возврат через запятую: без неё одноэлементный JSON-массив разворачивался бы в скаляр
 # вторым анруллингом. Не Write-Output -NoEnumerate: pwsh 7.6 заворачивает им в List
 # и одиночный объект (issue #136).
+
 function ConvertFrom-JsonInput([string]$text, [string]$source, [string]$expected, [switch]$Inline) {
 	try {
 		# PS 5.1 на пустой строке отдаёт $null, а не ошибку — навык уходил дальше с $null,
@@ -399,14 +435,28 @@ $script:rightAliases = @{
 	"МобильныйКлиент" = "MobileClient"
 }
 
-# Translate Russian object name to English (e.g. "Справочник.Контрагенты" → "Catalog.Контрагенты")
+# Регистр не важен: русский синоним или каноничное английское имя → каноничное английское.
+# Хэш-таблица PowerShell регистронезависима, поэтому ключ приводить не нужно.
+$script:typeNamesCanon = @{}
+foreach ($k in $script:typeAliases.Keys) { $script:typeNamesCanon[$k] = $script:typeAliases[$k] }
+foreach ($v in $script:typeAliases.Values) { $script:typeNamesCanon[$v] = $v }
+$script:rightNamesCanon = @{}
+foreach ($k in $script:rightAliases.Keys) { $script:rightNamesCanon[$k] = $script:rightAliases[$k] }
+foreach ($v in $script:rightAliases.Values) { $script:rightNamesCanon[$v] = $v }
+
+# Translate Russian type names in an object path (e.g. "Справочник.Контрагенты.Реквизит.ИНН" →
+# "Catalog.Контрагенты.Attribute.ИНН"); name segments stay as-is.
 function Translate-ObjectName {
 	param([string]$name)
+	# Имя чередует тип и имя: Тип.Имя[.Тип.Имя...]. Переводим только позиции типа: иначе объект
+	# или реквизит с именем, совпадающим с русским типом («Документ», «Обработка»), уходит как
+	# Document/DataProcessor — узел не находится или пишется под чужим именем.
 	$parts = $name.Split(".")
 	$result = @()
-	foreach ($p in $parts) {
-		if ($script:typeAliases.ContainsKey($p)) {
-			$result += $script:typeAliases[$p]
+	for ($i = 0; $i -lt $parts.Count; $i++) {
+		$p = $parts[$i]
+		if ($i % 2 -eq 0 -and $script:typeNamesCanon.ContainsKey($p)) {
+			$result += $script:typeNamesCanon[$p]
 		} else {
 			$result += $p
 		}
@@ -417,8 +467,8 @@ function Translate-ObjectName {
 # Translate Russian right name to English (e.g. "Чтение" → "Read")
 function Translate-RightName {
 	param([string]$name)
-	if ($script:rightAliases.ContainsKey($name)) {
-		return $script:rightAliases[$name]
+	if ($script:rightNamesCanon.ContainsKey($name)) {
+		return $script:rightNamesCanon[$name]
 	}
 	return $name
 }
@@ -1421,7 +1471,7 @@ function Parse-ObjectEntry {
 				$rName = Translate-RightName $p.Name
 				Validate-RightName -objectName $objName -rightName $rName | Out-Null
 				$boolVal = $p.Value
-				if ($boolVal -eq $true -or "$boolVal" -eq "True") {
+				if (ConvertTo-DslBool $boolVal $p.Name $false) {
 					$rightsMap[$rName] = @{Value="true"; Condition=$null}
 				} else {
 					$rightsMap[$rName] = @{Value="false"; Condition=$null}

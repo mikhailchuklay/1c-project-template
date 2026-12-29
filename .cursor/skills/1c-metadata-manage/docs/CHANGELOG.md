@@ -26,6 +26,24 @@ No script files were brought into `tools/` — the operations are pure module-te
 
 ## cf-manage.md
 
+### Upstream sync 2026-12-24 (5688a4f)
+
+[`69a6715...5688a4f`](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/69a6715f99f0...5688a4fdbd71): `cf-info` v1.12 → **v1.13** (merge base `29a3a9e`). Unified two-line paging footer (`Format-PagingCommand` / `Get-PagingFooter`), `-Limit 0` (unlimited), negative `-Offset` clamped to `0`, and `[INFO]` when `-Offset` exceeds total lines without duplicating the last line. Full combined note under `meta-manage.md`.
+
+### Local fix `2026-11-25` — nested validator runs pass `-ExecutionPolicy Bypass`
+
+`cf-edit` v1.37 → **v1.38**: its sibling `cf-validate` was started with `-NoProfile -File` only. The child inherits a policy only through `PSExecutionPolicyPreference`, which `-ExecutionPolicy` sets; a parent started without it (pwsh 7, whose RemoteSigned default runs the parent) leaves it unset, the child Windows PowerShell 5.1 applies its own policy, and on a machine where that is Restricted the auto-validation failed with "running scripts is disabled on this system" although the edit itself ran. The nested launch now passes `-ExecutionPolicy Bypass`. Pinned by a static case in `tools/tests/metadata-tools-regression.ps1` (no nested `-NoProfile … -File` launch in `tools/**/*.ps1` without the flag).
+
+### Upstream sync 2026-11-17 (4fc37e1)
+
+`cf-edit` v1.33 → **v1.37**, `cf-info` v1.10 → **v1.12**, `cf-init` v1.17 → **v1.18**. `cf-validate` did not change. `cf-edit-reference.md` is retargeted to the same pin.
+
+- **`cf-init` formats 2.13 and 2.16** (993ab972): 8.3.20 maps to 2.13 and 8.3.23 to 2.16. The mobile-capability list is the one measured for that format (2.13 is shorter than 2.17; 2.16 adds `DefaultReportAppearanceTemplate` and `DatabaseTablespacesUseMode`). 2.14 and 2.15 were not measured and use the 2.13 list. Outside 2.17–2.21 the scaffold is still emitted with a warning (`$formatVerifiedMin` / `$formatVerifiedMax` stay 2.17 and 2.21).
+- **Home page `OneColumn`** (172450ce): one `<Column>`, not a left column beside an empty right one. `right` on that template is refused. `cf-info` reports the same shape.
+- **Boolean flags** in `cf-edit` go through `ConvertTo-DslBool` / `Get-DslBool`: `true` / `да` / `истина` / `1` and `false` / `нет` / `ложь` / `0` (also numeric 1 and 0); anything else is exit 1. The same reader is copied into the compilers named under form, meta, mxl, role, skd and subsystem. `autoEditMode` is not this reader.
+
+Local deltas kept: `.dev.env` `SUPPORT_GUARD` fail-closed and `NEW_OBJECT_POSITION`.
+
 ### Upstream sync `2026-11-01` (`2e75b0f`)
 
 `cf-edit` v1.12 → **v1.33**, `cf-info` v1.4 → **v1.10**, `cf-init` v1.3 → **v1.17**, `cf-validate` v1.4 → **v1.14**; `tools/1c-cf-manage/cf-edit-reference.md` refreshed.
@@ -41,6 +59,10 @@ Local deltas re-applied: `.dev.env` `SUPPORT_GUARD` first, fail-closed on an unr
 ### Local fix `2026-10-19` — `add-childObject` follows `NEW_OBJECT_POSITION`
 
 `cf-edit` v1.11 → **v1.12** (support ticket 4e6f4e67, item 4): `add-childObject` always inserted a new entry by name inside its kind group (culture-aware `-gt`), whatever `NEW_OBJECT_POSITION` said. It now resolves the setting as `meta-compile` does — `end` (default) after the last object of the kind, as Configurator; `byName` with the 1C-tree comparator; order-sensitive kinds never sorted. Pinned by `tools/tests/metadata-tools-regression.ps1`.
+
+### Local fix `2026-11-25` — nested scripts run under `pwsh` on Linux / macOS
+
+`cf-edit`, `interface-edit`, `subsystem-compile`, `subsystem-edit`, `xdto-edit`, `meta-edit`, `role-edit` started their sibling validator with the literal `powershell.exe`, which does not exist outside Windows. Under PowerShell Core on another OS they now start the running `pwsh`; on Windows nothing changes. `dump-validate` built the directory of a nested subsystem with a trailing dot, which only Windows tolerates. From PR #38 by mavlenkov (Linux: 95 passed, 2 Windows-only cases skipped). The tools stay unsupported on Linux otherwise (`runtime-selection.md`).
 
 ### Local fix `2026-10-01` — sibling validators are found
 
@@ -77,6 +99,84 @@ The PowerShell scripts under `tools/1c-cf-manage/scripts/` were refreshed from [
 - Platform 8.5 support — new compatibility-mode and interface-mode values plus the new XML header format. (Same upgrade in `cfe-validate`, `epf-validate`, `skd-validate`.)
 
 ## cfe-manage.md
+
+### Local fix `2026-12-25` — guard against orphan interceptor modules and document base-config audit chain
+
+- `cfe-patch-method.ps1` (v2.17): before creating or editing a module in generation mode, checks that the target object descriptor (`<TypeDir>/<Name>.xml`) and, for form modules, the form descriptor (`Forms/<Form>.xml`) exist in the extension; refuses with exit `1` and a `cfe-borrow.ps1` hint instead of writing an orphan `.bsl`.
+- `docs/cfe-manage.md` §3: documented the read-only audit combination against a base configuration (`cfe-diff` + `cfe-borrow -Check -ConfigPath` + `cfe-patch-method -Check -ConfigPath` + `cfe-validate -ConfigPath`).
+
+### Upstream sync 2026-12-16 (5d65818)
+
+[`84ea5e1...5d65818`](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/84ea5e14e9dc...5d658188f1e9): `cfe-borrow` v1.69 → **v1.70**, `cfe-validate` v1.41 → **v1.43** (merge bases `168f10a` and `8b65398`; upstream did not touch either file in between).
+
+- **Own objects are not borrowed ones** (4e08ea66). `cfe-borrow` splits the old `Test-ObjectBorrowed` into `Test-ObjectExists` (any element of the extension) and `Test-ObjectAdopted`. An explicit request for an object, subobject, form or constant that a `Native` element occupies fails before any write (`Fail-OwnObjectConflict`); an automatic dependency borrow of an object shell or a constant prints `[WARN]` and skips the own object; an automatic `CommonPicture`, `Enum` or `StyleItem` borrow skips an existing file silently. Subobject, form, parent, nested-subsystem and actualize lookups go by `Adopted`; names compare case-insensitively with Ё = Е; XML comments are skipped. `cfe-validate` no longer checks a `Native` subobject of a borrowed object as borrowed, and check 18 reports an own top-level object named like a source object.
+- **Borrowed type extension** (3877219f). Check 18 verifies `MultiState` / `xr:ExtendedProperty` / `xr:ExtendValue` consistency, an empty or duplicated `ExtendValue`, and source types repeated in it (the `cfg:` prefix is normalized); an `ExtendedProperty` with only `CheckValue` / `NotifyValue` is accepted. The writer side is `meta-edit type+=` (see `meta-manage.md`).
+- **Local deltas kept.** One conflict only: the referenced-style loop keeps the local `@(...)` snapshot and the platform-style skip and takes upstream's `Test-ObjectExists`. Every documented Configurator-shape deviation, `.dev.env` `NEW_OBJECT_POSITION`, Russian subobject kinds, missing-export failures and both local `cfe-validate` form checks stay. Python `cfe-borrow` / `cfe-validate`, upstream fixtures and test cases are not vendored.
+- **Verified.** Local `cfe-borrow-regression.ps1` 23/23 and `vendored-drift.ps1` clean. All seven new or changed upstream `cfe-borrow` / `cfe-validate` cases pass on the merged scripts. The full upstream `cfe-borrow` and `cfe-validate` suites fail the same 56 and 12 cases before and after the merge; these are the documented local deviations.
+
+### Local fix `2026-12-14` — extension compatibility and UUID mapping
+
+`cfe-validate.ps1 -ConfigPath` (check 18) compares explicit `Version…` modes numerically. An extension mode above the base configuration's `CompatibilityMode` is an error. With `KeepMappingToExtendedConfigurationObjectsByIDs=false`, a different UUID for a same-name object or subobject raises a warning and property checks continue. Missing objects still fail validation. Keep this local change on the next upstream sync.
+
+### Local feature `2026-12-07` — update/import extension sources from binary `.cfe` (`cfe-update-from-bin`)
+
+Added clean-room local tool `tools/1c-cfe-manage/scripts/cfe-update-from-bin.ps1` (v1.0) to update existing extension XML sources (or import into a new directory) directly from a binary `.cfe` file without touching any working infobase:
+
+- Unpacks `.cfe` via an isolated temporary file infobase in `%TEMP%` using sibling `1c-db-ops` scripts (`db-create` → `db-load-cf -NoApplyCheck` → `db-dump-xml`, supporting both `1cv8` and `ibcmd`), verified byte-for-byte identical to an infobase dump on 1C 8.3.27.2130.
+- Enforces extension identity checks (`ObjectBelonging=Adopted` + `ConfigurationExtensionPurpose`, refuses overwriting a main configuration, checks `<Name>` and root `<Configuration uuid>` match unless `-Force`).
+- Performs a SHA-256 diff (`-DryRun`, `-Json`), updates only changed files, deletes stale 1C metadata files/empty dirs (in `Plain` format strictly `<MetadataKind>.<Name>.*` / `Configuration.*`) while preserving non-1C files (`.git/`, `.gitignore`, `README*`, `notes.txt`, `report.html`, `docs/`), rolls back on failure with `WindowsFs.ps1` lock diagnostics, and runs optional post-update `cfe-validate.ps1`. Verified on 1C 8.3.27.2130 for both update and fresh import into an empty directory (with and without `-Extension`).
+
+### Upstream sync 2026-12-03 (168f10a)
+
+`cfe-borrow` v1.67 → **v1.69**, `cfe-validate` v1.37 → **v1.39**.
+
+- **Borrowed predefined items** (bc2b8c5): borrowed catalogs inherit `CodeLength` / `CodeType` / `CodeAllowedLength`, and charts of characteristic types inherit `CodeLength` / `CodeAllowedLength`. `meta-edit add-predefined` supplies the corresponding object state and item markers (see `meta-manage.md`). New `cfe-validate` check 21 verifies that state, the explicit code properties and `ExtensionState` on items; `Test-ObjectAdopted` now also works without default roles.
+- **Canonical property order** (168f10a): a repeated `-BorrowMainAttribute` pass inserts missing properties at their source-order positions instead of after `ExtendedConfigurationObject`; a second form of the same object no longer moves `Hierarchical` / `DescriptionLength`. Check 21 matches `Predefined` case-insensitively and points missing code properties to `meta-edit modify-property`.
+
+Local deltas kept: every documented `cfe-borrow` Configurator-shape deviation, `.dev.env` `NEW_OBJECT_POSITION`, Russian subobject kinds and missing-export failures; both local `cfe-validate` form checks. Python `cfe-borrow` / `cfe-validate`, the upstream fixture tree, test-runner changes and `docs/1c-extension-spec.md` are not vendored. The four test-only commits in the range are therefore not shipped.
+
+Verified on the merged files: upstream `catalog`, both new `cfe-validate` cases and `meta-edit/add-predefined-adopted` in both runtimes pass; local `cfe-borrow-regression.ps1` 19/19, `metadata-tools-regression.ps1 -Filter meta-edit*` 14/14 and `python-ports-regression.py --filter meta-edit*` 9/9.
+
+### Upstream sync 2026-12-01 (8656a98, three PowerShell scripts)
+
+`cfe-borrow` v1.63 → **v1.67**, `cfe-patch-method` v2.16 → **v2.17**, and `subsystem-edit` receives upstream v1.31 (downstream **v1.32**, because that number was already used by the local validator-launch fix).
+
+- **Nested subsystems** (161f007, 1b56d16, ac5a3df): `cfe-borrow -Object Subsystem.A.Subsystem.B` (or the one-level shorthand `Subsystem.A.B`) borrows the chain at any depth, registers every parent and writes an empty `<Content/>` plus the `CommandInterface` / `Extended` property state from format 2.19. Re-borrow is idempotent. `-Check` / `-Actualize` discover nested adopted subsystems, follow source renames by UUID in parent-first batch order, update parent registrations and full path references in extension XML, and repair old subsystem shells. A duplicate source link or a move between parents is refused.
+- **File EOL** (161f007): `Build-PropertyStateXml` in both `cfe-borrow` and `cfe-patch-method` joins lines with the target file's EOL instead of `Environment.NewLine`.
+- **Single regex replacement** (8656a98): form rename and subsystem canon migration use an instance `Regex.Replace(..., count=1)`; the static overload's fourth argument is `RegexOptions`, not a replacement count.
+- **`subsystem-edit`** (76a6c6e): `add-content` creates a missing `<Content>` as the last `Properties` child; `remove-content` without `<Content>` warns for every absent item and does not fail.
+
+Local deltas kept: all documented `cfe-borrow` Configurator-shape deviations, `.dev.env` `NEW_OBJECT_POSITION`, Russian subobject kinds and missing-export failures; the `.dev.env` `SUPPORT_GUARD`, sibling-validator path / refusal / exit propagation and `-ExecutionPolicy Bypass` in `subsystem-edit`. Python changes and the upstream fixture tree are not vendored: this distribution has no Python ports of these three tools.
+
+Verified on the merged files: local `cfe-borrow-regression.ps1` 19/19, subsystem cases of `metadata-tools-regression.ps1` 2/2, `vendored-drift.ps1` 80 families / 581 copies with no undeclared drift or order violations; upstream PowerShell cases against the merged scripts: nested subsystems 9/9 (including the related `cfe-validate` case), `subsystem-edit/add-content-no-content` 1/1 and `cfe-patch-method/module-created-flag` 1/1.
+
+### Local fix `2026-11-29` — nested validator runs pass `-ExecutionPolicy Bypass`
+
+`cfe-transfer` v1.61 → **v1.62**: the four staged-validator launches (package, template and the two object/form validator calls) now carry `-ExecutionPolicy Bypass`, like the other tools since the `2026-11-25` fix under cf-manage.md. `cfe-transfer` was vendored after that fix, so the static case of `tools/tests/metadata-tools-regression.ps1` failed on it. The run examples of `cfe-transfer`, `hygiene-check`, `form-decompile`, `meta-decompile` and `mxl-render`, also added after it, carry the flag too.
+
+### Upstream sync 2026-11-27 (29a3a9e)
+
+`cfe-diff` v1.8 → **v2.2**, `cfe-patch-method` v2.14 → **v2.16**, new **`cfe-transfer` v1.61**; `cfe-borrow` v1.63 comment-only refresh; `cfe-init` and `cfe-validate` unchanged.
+
+- **`cfe-transfer` v1.61** (574fb730, 29a3a9e4): dedicated check-and-transfer tool split out of `cfe-diff` Mode B. `-Mode check` compares extension changes against the main configuration (multiple extensions / folder supported, `-Name`, `-Expand`, `-IncludeDefaultRoles`, `-Limit`/`-Offset`, `-OutFile`). `-Mode transfer` transfers remaining `&ИзменениеИКонтроль` / `&Перед` / `&После` / `&Вместо` interceptors, own methods, form edits, borrowed-object metadata/predefined items, and own extension objects (modules, commands, enums, constants, defined types, catalogs, documents, registers, processors, reports, subscriptions, scheduled jobs, roles, etc.), staging and validating each written form/object/template/XDTO before committing, honouring temporary markers (`// Временно:`, `// Не переносить:`) and `.v8-project.json` `devPrefix` / `cfeTransfer` rules, and warning when stored data is not migrated.
+- **`cfe-diff` v2.2**: focused solely on what the extension changes (`-ExtensionPath`, `-Name`, `-Expand`, `-Limit`/`-Offset`, `-OutFile`; no `-ConfigPath`/`-Mode`). Shows own methods and subobjects per file, borrowed-form diffs vs `BaseForm` (`+`, `~`, `>`), subsystem composition, and collapsed unchanged borrowed objects.
+- **`cfe-patch-method` v2.16**: case-sensitive line comparison during resync (`-ceq`/`-cne`), in-place absorbed replacements no longer flagged as conflicts, parenthesized `Or`/`Или` in effective preprocessor conditions, stricter `#If`/`#Else`/`#EndIf` matching.
+
+Local deltas applied to `cfe-transfer`: `.dev.env` `SUPPORT_GUARD` and `NEW_OBJECT_POSITION` take precedence over `.v8-project.json`, `Get-SupportInfo` fails closed on unreadable `Ext/ParentConfigurations.bin`, sibling validators resolve under the downstream `1c-*` directories (`1c-form-validate`, `1c-meta-validate`, `1c-role-validate`, `1c-subsystem-manage`, `1c-xdto-manage`, `1c-mxl-validate`, `1c-skd-validate`) and launch `pwsh` on non-Windows hosts.
+
+### Upstream sync 2026-11-17 (4fc37e1)
+
+`cfe-borrow` v1.59 → **v1.63**, `cfe-validate` v1.34 → **v1.37**. `cfe-diff`, `cfe-init` and `cfe-patch-method` did not change. `-Actualize` here refreshes borrowed properties; it is not `cfe-patch-method -Actualize`.
+
+- **Re-borrow updates in place** (7639c65a and the review fixes through fc7637cf): repeating `-Object`, or `-Actualize` with an empty `-Object`, writes declared properties and `ExtendedConfigurationObject` on the same uuid. Properties the extension does not declare are not added. A different uuid is reported and not rebound. A zero link is a missing link, not a recreate. Enum values and subconto kinds are included. `Autofill` of a borrowed form's command bar follows the source.
+- **`-Check`** compares and writes nothing. `-Check` and `-Actualize` cannot be combined with each other or with `-Module` / `-BorrowMainAttribute`.
+- **`cfe-validate`**: declared properties of a borrowed object and their control mode; `Type` in `Extended` mode is compared as controlled; a duplicate link is reported once; numbering without a numerator.
+
+Local deltas kept: a missing style or type export still fails the call before the act report; `FieldSelectionBackColor`, `ReportGroup1BackColor` and `ReportGroup2BackColor` stay platform styles; no empty `Module.bsl` and no check-11 warning for a borrowed form; `RenderOnly` does not borrow styles. The 2026-11-06 column and `cfg:AnyIBRef` behaviour below is unchanged.
+
+### Local fix 2026-11-06 — a borrowed form follows Configurator on columns, ref types and missing source files
+
+`cfe-borrow` v1.58 → **v1.59**, `cfe-validate` v1.33 → **v1.34** (support ticket 9a17951b). In `-BorrowMainAttribute Form` a tabular section keeps only the columns a form path names, including `CurrentData`; a section named without a column is still borrowed whole. A composite type made only of references is written as `cfg:AnyIBRef` and those objects are not borrowed. `<FunctionalOptions>` are dropped from `AdditionalColumns` columns. A style file or a type's object missing from the export fails the call and is listed; the reference stays. A form borrowed without `-BorrowMainAttribute` warns that the data paths were removed. Check 12 treats `FieldSelectionBackColor`, `ReportGroup1BackColor` and `ReportGroup2BackColor` as platform styles. Pinned by `tools/tests/cfe-borrow-regression.ps1`.
 
 ### Upstream sync 2026-11-01 (2e75b0f)
 
@@ -166,6 +266,76 @@ An extension is the **default answer** when a typical object on vendor support n
 
 ## db-manage.md
 
+### Local fix `2026-12-19` — `-Format` on platform 8.5.4+
+
+`db-dump-xml` v1.32 → **v1.33**, `db-load-xml` v1.47 → **v1.48**, `db-load-git` v1.45 → **v1.46**. Platform 8.5.4 removed `-format` from `/DumpConfigToFiles` and `/LoadConfigFromFiles` together with the flat format ([1C release notes](https://dl04.1c.ru/content/Platform/8_5_4_2072/1cv8upd_8_5_4_2072.htm)). The [onec-ops](https://github.com/guesto/onec-ops/blob/v1.2.0/docs/v0.12.1.md) author saw 8.5.4.2072 ignore `-Format Plain` and write a hierarchical dump with exit code 0. The three scripts now read the build from the platform path: on 8.5.4+ they do not pass the key and refuse `Plain` before any launch. Earlier builds, and a path without a build number, keep the previous command line. `epf-dump` is unchanged: the release notes do not list `/DumpExternalDataProcessorOrReportToFiles`. Checked with a fake platform only; 8.5.4 is not installed here.
+
+### Upstream sync 2026-12-16 (5d65818) — `db-create` under `ibcmd`
+
+[`84ea5e1...5d65818`](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/84ea5e14e9dc...5d658188f1e9): `db-create` v1.25 → **v1.28** (upstream numbering; the deferred `secret://` resolver of upstream v1.26 is still not taken, see "Upstream review 2026-12-08" below).
+
+- Creating from a `.cf` through `ibcmd` passes `--load … --apply --force`, so the configuration is applied without a confirmation prompt (22d1903c). A `.dt` restore is unchanged.
+- `-AddToList` / `-ListName` are `1cv8`-only: under `ibcmd` they print `[WARN]` and the base is still created (4698330a). `-ListName` alone implies `-AddToList` (5d658188). The guide table in `db-manage.md` says so.
+- Local deltas kept: `.dev.env` precedence, argument validation, masking, `CreateDirectory` temp dir. Upstream `db-create` cases (32) pass on the merged script; local `db-tools-regression.ps1` 34/34.
+
+### Upstream sync 2026-12-15 (84ea5e1) — database details
+
+[`17c3b52...84ea5e1`](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/17c3b527ae63...84ea5e14e9dc) changes only the `db-list` guide. Part 1 now masks non-empty database and repository passwords with `***` when showing details, including repositories of extensions. The server example omits the optional password.
+
+The `secret://` resolver remains deferred (see "Upstream review 2026-12-08" below). Local launchers treat these strings as literal passwords, so the same masking applies. The registry format, `.dev.env` precedence and script merge bases stay unchanged.
+
+### Upstream sync 2026-12-13 (abc5c3d) — extension updates
+
+Reviewed all five commits in [`6083b02...abc5c3d`](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/6083b0202bde...abc5c3dcb68b). The next merge base is `abc5c3dcb68b3b22554c7e837ce014f7b6528c0c` for the following four PowerShell scripts only. The other pins in `NOTICE.md` stay unchanged.
+
+- `db-load-xml` v1.47 and `db-load-git` v1.45 keep the extension name on `-UpdateDB`. Designer updates extensions in separate runs. `ibcmd config apply` receives `--extension`. XML full loads validate the source set before loading all extensions. `ibcmd` imports each one by name. A Git import can run the requested applicability check even without an update.
+- `db-update` v1.37 enumerates installed extensions for `-AllExtensions` on both engines and updates each by name. An empty list ends the run. Explicit and additional arguments cannot supply competing scopes.
+- `db-load-cf` v1.34 and the three scripts above distinguish a successful update from a clean applicability check. A strict check failure sets the final exit code after the remaining updates. An update failure stops the run.
+- **Local deltas retained.** `.dev.env`, repository credentials, redaction, direct platform arguments, `/DumpResult` for every Designer launch, silent rejection handling, `-Dynamic` aliases and `-SessionTerminate` stay in place. `-ApplyCheck` remains opt-in and fails on refusal. `/update1cbase` keeps its separate gate before the update. The deferred credential resolver and `secureCommandLine` remain excluded. This distribution uses only the PowerShell ports of these commands.
+- **Regression coverage.** `tools/tests/db-tools-regression.ps1` exercises both launchers with a fake platform. `tools/tests/vendored-drift.ps1` now compares `Invoke-UpdateRun` in both loaders.
+
+### Upstream review 2026-12-08 (6083b02) — nothing taken
+
+Reviewed [`8b65398...6083b02`](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/8b65398b6966...6083b0202bde) (28 commits). No vendored file changed. The merge base of the `db-*`, `epf-*` and `web-publish` PowerShell scripts stays `4fc37e1`.
+
+- **Deferred until a product decision: `secret://` password references** (a493a61, d638c36, d60c58f, 2a81a19, 6083b02; upstream `db-cfe-admin` v1.16, `db-dump-cf` v1.31, `db-load-git` v1.44, `db-update` v1.36, `epf-build` v1.37, `web-publish` v1.21). Upstream copies a resolver of about 510 lines into every launcher. It resolves `secret://env/NAME` and provider commands that the user registers in `%APPDATA%\cc-1c-skills\secrets.json` (or the file named by `CC_1C_SKILLS_SECRETS_CONFIG`). It applies to the infobase password (`-Password`) and to the repository password (a parameter or a `.v8-project.json` record), and a reference in a user name is refused. In this ruleset the credentials live in `.dev.env` (`IB_PASSWORD`, `REPOSITORY_PASSWORD`). `/update1cbase`, MCP servers and DSH pass them to the platform by themselves. If only the vendored scripts resolved references, those other paths would send a reference to the platform as a literal password. Take the resolver only together with a change of the credentials model across the ruleset and DSH. The resolver is self-contained and has one or two call sites per script, so deferring it does not make the later merge harder.
+- **Not applicable: the ANSI `/@`-file encoding fix** (6083b02). It changes `secureCommandLine`, which this distribution does not ship: the launchers pass direct arguments (see `skd-manage.md` → "Upstream sync 2026-11-30").
+- **Not vendored:**
+  - `web-test`: parallel `--session`, the OS-clipboard lock, `WEB_TEST_USER` / `WEB_TEST_PASSWORD` and `secret://`;
+  - `db-repo`: repository work belongs to `1c-repository-manage`;
+  - the Python ports of `db-*`, `epf-*` and `web-publish`;
+  - the `webTest` record in the `db-list` docs, upstream tests and docs.
+
+### Local feature `2026-12-07` — isolated infobase snapshot in `.build/` (`db-fetch`)
+
+Added clean-room local tool `tools/1c-db-ops/scripts/db-fetch.ps1` (v1.0) to dump a read-only infobase snapshot into an isolated `.build/snapshots/...` directory without modifying working sources or Git status (for safe diffing and DSH AI-Merge `/merge1c`):
+
+- Delegates export to sibling `db-dump-xml.ps1` (`1cv8` and `ibcmd`, file and server infobases, explicit flags or `.dev.env` fallback; never silently pulls `EXTENSION_NAME` for main fetches).
+- Stages full/partial dumps in `.build/.staging-<id>` and swaps atomically into `.build/snapshots/cf` (or `cfe/<Extension>`, `cfe-all`, or `<SnapshotName>/...`) via `WindowsFs.ps1`, with optional `-Incremental` (`-Mode Changes`) refresh when a snapshot `ConfigDumpInfo.xml` exists; post-swap `.old-*` cleanup failures degrade to a warning without discarding published metadata.
+- Refuses any overlap with working source directories (`EXPORT_PATH`, `EXTENSIONS_PATH`, `configSrc`), file infobase, `.git`, or symlinks; auto-creates `.build/.gitignore` (`*`); writes metadata sidecars (`.build/snapshot-meta.json` and `<target>.meta.json`) outside the XML dump tree and supports `-Json` output.
+
+### Local fix `2026-12-07` — spaced / bracketed file-IB paths and Windows lock diagnostics
+
+Hardening across `1c-db-ops` (`db-create`, `db-load-xml`, `db-dump-xml`, `db-update`, `db-dump-cf`, `db-load-cf`, `db-dump-dt`, `db-load-dt`, `db-load-git`, `db-cfe-admin`, `db-run`, `install-files-update`) and the shared helper `tools/_common/WindowsFs.ps1`:
+
+- **Path & quoting hardening:** `ConvertTo-CleanPath` strips multiple trailing separators (`while`), unwraps bare `File="..."` / `File=...;` wrappers for `-InfoBasePath` / `INFOBASE_PATH` / `-TempBasePath` (refusing compound connection strings), and rejects quotes in server/ref/URL values. `Invoke-PlatformProcess` formats `ibcmd` arguments with Windows CRT `CommandLineToArgvW` backslash-and-quote escaping. `db-load-dt` doubles quotes inside `/UC` and redacts `-UnlockCode`; `db-run` resolves relative `-Execute`.
+- **Wildcard-safe filesystem ops (`[brackets]`):** switched `Test-Path`, `Get-Content`, `Get-ChildItem`, `Remove-Item`, `Push-Location` to `-LiteralPath` and `New-Item -ItemType Directory` to `[System.IO.Directory]::CreateDirectory(...)` across the `db-*` / `epf-*` / `web-publish` families so infobase and source paths containing `[...]` with spaces and Cyrillic no longer trigger false missing-IB / missing-output failures.
+- **Windows lock diagnostics (`WindowsFs.ps1`):** added bounded retries on Win32 lock codes (`5`, `32`, `33`, `145`) and Restart Manager (`rstrtmgr.dll`) + `Win32_Process` locking-process diagnostics (naming operation, path(s), Win32 error, locking process + PID, and next steps) for directory/file copy/move/remove (`db-dump-xml` `Copy-TreeOver`, `install-files-update`), plus lock-holder hints on failed platform runs.
+
+### Local fix `2026-11-25` — `db-update -SessionTerminate`
+
+`db-update` v1.31, local: the script could not end open sessions. `-AdditionalV8Arguments '-SessionTerminate','force'` lands at the end of the command line, after `/Out` and `/DumpResult`, where the platform ignores it, so the update failed with the exclusive-lock error whenever any session was open. New `-SessionTerminate disable|prompt|force`: for `1cv8` it is emitted right after `/UpdateDBCfg` and its `-Dynamic…` option (`/UpdateDBCfg -Dynamic+ -SessionTerminate force`, the form `/update1cbase` uses), for `ibcmd` as `--session-terminate=<mode>` (the `config apply` key `/deploy-and-test` uses). Both spellings are also in the owned-key lists, so passing them through the additional-argument parameters is refused with a hint to the new parameter. `/update1cbase` Step 3b still runs Designer directly and is unchanged. Pinned by `tools/tests/db-tools-regression.ps1` (the fake platform records the command line).
+
+### Upstream sync 2026-11-17 (4fc37e1)
+
+`db-cfe-admin` v1.8 → **v1.11**, `db-create` v1.21 → **v1.25**, `db-dump-cf` v1.23 → **v1.26**, `db-dump-dt` v1.22 → **v1.25**, `db-dump-xml` v1.29 → **v1.32**, `db-load-cf` v1.25 → **v1.28**, `db-load-dt` v1.23 → **v1.26**, `db-load-git` v1.36 → **v1.39**, `db-load-xml` v1.38 → **v1.41**, `db-run` v1.16 → **v1.18**, `db-update` v1.28 → **v1.31**. `install-files-update.ps1` was not touched. No `db-*.py` is vendored, so the POSIX half of the quoting fix is not in this tree. `db-repo` was not vendored.
+
+- **A quote inside a free value is doubled** (49401038, ea3a0c4c): `/N`, `/P`, repository user and password, and a comment line. 1C reads `""` inside a quoted value; a lone quote truncates the rest and the process still exits 0 (upstream measured on 8.3.20 / 8.3.24 / 8.3.27). A backslash is not an escape.
+- **An extra argument that contains a space is quoted** (`ConvertTo-QuotedIfNeeded`, ade8ba78) on every 1cv8 launch in the family. `v8args` / `ibcmdargs` stay one string.
+- **Secret redaction is longest-first** and covers the raw value and the doubled-quote form. `-Unique` is not used: it folds case and can drop a longer secret.
+
+Local deltas kept: `/DumpResult` on the Designer batch launches; the apply-check user and password are still passed when `$StrictLog -or $ApplyCheck`.
+
 ### Upstream sync 2026-11-01 (2e75b0f)
 
 Scripts under `tools/1c-db-ops/scripts/` refreshed from upstream `2e75b0f`: `db-create` v1.10 → **v1.21**, `db-dump-cf` v1.12 → **v1.23**, `db-dump-dt` v1.11 → **v1.22**, `db-dump-xml` v1.14 → **v1.29**, `db-load-cf` v1.13 → **v1.25**, `db-load-dt` v1.12 → **v1.23**, `db-load-git` v1.18 → **v1.36**, `db-load-xml` v1.19 → **v1.38**, `db-run` v1.7 → **v1.16**, `db-update` v1.14 → **v1.28**; new **`db-cfe-admin` v1.8** (section 11). `install-files-update.ps1` is our own tool and was not touched.
@@ -214,6 +384,34 @@ The PowerShell scripts under `tools/1c-db-ops/scripts/` were refreshed from [Nik
 
 ## epf-manage.md
 
+### Local fix `2026-12-18` — common pictures and the stub format version
+
+`stub-db-create` (header stays v1.23; upstream v1.24 has neither change):
+
+- **Common pictures named by forms.** A command or item picture `<xr:Ref>CommonPicture.<Name></xr:Ref>` is resolved by name while `Form.xml` is read — by the configuration loader for the check copy (`-EmbedSourceFile`) and by the external loader for the build itself. The stub had no common pictures, so a correct form failed with «Исключение XDTO произошло при чтении файла …Form.xml» (with the default checks the build stopped at «платформа не приняла исходники при подготовке проверки»; without `-InfoBasePath` the build failed too). The scan now collects those names and the stub gets an empty `CommonPicture` of each name.
+- **Stub format = source format.** The stub took `min(source version, 2.17)`; the check copy keeps the source version, so 2.18+ sources produced a mixed-version configuration. The stub now takes the source version (2.13–2.16 as before, 2.18+ no longer capped); `2.17` only when no version can be read. Compatibility mode is unchanged (`Version8_3_24` from 2.17 up).
+
+Measured with `epf-build` default checks, no infobase, a form with a `CommonPicture` command picture and a `CatalogRef` attribute: 2.20 on 8.3.27.2130 failed before the fix with the XDTO exception and builds after it; 2.16 and 2.17 on 8.3.27.2130 and 2.21 on 8.5.1.1522 build as well.
+
+### Upstream review 2026-12-08 (6083b02) — nothing taken
+
+`epf-build` and `epf-dump` changed upstream only by the `secret://` password references and the `/@`-file encoding fix; neither is taken, see `db-manage.md` → "Upstream review 2026-12-08". `stub-db-create`, `epf-validate`, `epf-init` and `erf-init` did not change.
+
+### Local fix `2026-12-07` — spaced / bracketed paths and stub launch quoting
+
+`epf-build`, `stub-db-create` and `epf-dump` inherit the `ConvertTo-CleanPath`, `Invoke-PlatformProcess`, `-LiteralPath` / `Directory::CreateDirectory`, server/ref quote guard, and `WindowsFs.ps1` lock-hint fixes described under `db-manage.md`; `epf-init` and `erf-init` also switched to `-LiteralPath` / `Directory::CreateDirectory` for bracketed `-SrcDir` paths. In addition:
+
+- `epf-build` `New-StubBase` now launches `stub-db-create.ps1` via `-EncodedCommand` instead of string-interpolating `-Command "$stubCmd"`, preserving double quotes inside `-AdditionalV8Arguments` and paths with spaces, Cyrillic, `[brackets]` or `$` characters.
+- `stub-db-create` resolves relative `-SourceDir`, `-TempBasePath`, `-EmbedSourceFile` and `-ConfigSrc` against the PowerShell working directory and uses `/F "$TempBasePath"` consistently.
+
+### Upstream sync 2026-11-17 (4fc37e1)
+
+`epf-build` v1.26 → **v1.32**, `stub-db-create` v1.17 → **v1.23**, `epf-dump` v1.22 → **v1.25**. `epf-validate`, `epf-init` and `erf-init` did not change. Quoting and longest-first redaction are the same as in `db-manage.md` above. `/DumpResult` stays.
+
+- **Manual-query dynamic lists** (55322a2b, 224a2171, f7ab4d12): the check copy rewrites `<ManualQuery>` to a constant query over that list's own fields (`Convert-ManualQueryLists` in `stub-db-create`). The note that such a form cannot be built without an infobase is printed after the platform log, and only when that log reports a bad main table or a bad data path of that list.
+- **Stub attributes follow form paths** (96ad3867): a form `DataPath` and a dynamic-list `MainTable` add the named catalog, document, chart of accounts, chart of characteristic types, chart of calculation types, exchange plan, business process, task or register to the stub, with the attributes the path names. Common-module doubles are still only the modules the processor code names (name and context flags, empty body). Those modules' own dependencies are not pulled.
+- `stub-db-create` cleans `-EmbedSourceFile` the same way as its other path parameters (f2385e9a).
+
 ### Upstream sync 2026-11-01 (2e75b0f)
 
 `epf-build` v1.12 → **v1.26**, `stub-db-create` v1.7 → **v1.17**, `epf-dump` v1.11 → **v1.22**, `epf-validate` v1.2 → **v1.12**, `epf-init` v1.1 → **v1.9**, `erf-init` v1.1 → **v1.9**.
@@ -253,6 +451,65 @@ The PowerShell script `tools/1c-epf-validate/scripts/epf-validate.ps1` was refre
 - The same script handles `erf-validate` — upstream `erf-validate` is a thin pass-through to `epf-validate.ps1`, the script auto-detects `ExternalReport` vs `ExternalDataProcessor` from the root XML element. No separate `erf-validate.ps1` is shipped.
 
 ## form-manage.md
+
+### Upstream sync 2026-12-27 (e4589dd)
+
+[`371a888...e4589dd`](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/371a888d3083...e4589dd8eefc): `form-remove` v1.11 → **v1.12**, both runtimes (`remove-form.ps1`, `remove-form.py`). Combined note for the three removal tools; `meta-remove` and `remove-template` have their own sections below.
+
+- **Form name in its canonical case**: on Windows `-FormName listform` found `ListForm.xml`, but the reference scan is case-sensitive and reported no foreign references, so the removal went on and left them broken. The name is now read from the form's own metadata (accepted only when it differs in case). `remove-form.py` finds the registration in `ChildObjects` in any case, as PowerShell does.
+- **The plan lists every file** of the form directory, says when no other file references the form and reminds that BSL calls are not scanned.
+- Messages shared with upstream are in English.
+
+Kept local: `-DryRun` / `-Force` gate with exit 2, `-CleanReferences` as a separate switch (upstream's `-Force` cleans implicitly), name validation, link refusal and the quarantine transaction. Not needed here: upstream's directory-prefix fix (the local scan already compared with a trailing separator) and the "unresolved" warning (a reference that cannot be cleared stops the run before the first write).
+
+### Upstream sync 2026-12-24 (371a888)
+
+[`5688a4f...371a888`](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/5688a4fdbd71...371a888d3083): `form-compile` v1.244 → **v1.248** (PowerShell and Python), `form-edit` v1.60 → **v1.64**, `form-decompile` v0.160 → **v0.162** (merge base `29a3a9e`; the four files did not change upstream between `4fc37e1` and `5688a4f`). All local deltas of these files are kept.
+
+- **Broken XML fixed** (73f9c133): a shorthand array `commandBar` / `contextMenu` with two or more buttons wrote a blank `DisplayImportance=" "`, and the platform refused the form. The attribute is now read from an object only (PowerShell; the Python runtime was not affected).
+- **`displayImportance` no longer lost** (fd22292d): on an empty companion panel, on `extendedTooltip` (alone or next to a multilingual text) and on the standard table additions. The value is normalized (`high` → `High`). `form-decompile` reads it back in the same places, plus `UserVisible` of `ExtendedTooltip`.
+- **`extendedTooltip`** (976c7608, 371a888d): own-content keys such as `userVisible` no longer end up as a language code in `<v8:lang>`; `formatted` is honoured next to language keys.
+- **`form-edit`**: `autoCmdBar` accepts `displayImportance`; an empty string or `null` removes the attribute.
+- `form-dsl-spec.md`: an explicit `commandBar` takes priority over the dynamic-list `tableAutofill` heuristic (describes the existing behaviour).
+
+Not taken: Python `form-edit` and `form-decompile` (this ruleset ships only the PowerShell runtime of both).
+
+### Upstream sync 2026-12-24 (5688a4f)
+
+[`69a6715...5688a4f`](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/69a6715f99f0...5688a4fdbd71): `form-info` v1.16 → **v1.17** (merge base `29a3a9e`). Unified two-line paging footer (`Format-PagingCommand` / `Get-PagingFooter`), `-Limit 0` (unlimited), negative `-Offset` clamped to `0`; hints are no longer counted inside the paginated slice and are printed after the page and footer. Full combined note under `meta-manage.md`.
+
+### Local fix `2026-12-07` — Windows directory-lock retry and diagnostics in `remove-form`
+
+`remove-form.ps1` (via `tools/_common/WindowsFs.ps1`) and `remove-form.py` (via stdlib `ctypes` `rstrtmgr.dll`) now retry transient Windows lock errors (`Win32` 5 / 32 / 33 / 145) during quarantine rename/replace/remove/rollback and, when a directory or file remains locked, preserve transaction rollback while reporting the operation, path(s), Win32 code, locking process + PID (Restart Manager), and recovery instructions. Same retry/diagnostics added to `meta-remove.ps1` and `remove-template.ps1`.
+
+### Upstream sync 2026-11-27 (29a3a9e)
+
+`form-info` v1.15 → **v1.16**, `form-validate` v1.41 → **v1.42**; newly vendored **`form-decompile` v0.160** (`tools/1c-form-decompile/scripts/form-decompile.ps1`, PowerShell-only, for drafting new forms by analogy with `_todo` markers). `form-compile`, `form-edit`, `form-add` and `remove-form` did not change.
+
+- **`form-info` v1.16** (e37fbe51): prints a hint pointing at `cfe-diff` to see the extension's own edits vs `BaseForm` on a borrowed form.
+- **`form-validate` v1.42** (31561fa7): new `-ContextFormPath` and `-ModulePath` parameters so staged copies (e.g. from `cfe-transfer`) validate against the real dump anchor, owner descriptor and form module; local checks 28 and 29 updated to use the same context/module paths.
+
+### Upstream sync 2026-11-17 (4fc37e1)
+
+`form-compile` v1.224 → **v1.244** (PowerShell and Python), `form-edit` v1.46 → **v1.60**, `form-validate` v1.39 → **v1.41**, `form-add` v1.34 → **v1.35** (both runtimes), `form-info` v1.14 → **v1.15**. `remove-form` v1.11 did not change upstream, so both copies still match this pin. `form-decompile` and the layout notes `references/events.md` / `layout-patterns.md` were not vendored; the compilers do not read them. `form-dsl-spec.md` and `presets/erp-standard.json` were re-merged.
+
+- **Events** (b7b3df3d, b3827c3b, 86424c91, 2994ac5b, f846b991): an `events` object names the handler; a list is the conventional name. `null` or `""` inside the object is an error (unbind stays `form-edit`). An event this element does not have is an error on 8.3 (format rank at or below the closed catalog, the form is not written) and a warning on 8.5, with an edit-distance hint, one summary before the write. `<Events>` follow platform order. Form owners include an exchange plan, a chart of accounts and a chart of calculation types. This supersedes the 2026-11-01 note that an unknown event was only a warning upstream and always exit 1 here.
+- **Still exit 1, local:** `events` together with `on` or `handlers`; a `handlers` key that `on` does not name. A standalone `handlers` map (no `events`, no `on`) is compiled.
+- **Document item properties** are `autoTime=CurrentOrLast`, `usePostingMode=Auto`, `repostOnWrite=true`, written last in Configurator order, including the hardcoded fallback when the preset file is absent. `autoTitle` is written only when a form title is set. `presets/erp-standard.json` matches that and does not set `autoTitle: false`.
+- **`-FromObject`**: layout by field role; rates, manual adjustment, the document total and the account-setting attribute are left out; a comment that stands alone is a block; a catalog item form opens as a window; list columns keep order and width; a crowded form gets a size hint. A boolean parameter of conditional appearance is `xs:boolean`.
+- **`form-add`** tells the caller to fill the empty form with `form-compile`. **`form-info`** prints string length and `fixed`, and a number as `decimal(digits,fraction)` or `decimal(digits,fraction,nonneg)`; a number with no qualifiers is `decimal(0,0)`, which is what the platform reads, not a bare `decimal` (that would mean 10,0).
+- **`form-validate`**: check 12 matches case and quotes and stops; the findings header is printed without `-Detailed`. The local export-folder type check stays.
+- **`form-edit`**: remove or replace a handler; the conventional name is a list of events. Type synonyms match `form-compile`.
+- **Booleans** go through `Get-DslBool` (the `cf-manage.md` contract). `autoEditMode` stays a strict JSON boolean and PowerShell only (the 2026-11-08 fix below).
+
+### Local fix `2026-11-08` — registering a ready form, `autoEditMode`
+
+Support request: extension changes carried onto a new vendor dump (format 2.21, 8.5.1) where the custom form already exists in the previous version.
+
+- **`form-add -RegisterExisting`** (PowerShell only): the descriptor `Forms/<Name>.xml`, `Ext/Form.xml` and `Ext/Form/Module.bsl` must all exist; the form is added to the owner's `ChildObjects` and nothing else is written — no form file, no uuid, no `Default*Form` slot, even an empty one. Refused (exit 1, nothing written): a missing file, a path outside the owner's `Forms` or through a symlink / junction, a descriptor that is not `MetaDataObject/Form`, whose `Properties/Name` differs from `-FormName`, or whose uuid is invalid or already used by the owner or another of its forms, a `Form.xml` that is not a managed form. `-SetDefault` / `-Synonym` / `-Purpose` with it are exit 2. Already registered — exit 0 without a write. A descriptor or `Form.xml` in another format than the owner is a `[WARN]`. Ordinary creation over an existing descriptor is refused as before.
+- **`autoEditMode`** for `input` in `form-edit` (add and `set`) and in `form-compile.ps1`: `<AutoEditMode>true|false</AutoEditMode>`. The property exists only in the 2.21 logform XSD (`Field`, `xs:boolean`, no default, after `CellMark` and before the `InputField` part that starts with `Width`), so it is added to the `InputField` child order of both emitters between `FooterPicture` and `Width`; `form-validate`'s copy of the order is not changed (its check 16 skips the tag). A non-boolean value and a form of format < 2.21 are refused (exit 1, nothing written); `null` in `set` removes the tag. Before, the key was reported as «unknown key … ignored». `form-compile.py` does not know the key yet.
+
+Verified with a synthetic 2.21 test set under Windows PowerShell 5.1 (registration, repeat, missing file, name mismatch, traversal, conflicting switches, ordinary creation; `autoEditMode` true / false on add, `set` true → false → `null`, non-boolean, 2.20 form, `form-compile`), `meta-validate` / `form-validate` on every result; no case in `tools/tests` yet.
 
 ### Upstream sync `2026-11-01` (`2e75b0f`)
 
@@ -370,6 +627,10 @@ Script refreshed from [Nikolay-Shirokov/cc-1c-skills](https://github.com/Nikolay
 
 ## interface-manage.md
 
+
+### Local fix `2026-11-25` — nested validator run passes `-ExecutionPolicy Bypass`
+
+`interface-edit` v1.26 → **v1.27**: the sibling `interface-validate` launch now carries `-ExecutionPolicy Bypass`, as `cf-edit` (see cf-manage.md).
 ### Upstream sync `2026-11-01` (`2e75b0f`)
 
 `interface-edit` v1.8 → **v1.26**, `interface-validate` v1.1 → **v1.7**.
@@ -391,6 +652,109 @@ The PowerShell scripts under `tools/1c-interface-manage/scripts/` were refreshed
 - **`interface-validate`** — universal validator improvements (one-liner output by default, `-Detailed`, folder path auto-resolution) — see `role-manage.md` → "Recent Additions".
 
 ## meta-manage.md
+
+### Upstream sync 2026-12-27 (e4589dd)
+
+[`371a888...e4589dd`](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/371a888d3083...e4589dd8eefc): `meta-remove` local v1.18 → **v1.19** (upstream v1.15 → v1.16).
+
+- **Plan before any change**: every file of the object, the registration, the subsystems (file and name, nested ones included) and the form slots.
+- **The whole reference list**, not the first 20, each marked `[clearable]` (form slot, `-Force` empties it) or `[unresolved]` (type, BSL, other; stays broken). After `-Force` the references left broken are listed again.
+- **`-DryRun` with references** prints the plan and what `-Force` would do and exits **0**; it used to stop with exit 1 before showing the rest. A referenced protected kind still exits 1. The dry run no longer prints `[OK] Removed …` for things it did not do.
+- Subsystems are collected once for the plan and cleaned from that list through the shared `Save-XmlPreservingStyle` (the inlined copy of it is gone).
+- **Local fix**: `-ConfigDir` with a trailing `\` or `/` shifted every relative path by one character. `Configuration.xml` and `Subsystems` were no longer recognized, so subsystem membership was reported as a reference and blocked the removal. The separator is now trimmed in `meta-remove` and in the shared `MetadataReferences.ps1`, which `meta-rename` uses too.
+
+Kept local: the shared reference engine `MetadataReferences.ps1`, protected kinds that `-Force` cannot override, the four-part reference of an external-source table in subsystems, `WindowsFs.ps1`, support guard. Not taken: the new demand for the user's confirmation before `-Force` (script messages and the SKILL.md section; the same for `remove-form` and `remove-template`), `disable-model-invocation` (one shared skill here), Python `meta-remove` (only the PowerShell runtime is shipped).
+
+### Upstream sync 2026-12-24 (5688a4f) — unified `*-info` paging footer and limits
+
+[`69a6715...5688a4f`](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/69a6715f99f0...5688a4fdbd71): eight PowerShell info scripts updated from merge base `29a3a9e` (unchanged between `29a3a9e` and `69a6715`; zero local code deltas prior to sync): `cf-info` v1.12 → **v1.13**, `form-info` v1.16 → **v1.17**, `meta-info` v1.17 → **v1.18**, `mxl-info` v1.7 → **v1.9**, `role-info` v1.7 → **v1.8**, `skd-info` v1.15 → **v1.17**, `subsystem-info` v1.7 → **v1.8**, `xdto-info` v1.3 → **v1.5**.
+
+- **Unified two-line paging footer** (1188da99, b6ef9198, a2d4c838, 36fe312e, e548018a): replaces old truncation strings with `[TRUNCATED] Showing lines X-Y of N (M more).` + `NEXT PAGE (lines ...): /<skill> ...`. `Format-PagingCommand` preserves zero values, quotes values with spaces, leading `-`, backslashes or shell metacharacters using single quotes (escaping `'` as `''`), and keeps the caller's original path. `-Limit 0` disables truncation across all eight scripts; negative `-Offset` is clamped to `0`.
+- **Tool-specific fixes**: `cf-info` prints `[INFO]` on out-of-range `-Offset` without duplicating the last line; `form-info` prints hints after the page and footer instead of counting them in line totals; `mxl-info` writes `[WARN]` to stderr when `-Limit` / `-Offset` / `-MaxParams` are explicitly passed with `-Format json` (86f03f39, d9a74960); `skd-info` applies pagination to `-OutFile` too, while `-Raw` outputs the full query and writes `[WARN]` to stderr if `-Limit` / `-Offset` are explicitly passed (e548018a, d9a74960); `xdto-info` switches all modes (package list, package overview, type properties, `used-by`) and `-OutFile` to unified line-based pagination (2a8fc92c).
+- **Drift registry and not-vendored items**: `Format-PagingCommand` and `Get-PagingFooter` (authority `1c-meta-info/scripts/meta-info.ps1`) are registered in `tools/tests/vendored-drift.registry.json`. Python `*-info.py` ports and upstream test fixtures are not vendored.
+
+### Upstream sync 2026-12-16 (5d65818) — `type+=` for borrowed types
+
+[`84ea5e1...5d65818`](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/84ea5e14e9dc...5d658188f1e9): `meta-edit` upstream v1.78 → v1.79, downstream v1.80 → **v1.81** (PowerShell and Python; v1.80 was already assigned locally). Merge base `168f10a`; upstream did not touch either runtime in between.
+
+- **`type+=` / `"type+"`** (3877219f) for borrowed attributes, tabular-section attributes and object `Type`: lists only the new types, writes `MultiState` + `xr:ExtendedProperty` + `xr:ExtendValue` (an own element gets a plain `Type`), skips types already added, needs source format 2.19+. `type=` on a borrowed element fails with a hint; an unborrowed reference type gets a `cfe-borrow` hint. Documented in `meta-manage.md`, `tools/1c-meta-edit/child-operations.md`, `json-dsl.md` and `properties-reference.md`.
+- **Local deltas kept**: `add-form` / `add-template` refusal, the auto-validation gate under downstream directory names, `.dev.env` `SUPPORT_GUARD`, `-ExecutionPolicy Bypass` hints, `import-attribute`, `Sequence.Documents` / `FunctionalOptionsParameter.Use`. The only conflicts were the version lines.
+- **Verified**: the three new upstream `meta-edit` cases pass in both runtimes; the full upstream `meta-edit` suite fails the same three cases before and after the merge; local `metadata-tools-regression.ps1 -Filter meta-edit*` 15/15 and `python-ports-regression.py --filter meta-edit*` 9/9.
+
+### Local changes `2026-12-14` — protected removals and reference lists
+
+- `meta-remove` v1.18 checks subsystem content for ten protected kinds and refuses referenced objects even with `-Force`. The shared scanner handles `pal:` and UUID-only XML values. The existing configuration property scan covers `DefaultStyle`.
+- `meta-edit` v1.80 and `meta-validate` v1.51 (PowerShell and Python) support `Sequence.Documents` and `FunctionalOptionsParameter.Use`. The compiler already emits both lists. Keep the scalar `Use` of other kinds separate.
+
+### Local feature `2026-12-07` — `meta-copy`, `meta-rename` and shared `MetadataReferences.ps1`
+
+Two new local PowerShell tools (`tools/1c-meta-copy/scripts/meta-copy.ps1` v1.0, `tools/1c-meta-rename/scripts/meta-rename.ps1` v1.0) plus a shared reference-matching/rewriting library (`tools/_common/MetadataReferences.ps1`), written clean-room without copying external code:
+
+- **Shared reference engine (`tools/_common/MetadataReferences.ps1`) + `meta-remove` v1.16 → v1.17:** extracts the case-insensitive boundary-checked BSL/XML reference scanner, full derived-type matrix, `Configuration.xml` `<Properties>` inspection and XML/BSL rewrite helpers (covering both XML text/CDATA nodes and qualified attribute values such as `<Command name="...">`, `<xr:Value name="Role.X">`, and `table="..."`) into `_common/MetadataReferences.ps1`. `meta-remove.ps1` dot-sources this module instead of maintaining an inline copy (and inherits 7 additional root metadata kinds from the shared map: `DocumentNumerator`, `CommonCommand`, `CommandGroup`, `Style`, `Bot`, `PaletteColor`, `IntegrationService`), and `meta-rename.ps1` / `meta-copy.ps1` reuse the exact same pattern tables and scanner with zero duplication.
+- **`meta-copy` v1.0:** clones a metadata object (catalog, document, etc.) together with its directory — managed forms (`Ext/Form.xml` + `Module.bsl`), ordinary forms (`Ext/Form.bin`), templates (`SpreadsheetDocument`, `DataCompositionSchema`, `BinaryData`, `TextDocument`, `HTMLDocument`), `Ext/Predefined.xml`, `Ext/CommandInterface.xml`, commands, help and BSL modules. Regenerates every `uuid`, `xr:TypeId`, `xr:ValueId`, `xr:ObjectId` (never touching `xr:ClassId`) and `Predefined.xml` `Item/@id`, verifies zero UUID collisions against the source and intra-copy, updates `GeneratedType` names and self-references (including attribute-based refs, with `-KeepSelfReferences` opt-out for BSL/template bodies), registers the clone in `Configuration.xml` respecting `NEW_OBJECT_POSITION` (leaving `ConfigDumpInfo.xml` for the platform to regenerate on full load/dump), rolls back on mid-copy failure, enforces `SUPPORT_GUARD` and auto-runs `meta-validate`.
+- **`meta-rename` v1.0:** renames a root metadata object preserving 100% of its UUIDs (asserted before and after across main XML, forms, templates and predefined data). Uses `WindowsFs.ps1` lock-aware moves (with safe two-step case-only rename and rollback on directory move failure), wraps post-move reference-update stages in explicit partial-state error diagnostics, updates own XML (`Name`, `GeneratedType`, self-refs) and subfiles, updates `Configuration.xml` `<ChildObjects>` in place and `<Properties>` slots, `Subsystems/**/*.xml` (including `Subsystems/*/Ext/CommandInterface.xml` `<Command name="...">`), `Roles/*/Ext/Rights.xml`, root `Ext/CommandInterface.xml`, `Ext/HomePageWorkArea.xml`, `ConfigDumpInfo.xml`, and all external XML (text + attribute refs) and BSL references (skipping BSL `//` comments, XML descriptive tags, and structural attributes), enforces `SUPPORT_GUARD` and auto-runs `meta-validate`.
+
+Pinned by `meta-copy:` and `meta-rename:` regression cases in `tools/tests/metadata-tools-regression.ps1`, `vendored-drift.ps1`, and verified end-to-end by loading the copied and renamed configuration (including `Subsystems/*/Ext/CommandInterface.xml` and `Ext/HomePageWorkArea.xml`) into a real 1C 8.3.27.2130 infobase (`/LoadConfigFromFiles` + `/UpdateDBCfg` + `/CheckConfig` + `/DumpConfigToFiles`).
+
+### Local fix `2026-12-07` — `meta-remove` complete reference check
+
+`meta-remove` v1.15 → **v1.16** (local): closes three reference-check gaps that could leave broken references in a dump after deleting an object:
+
+- **Case-insensitive BSL & XML matching with identifier boundaries** — replaces case-sensitive `.Contains()` checks with a fast case-insensitive `$objName` prefilter followed by case-insensitive boundary-checked regexes covering Russian/English plural managers (including `ПараметрыСеанса`, `ХранилищаНастроек`, `БиблиотекаКартинок`, etc.), singular query/metadata forms (`Справочник.X`, `Catalog.X`), Russian/English derived type names, `CommonModule` calls (`Name.<Method>`), and global string-literal lookups (`ПолучитьОбщийМакет`, `РольДоступна`, `ПолучитьФункциональнуюОпцию`). Also fixes own-directory exclusion to use a trailing path separator so deleting `Catalog.Foo` no longer skips `Catalogs/FooBar/*`, and restricts `CommonForm.<Name>` form-slot matching to `$objType -eq "CommonForm"`.
+- **All derived XML types** — expands `$typeRefNames` to the full 1C `GeneratedType` matrix (`*Manager`, `*List`, `*Selection`, `*Record`, `*RecordSet`, `*RecordKey`, `*RecordManager`, `*TabularSection`, `*TabularSectionRow`, `Characteristic`, `BusinessProcessRoutePointRef`, `ConstantValueManager`/`ConstantValueKey`, `AccountingRegisterExtDimensions`, `RecalculationsManager`/`Recalculation*`, `DisplacingCalculationTypes*`/`BaseCalculationTypes*`/`LeadingCalculationTypes*`, `Sequence*`, `FilterCriterion*`, `SettingsStorageManager`, `WSReferenceManager`, `ExternalDataSource*`/`ExternalDataSourceTable*`).
+- **Root `Configuration.xml` `<Properties>` assignments** — in addition to form slots (still cleared on `-Force`), inspects all non-descriptive `<Configuration>/<Properties>` elements (`DefaultRoles`, `StandaloneConfigurationRestrictionRoles`, `DefaultLanguage`, `CommonSettingsStorage`, `ReportsUserSettingsStorage`, `ReportsVariantsStorage`, `FormDataSettingsStorage`, `DynamicListsUserSettingsStorage`, `URLExternalDataStorage`, `DefaultReportAppearanceTemplate`, `AdditionalFullTextSearchDictionaries`, `DefaultStyle`, `DefaultInterface`, etc.) without double-reporting form slots or triggering on `<Comment>`/`<Synonym>`/`<Name>`.
+
+Pinned by `meta-remove:` regression cases in `tools/tests/metadata-tools-regression.ps1`.
+
+### Upstream sync 2026-12-06 (8b65398)
+
+`meta-validate` v1.49 (local) → **v1.50** (PowerShell and Python), plus all ten other PowerShell validators (`cf-validate` v1.14 → **v1.16**, `cfe-validate` v1.39 → **v1.41**, `epf-validate` v1.12 → **v1.14**, `form-validate` v1.42 → **v1.45**, `interface-validate` v1.7 → **v1.9**, `mxl-validate` v1.12 → **v1.15**, `role-validate` v1.10 → **v1.12**, `skd-validate` v1.9 → **v1.11**, `subsystem-validate` v1.8 → **v1.10**, `xdto-validate` v1.7 → **v1.10**) and `add-template` v1.30 → **v1.31** (see also `mxl-manage.md` and `template-manage.md`).
+
+- **Cross-validator foreign-root diagnostics** (9c5141a, 4b97a05, 30b7d13, 2568ec1): new shared inline family `Get-ForeignValidatorHint` / `foreign_validator_hint` (authority: `meta-validate`, registered in `tools/tests/vendored-drift.registry.json`). Passing a foreign XML file fails immediately with `1. Wrong validator: this is <family> — use /<skill> "<path>"`, closing false greens in `cf-validate` on extension roots and `mxl-validate` on arbitrary XML. Early errors in `meta-validate` include the offending file path.
+- **`meta-validate` partial roots and batch output** (9c5141a, 30b7d13): `Configuration`, `Subsystem` and `XDTOPackage` move into `partialValidatorTypes` — basic structural checks (root, uuid, Name, enum properties, check 26) still run and exit 0 when valid, with a `[WARN]` pointing to `cf-validate` / `cfe-validate` / `subsystem-validate` / `xdto-validate`. Removing `Configuration` from `structuralOnlyTypes` supersedes the local `2026-12-04` workaround and keeps `Configuration` out of check 17 `knownRoots`. Batch mode counts partial runs separately (`partial (wrong validator)`) and appends an 8-character SHA-1 hash of each input path to `-OutFile` so same-leaf objects do not overwrite each other.
+
+Local deltas kept: all `meta-validate` checks (6a–6d, 2, 6f, 6g, 6h, 8, 12, 16a) in both runtimes; `cfe-validate` checks 11 & 12; `epf-validate` `CommonForm.*` check 5; `form-validate` checks 12, 22, 28, 29; `mxl-validate` B2 descriptor redirect; `skd-validate` `.dev.env` `V8_XSD_PATH`; `add-template` `.dev.env` `SUPPORT_GUARD`, XML-path `-ObjectName` and `PositionalBinding=$false`. The eleven non-vendored Python ports, upstream test fixtures, `check-validator-routing.mjs` and test-runner commits (`83efe32`, `b9b0092`, `23f1948`, `8b65398`) are not shipped directly; routing-map parity and regression cases are pinned in `tools/tests/`.
+
+### Local fix `2026-12-04` — root `Configuration.xml` is accepted
+
+`meta-validate` v1.48 → **v1.49** (PowerShell and Python): the root `Configuration` type receives the existing structural-only checks (root, uuid, Name, format and enum properties) instead of `Unrecognized metadata type`. This is deliberately not a second full configuration validator: `cf-validate` and `dump-validate` still own composition and reference integrity. Both runtimes are pinned against the existing `config-dump` fixture: a valid root passes and an invalid configuration `Name` still fails.
+
+### Upstream sync 2026-12-03 (168f10a)
+
+`meta-edit` upstream v1.77 → v1.78, downstream v1.78 → **v1.79** (PowerShell and Python; the downstream number advances because v1.78 was already assigned locally). For an adopted catalog or chart of characteristic types, `add-predefined` now requires format 2.19+, writes `PropertyState Predefined=Extended` and marks new items `ExtensionState=Native`. It deliberately leaves the code properties unchanged; fresh `cfe-borrow` shells inherit them. All local refusals, the validator contract, `import-attribute` and the `.dev.env` support guard are preserved.
+
+### Upstream sync 2026-11-27 (29a3a9e)
+
+`meta-validate` v1.47 → **v1.48** (PowerShell and Python): adds `PaletteColor` to `structuralOnlyTypes` so 8.5 palette colors pass basic structural validation instead of failing as unrecognized. All local checks (6a–6d, 2, 6f, 6g, 6h, 8, 12, 16a) kept. Newly vendored **`meta-decompile` v0.71** (`tools/1c-meta-decompile/scripts/meta-decompile.ps1`, PowerShell-only, for drafting new objects by analogy). `meta-compile`, `meta-edit`, `meta-info` and `meta-remove` did not change.
+
+### Local fix `2026-11-25` — nested runs pass `-ExecutionPolicy Bypass`
+
+`meta-edit` v1.77 → **v1.78** (both runtimes) and `meta-compile` v1.132 → **v1.133**: the nested `meta-validate` launch of `meta-edit.ps1` and the batch child of `meta-compile.ps1` now pass `-ExecutionPolicy Bypass`; the `form-add` / `add-template` hints that `meta-edit.ps1` and `meta-edit.py` print carry it too, so an agent copying a hint does not hit the policy error. `/doctor` (`.cursor/commands/doctor.md`) got the flag in its `validate-rules.ps1` command.
+
+### Local feature `2026-11-25` — ScheduledJob `schedule` writes `Ext/Schedule.xml`
+
+`meta-compile` v1.131 → **v1.132**, local: only the object properties of a `ScheduledJob` were written, so no tool could set a schedule and agents copied `Ext/Schedule.xml` from a neighbouring job. The new key `schedule` (all sub-keys optional: `beginTime` / `endTime` / `completionTime`, `beginDate` / `endDate`, `daysRepeatPeriod`, `weeksPeriod`, `repeatPeriodInDay`, `repeatPause`, `completionInterval`, `dayInMonth`, `weekDayInMonth`, `weekDays`, `months`) writes `ScheduledJobs/<Name>/Ext/Schedule.xml` in the Designer shape (UTF-8 BOM, tabs, CRLF, `version` = detected format). No key, no file. An unknown sub-key or an out-of-range value is refused before anything is written; `schedule` on another object type is refused. `ent:DetailedDailySchedules` is out of scope. Pinned by `tools/tests/metadata-tools-regression.ps1`; verified by loading the result into a file infobase on 8.3.24 and dumping it back.
+
+### Local feature `2026-11-25` — `modules: false`
+
+`meta-compile` v1.130 → **v1.131**, local: it always wrote empty `Ext/ObjectModule.bsl`, `ManagerModule.bsl`, `ValueManagerModule.bsl` and `RecordSetModule.bsl` stubs for the types that have them, so a report on a DCS with no code needed the files deleted by hand. The top-level definition key `modules: false` (default `true`) skips them and creates no `Ext/` directory just for them. `Module.bsl` of CommonModule / HTTPService / WebService and `CommandModule.bsl` of CommonCommand are not affected, existing files are never deleted. A non-boolean value is refused before anything is written. Pinned by `tools/tests/metadata-tools-regression.ps1`.
+
+### Upstream sync 2026-11-17 (4fc37e1)
+
+`meta-compile` v1.126 → **v1.130**, `meta-edit` v1.73 → **v1.77** (both runtimes), `meta-validate` v1.45 → **v1.47** (both runtimes), `meta-info` v1.16 → **v1.17**. `meta-remove` did not change. `meta-decompile` is not vendored.
+
+- **`meta-edit` types** (292fbfbf): `ValueStorage` / `ХранилищеЗначения` is `v8:ValueStorage`. `xs:base64Binary` is `BinaryData` (`ДвоичныеДанные`), not storage.
+- **`meta-validate` check 26** (a123b039, 65b3114b): an unlimited `String` on a dimension, a data separator, or a property whose `Indexing` is not `DontIndex`. Load can pass and `/UpdateDBCfg` then fails. ERROR. Objects without those deep rules are skipped.
+- **Primitive types** share `Parse-PrimitiveType` (9721c8b0). Stored-attribute defaults stay the compiler's own arguments; the SKD unlimited default is under `skd-manage.md`. Boolean flags use `Get-DslBool`.
+- **`meta-info`**: a string is `Строка(length)` or `Строка(length,fixed)`; a number is `Число(digits,fraction)` or `Число(digits,fraction,nonneg)`. Missing qualifiers are printed as what the platform reads (string length 0, number 0,0), not as a bare `Строка` / `Число`.
+
+Local deltas kept: `meta-compile` refuses an existing object unless `-Force`; `import-attribute` (2026-11-08, below) is still PowerShell only; `add-form` / `add-template` are still refused.
+
+### Local fix `2026-11-08` — `meta-edit import-attribute`
+
+Support request: an attribute of the previous version has to move onto a new vendor dump (format 2.21, 8.5.1) with its uuid; `add-attribute` gives a new uuid, which stays correct for a new attribute. `meta-edit.ps1 -Operation import-attribute -SourceFile <previous object XML> -Value <Name>` (batch with `;;`) copies the source's native `<Attribute>` element as it is, uuid and every property included, after the last attribute of the target. Refused with exit 1 and nothing written: source and target are not the same object (kind and name; the object uuid is not compared), the same file, a source attribute that is missing or has an invalid uuid, a target attribute of that name with other content, the name taken by another child, the uuid already used anywhere in the target file (attribute `uuid`, `xr:TypeId` / `xr:ValueId`), a namespace prefix the attribute uses that the target root declares differently. A target attribute identical to the source (up to line endings) is skipped; when nothing is left to import the file is not written and the run exits 0. The save path is the usual one (BOM, target EOL, compact tags), the support guard and the `meta-validate` gate apply; if `meta-validate` fails after the write, the target's original bytes are written back and its exit code is returned. There is no configuration-wide uuid check in `meta-edit` — run `uuid-check` on the dump. `meta-edit.py` does not have the operation yet.
+
+Verified with a synthetic 2.21 test set under Windows PowerShell 5.1 (import, repeat, batch, other catalog, document of the same name, same file, invalid uuid, conflicting attribute, uuid collision, missing attribute, failed validator, `-SourceFile` misuse), `meta-validate` on every result; no case in `tools/tests` yet.
 
 ### Upstream sync `2026-11-01` (`2e75b0f`)
 
@@ -462,6 +826,83 @@ The PowerShell scripts under `tools/1c-meta-{compile,edit,info,remove,validate}/
 
 ## mxl-manage.md
 
+### Local fix `2026-12-28` — `Columns` named areas with `beginColumn=-1` in `mxl-render` and `mxl-info`
+
+- `mxl-render` v1.3 → **v1.4** (local tool, not vendored): normalizes the platform sentinel `beginColumn=-1` on `Columns` areas (when `endColumn >= 0`) to `0` at load time so `-Area`, `Rows|Columns` intersections, column header numbers, and top column-area label bands treat `0-N` identically to `1-N` (while keeping unbounded `-1..-1` areas untouched).
+- `mxl-info` (v1.9, local delta on top of `5688a4f`): displays `Columns` areas with `beginColumn=-1` and `endColumn >= 0` as 0-based `cols 0-<endColumn>` (instead of `cols -1-<endColumn>`) and sorts them at column `0` instead of `-1`, preserving the format of ordinary `Columns`, `Rows`, and `Rectangle` areas and keeping raw XML `beginCol: -1` in `-Format json` (cross-checked with 1-based `mxl-decompile` `0-N` notation).
+- Pinned by new regression cases in `tools/tests/metadata-tools-regression.ps1`.
+
+### Upstream sync 2026-12-28 (081855f)
+
+[`444d6a8...081855f`](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/444d6a8f3379...081855f072c3) includes `3d003b7` and `081855f`. The next merge base for `mxl-compile` and `mxl-decompile` is `081855f`; `mxl-validate` did not change and stays at `444d6a8`.
+
+- `mxl-decompile` v1.33 → **v1.34** and `mxl-compile` v1.65 → **v1.67** (previous base `444d6a8`) preserve the platform sentinel `beginColumn=-1` on `Columns` named areas during decompile → compile round-trip (`cols: "0-N"` with `N >= 1`). The compiler determines `Columns` / `Rows` / `Rectangle` from the axes declared (`HasRows` / `HasCols`) rather than coordinate sign alone, normalizes `0-N` to `1-N` when `rows` are also present, and rejects standalone `"0"` / `"0-0"` as a reversed range. As upstream notes, the `0-N` sentinel is a round-trip detail and is not added to the DSL instructions.
+- Local behaviour retained in both scripts: support checks before directory creation, A4 width targets of 820 and 1196, print settings after named items, control validation, single-group wrapping (`@()`), JSON-only stdout without `-OutputPath`, and statistics only with `-OutputPath`.
+- Added round-trip and negative range cases to `tools/tests/metadata-tools-regression.ps1`. Python MXL ports are not shipped in this skill.
+
+### Upstream sync 2026-12-28 (444d6a8)
+
+[`e4589dd...444d6a8`](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/e4589dd8eefc...444d6a8f3379) includes `5508b94` and its review fixes. The next merge base for these three PowerShell scripts is `444d6a8`.
+
+- `mxl-compile` v1.64 → **v1.65** and `mxl-decompile` v1.32 → **v1.33** (previous base `29a3a9e`) preserve whole-row and whole-column merges, their exceptions and ranges with no starting cell. The compiler deduplicates exception indices, orders the records and omits zero width on ordinary merges. An exception with its own column layout stays separate in JSON.
+- `mxl-validate` v1.15 → **v1.16** (previous base `8b65398`) checks row bounds and layout IDs on both kinds of unmerge records. Check 9 also handles empty heights and short unknown layout IDs.
+- Local behaviour retained: support checks before directory creation, A4 width targets of 820 and 1196, print settings after named items, control validation, single groups, JSON-only stdout and descriptor redirection. The decompiler counts all merge kinds only in the file-output summary. The validator now resolves a bare file name relative to the current directory when looking up the layout.
+- Updated the local DSL reference and added round-trip and invalid-row cases to `tools/tests/metadata-tools-regression.ps1`. This skill ships only the PowerShell tools for MXL.
+
+### Local fix `2026-12-25` — EDT `Template.mxlx`, template directory resolution, and `-Area` filter in `mxl-info`
+
+`mxl-info.ps1` (v1.9):
+- Resolves a template directory passed to `-TemplatePath` (`Ext/Template.xml`, else `Template.mxlx`) and falls back to `Template.mxlx` for `-ProcessorName`/`-TemplateName`; uses `-LiteralPath`.
+- Derives the template name from the parent of `Ext` for Designer `Ext/Template.xml`, and from the direct parent directory for EDT `Template.mxlx` (previously printed `Templates` on EDT paths).
+- Prints `Поддержка: не определена (EDT)` for `.mxlx` at the call site instead of calling `Get-SupportStatusForPath` (which inspects only Designer `Ext/ParentConfigurations.bin` and misreported EDT templates as unsupported).
+- Adds optional `-Area` (alias `-AreaName`) to filter `Named areas`, `Parameters by area`, `Text content`, and JSON `areas[]` to a single named area or named drawing (exit `1` listing available names when missing; forwarded in paging commands without modifying `Format-PagingCommand`).
+
+### Local fix `2026-12-24` — `mxl-render` v1.3: column/rectangle/intersection area cropping, EDT `Template.mxlx`, `-MaxWidth`, binary `.mxl` guard
+
+`mxl-render` v1.2 → **v1.3** (local tool of this ruleset, not vendored):
+
+- **Named-area cropping:** `-Area` previously cropped only rows (so `Rectangle` kept full layout width, `Columns` drew the whole layout unchanged, and `Rows|Columns` intersections failed). It now crops columns for `Columns` and `Rectangle`, supports `Rows|Columns` intersections (matching `mxl-info` / `GetArea`), clips cross-boundary merges and text cleanly, updates column header numbers to the visible slice and prints `Columns drawn:`. Unknown names still exit `1` without writing a PNG, print `(none)` when no areas exist and distinguish `NamedItemDrawing` from cell areas.
+- **EDT `Template.mxlx` and binary `.mxl`:** resolves EDT template directories (`Templates/<Name>` → `Template.mxlx`), EDT `.mdo` descriptors (`<Name>.mdo` → sibling `Template.mxlx`) and name-based lookup, derives `<Owner>.<Template>` (or `<Template>` for `CommonTemplates`) instead of `Templates` / `CommonTemplates`, and refuses binary `.mxl` (`MOXCEL`) with a clear error before XML parsing.
+- **Width cap:** new `-MaxWidth` parameter (default `15000`, min `200`) draws a wider canvas (gutters included) at the largest scale that fits and prints a `Scale:` line; a layout that does not fit at `0.02` is refused with exit `1` and no PNG. `-MaxHeight` no longer lets the canvas run up to 4 px over the limit, and a limit that fits no visible row is refused the same way, naming the height it needs, instead of saving a picture of the margins. So is a slice whose rows are all hidden.
+- **Cut merges and drawings:** text of a vertical merge and the outline of a drawing keep their place in the layout when `-Area` or `-MaxHeight` cuts them (before, the text was refitted to the visible part and a drawing that began above the slice or ended below it was skipped). A drawing that ends past the last column is drawn too.
+- Pinned by new Windows regression cases in `tools/tests/metadata-tools-regression.ps1`.
+
+### Upstream sync 2026-12-24 (5688a4f)
+
+[`69a6715...5688a4f`](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/69a6715f99f0...5688a4fdbd71): `mxl-info` v1.7 → **v1.9** (merge base `29a3a9e`). Unified two-line paging footer (`Format-PagingCommand` / `Get-PagingFooter`), `-Limit 0` (unlimited), negative `-Offset` clamped to `0`; with `-Format json`, full JSON is always emitted and explicitly passed `-Limit`, `-Offset` or `-MaxParams` print `[WARN]` to stderr listing the ignored options. Full combined note under `meta-manage.md`.
+
+### Upstream sync 2026-12-06 (8b65398)
+
+`mxl-validate` v1.12 → **v1.15** (4b97a05, e78cbab, 30b7d13, 2568ec1, with `Get-ForeignValidatorHint` from 9c5141a).
+
+- **Root guard**: requires `<document xmlns="http://v8.1c.ru/8.2/data/spreadsheet">` or an empty legacy `<SpreadsheetDocument xmlns="http://v8.1c.ru/spreadsheet/document"/>` scaffold. Non-empty legacy `<SpreadsheetDocument>` is rejected; foreign 1C XML roots report the matching validator (`Wrong validator: ...`) instead of passing silently.
+- **Empty platform document**: accepts a platform-exported `<document>` with `height=0` and only an empty row placeholder at index 0 (`<row><empty>true</empty></row>`).
+
+Local delta kept: B2 descriptor redirect (`Templates/<Name>.xml` → `Templates/<Name>/Ext/Template.xml` when the layout exists).
+
+### Local fix `2026-11-26` — the width unit measured on the platform; `mxl-compile` page targets 820 / 1196
+
+A column-width unit of `Template.xml` is 1/8 of `ШиринаКолонки` (`10` is written as `80`) = 7/8 px at 96 dpi = 0.2315 mm. Measured on 1C 8.3.27 through COM automation on an empty file infobase: the layout read by `СериализаторXDTO` (root renamed `SpreadsheetDocument`, `languageSettings` dropped), `КоличествоСтраниц()` at 100 % on `Microsoft Print to PDF`, the left margin widened until the sheet splits. Six ZUP layouts: 0.2313–0.2335 mm per unit; their page count on A4 portrait with 10 mm margins matched the width for all six. `mxl-compile`'s `"page"` targets were 540 / 780 — about the A4 print width in points, not in width units — so a layout compiled to A4 portrait came out about 125 mm wide, two thirds of the sheet. They are now **820 / 1196** (190 / 277 mm), and `defaultWidth` is rounded down so the total stays within the target; compiled test layouts measured 189.0 mm (817 units) and 274.7 mm (1 187 units), one page wide. `mxl-render` v1.2 reports millimetres and draws at the measured scale (it took 1 px = 0.26 mm before, 14 % too wide).
+
+### Local fix `2026-11-26` — `mxl-validate` with the descriptor path checks the layout
+
+The descriptor branch (B2: `Templates/<Name>.xml` → `Templates/<Name>/Ext/Template.xml`) ran only when the given path did not exist. A descriptor always exists, so `mxl-validate` checked the descriptor itself and printed `Validation OK: Template.<Owner> (5 checks)`. The branch now redirects any existing `.xml` that is not `Template.xml` when its `Ext/Template.xml` is there. Checked on ZUP's `ВедомостьУплатыАДВ_11.ПФ_MXL_ФормаАДВ_11`: the descriptor, the directory, `…/Template.xml` without `Ext` and `Ext/Template.xml` now give the same `Validation OK: Template.ПФ_MXL_ФормаАДВ_11 (6 checks)`; the `mxl*` cases of `tools/tests/metadata-tools-regression.ps1` pass (7/7).
+
+### Upstream sync 2026-11-17 (4fc37e1)
+
+`mxl-compile` v1.61 → **v1.64**, `mxl-validate` v1.11 → **v1.12**. `mxl-decompile` and `mxl-info` did not change.
+
+- Boolean flags in `mxl-compile` use `Get-DslBool` (the `cf-manage.md` contract).
+- `mxl-validate` prints the findings header without `-Detailed` (d51ceb85), the same way `form-validate` does.
+
+Local delta kept: `.dev.env` `SUPPORT_GUARD` fail-closed in `mxl-compile`.
+
+### Local fix `2026-11-16` — `mxl-decompile` stdout is the JSON alone
+
+Support ticket 6451045a: without `-OutputPath` the script wrote the JSON with `Write-Output` and then two statistics lines (`Areas: …`, `Fonts: …`) with `Write-Host`. Under `powershell.exe -File` host output goes to the same stdout, so a caller parsing stdout failed (`json.loads`: «Extra data: line 2 column 6»). The statistics lines are now printed only together with `-OutputPath`, after `[OK] Decompiled: …`, as before; without it stdout is the JSON and nothing else. The JSON, the `-OutputPath` file and the `-OutputPath` console output are unchanged. The pinned upstream (`2e75b0f`, v1.32) prints the statistics in both modes.
+
+Verified under Windows PowerShell 5.1 (`powershell.exe -NoProfile -File`) on a compiled two-column layout: stdout without `-OutputPath` parses as one JSON document, the `-OutputPath` file is byte-identical to the one written before the fix; no case in `tools/tests` yet.
+
 ### Upstream sync 2026-11-01 (2e75b0f)
 
 Scripts refreshed from [Nikolay-Shirokov/cc-1c-skills](https://github.com/Nikolay-Shirokov/cc-1c-skills) `2e75b0f`, compiler and decompiler together (they share the DSL): `mxl-compile` v1.4 → **v1.61**, `mxl-decompile` v1.0 → **v1.32**, `mxl-info` v1.2 → **v1.7**, `mxl-validate` v1.1 → **v1.11**. The DSL is now described in our own reference [`mxl-dsl-spec.md`](../tools/1c-mxl-compile/mxl-dsl-spec.md) (English, written from upstream's `docs/mxl-dsl-spec.md` and `mxl-compile/reference/*.md`; upstream's test snapshots are not vendored); [mxl-manage.md](mxl-manage.md) was rewritten around it.
@@ -488,6 +929,29 @@ The PowerShell script `tools/1c-mxl-validate/scripts/mxl-validate.ps1` was refre
 The compile/decompile/info scripts (`mxl-compile`, `mxl-decompile`, `mxl-info`) were not refreshed — no significant upstream changes for them in this period.
 
 ## role-manage.md
+
+### Upstream sync 2026-12-24 (5688a4f)
+
+[`69a6715...5688a4f`](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/69a6715f99f0...5688a4fdbd71): `role-info` v1.7 → **v1.8** (merge base `29a3a9e`). Unified two-line paging footer (`Format-PagingCommand` / `Get-PagingFooter`) and negative `-Offset` clamped to `0`. Full combined note under `meta-manage.md`.
+
+### Upstream sync 2026-11-30 (44e9bbd, two PowerShell scripts)
+
+`role-compile` v1.51 and the downstream `role-edit` v1.13 receive upstream fixes `8d776833` and `44e9bbd`; the upstream version lines themselves did not change.
+
+- **Object paths translate only type positions** (`Type.Name[.Type.Name...]`). An object or attribute whose name is also a Russian type alias, such as `Документ`, `Обработка` or `ТабличнаяЧасть`, stays a name instead of becoming `Document` / `DataProcessor`. Previously `role-edit` could silently skip the intended node and `role-compile` wrote it under the wrong name.
+- **Aliases are case-insensitive and canonicalized.** Russian aliases and canonical English type / right names map to the canonical English spelling, so `catalog`, `attribute` and `read` are written as `Catalog`, `Attribute` and `Read`. The PowerShell hashtable already supplied case-insensitive lookup; the added English-value maps supply canonical output.
+- Local deltas kept: `.dev.env` `SUPPORT_GUARD` and `NEW_OBJECT_POSITION`, the existing-role `-Force` gate, the downstream validator path / refusal / exit propagation and the processing-instruction-safe compact-tag pass. The two `Translate-*` copies are added to `tools/tests/vendored-drift.registry.json`.
+- Not vendored: the Python changes, because this distribution ships no Python port of these two tools; the upstream fixture tree is represented by a focused real-tool case in `tools/tests/metadata-tools-regression.ps1`. The sync base advances for these two PowerShell scripts only.
+
+### Local fix `2026-11-25` — nested validator run passes `-ExecutionPolicy Bypass`
+
+`role-edit` v1.12 → **v1.13**: the sibling `role-validate` launch now carries `-ExecutionPolicy Bypass` (see cf-manage.md).
+### Upstream sync 2026-11-17 (4fc37e1)
+
+`role-compile` v1.49 → **v1.51**, `role-edit` v1.11 → **v1.12**. `role-info` and `role-validate` did not change. No Python port of these two is vendored.
+
+- `role-compile` boolean flags use `Get-DslBool` (the `cf-manage.md` contract).
+- `role-edit.ps1` moved only its version line. The upstream fix in this range was an undeclared name in the Python port, which this tree does not carry.
 
 ### Upstream sync 2026-11-01 (2e75b0f)
 
@@ -524,6 +988,29 @@ The PowerShell scripts under `tools/1c-role-{compile,info,validate}/scripts/` we
 - **All 10 validators** (`role-validate`, `meta-validate`, `epf-validate`, `skd-validate`, `cf-validate`, `cfe-validate`, `form-validate`, `mxl-validate`, `subsystem-validate`, `interface-validate`) now emit a single one-liner by default; the full per-check trace is available via `-Detailed`. Each accepts a folder path as the primary file argument and resolves to the canonical XML file (e.g. `Roles/MyRole` → `Roles/MyRole/Ext/Rights.xml`). The universal `-Path` parameter is supported in addition to the legacy named parameters (`-RolePath`, `-FormPath`, `-TemplatePath`, `-ObjectPath`, …).
 
 ## skd-manage.md
+
+### Upstream sync 2026-12-24 (5688a4f)
+
+[`69a6715...5688a4f`](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/69a6715f99f0...5688a4fdbd71): `skd-info` v1.15 → **v1.17** (merge base `29a3a9e`). Unified two-line paging footer (`Format-PagingCommand` / `Get-PagingFooter`), `-Limit 0` (unlimited), negative `-Offset` clamped to `0`; `-OutFile` now follows pagination and includes the footer (pass `-Limit 0` or `-Raw` for full output); `-Raw` prints the full query and writes `[WARN]` to stderr if `-Limit` or `-Offset` is explicitly passed. Full combined note under `meta-manage.md`.
+
+### Upstream sync 2026-12-03 (168f10a)
+
+`skd-edit` v1.52 → **v1.53** (1a1ff57): `add-filter` warns and skips a full duplicate in the same variant filter, including every duplicate inside a batch. Effective `use=true` and `viewMode=Normal` defaults are compared semantically; field names and design-time references ignore case, presentations and generated `userSettingID` values do not prevent deduplication. Unknown or nested item structures are not treated as duplicates. The local support guard and processing-instruction-safe compact-tag pass are preserved. The Python port is not vendored. Both new upstream PowerShell cases (`add-filter-dedup-batch`, `add-filter-idempotent-user`) pass on the merged script.
+
+### Upstream sync 2026-11-30 (8c30363, two PowerShell scripts)
+
+- `skd-compile` v1.146 → **v1.149**. Variant `additionalProperties` keys are checked before writing the template. The compiler accepts letters, decimal digits and `.-_:` in keys, escapes text values, formats numbers independently of locale, and rejects arrays and objects. [NMTOKEN fixes](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/d748ea4...8c30363)
+- The compiler and the updated editor (`skd-edit` v1.51 → **v1.52**) emit field roles and parameters in XSD order. The compiler also fixes data set links, handles field order expressions separately from roles, and warns about `itemsViewMode` on tables and charts. The editor inserts new children in schema order when updating an existing template. [Ordering fixes](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/fc2df5b...d748ea4)
+- Both scripts keep the local `.dev.env` support guard. The editor also keeps its handling of XML processing instructions. The sync base advances for these two scripts only. The upstream [Windows encoding fix](https://github.com/Nikolay-Shirokov/cc-1c-skills/commit/4a2c51f8f5ebc9a7bc085c2d776f72766e43592d) and [directory ACL fix](https://github.com/Nikolay-Shirokov/cc-1c-skills/commit/fc2df5ba617c665d126e5cd210985df4662f5d29) apply to Python launchers for `db-*` and `epf-*`. This distribution ships PowerShell launchers for those commands and uses direct arguments.
+
+### Upstream sync 2026-11-17 (4fc37e1)
+
+`skd-compile` v1.141 → **v1.146**, `skd-edit` v1.50 → **v1.51**, `skd-decompile` v0.108 → **v0.109**, `skd-info` v1.14 → **v1.15**. `skd-validate` did not change. No SKD Python port is vendored; the Python emitter fix in this range is not in this tree.
+
+- **Booleans** in `skd-compile` use `Get-DslBool` (the `cf-manage.md` contract) instead of a tree walk.
+- **`skd-edit` primitive types** go through the shared `Parse-PrimitiveType`. A bare SKD field type is unlimited: `decimal` is 0,0 and `string` is length 0, matching `skd-compile`. It used to treat a bare `decimal` as 10,2. `decimal(0,F)` and `string(0,fixed)` are refused (the platform would silently drop the fraction or the fixed length). Synonyms (`Число`, `Строка`, `Дата`, …) and spaces inside the parentheses are accepted.
+- **`skd-decompile`**: a number 0,0 with no sign comes back as bare `decimal`, so it round-trips to that unlimited default.
+- **`skd-info`**: a date type follows `DateFractions` — `Date`, `Time`, or `DateTime` when the qualifier is absent.
 
 ### Upstream sync 2026-11-01 (2e75b0f)
 
@@ -601,6 +1088,26 @@ The PowerShell scripts under `tools/1c-skd-{compile,edit,info,validate}/scripts/
 
 ## subsystem-manage.md
 
+### Upstream sync 2026-12-24 (5688a4f)
+
+[`69a6715...5688a4f`](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/69a6715f99f0...5688a4fdbd71): `subsystem-info` v1.7 → **v1.8** (merge base `29a3a9e`). Unified two-line paging footer (`Format-PagingCommand` / `Get-PagingFooter`) and negative `-Offset` clamped to `0`. Full combined note under `meta-manage.md`.
+
+### Upstream sync 2026-12-01 (76a6c6e)
+
+`subsystem-edit` upstream v1.30 → v1.31, downstream v1.31 → **v1.32** (the downstream number advances because v1.31 was already assigned locally). `add-content` creates a missing `<Content>` as the last `Properties` child; `remove-content` without `<Content>` warns for every requested item and exits successfully. The `.dev.env` support guard and the sibling-validator contract stay local. The Python port is not vendored. The full combined sync note is under `cfe-manage.md`.
+
+### Local fix `2026-11-25` — nested validator runs pass `-ExecutionPolicy Bypass`
+
+`subsystem-compile` v1.39 → **v1.40** and `subsystem-edit` v1.30 → **v1.31**: the sibling `subsystem-validate` launch now carries `-ExecutionPolicy Bypass` (see cf-manage.md).
+### Upstream sync 2026-11-17 (4fc37e1)
+
+`subsystem-compile` v1.37 → **v1.39**, `subsystem-edit` v1.29 → **v1.30**. `subsystem-info` and `subsystem-validate` did not change. The Python port of `subsystem-edit` is not vendored.
+
+- `subsystem-compile` boolean flags use `Get-DslBool` (the `cf-manage.md` contract).
+- `subsystem-edit` `set-property`: clearing `Comment`, `Picture` or another property sets `IsEmpty` instead of `InnerXml = ""`. A picture ref is XML-escaped.
+
+Local deltas kept: `.dev.env` `SUPPORT_GUARD` fail-closed; the sibling `subsystem-validate` exit is the exit code.
+
 ### Upstream sync `2026-11-01` (`2e75b0f`)
 
 `subsystem-compile` v1.9 → **v1.37**, `subsystem-edit` v1.7 → **v1.29**, `subsystem-info` v1.2 → **v1.7**, `subsystem-validate` v1.2 → **v1.8**.
@@ -629,6 +1136,10 @@ The PowerShell scripts under `tools/1c-subsystem-manage/scripts/` were refreshed
 
 ## support-manage.md
 
+### Upstream review 2026-12-15 (17c3b52) — OpenCode hooks
+
+[`abc5c3d...17c3b52`](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/abc5c3dcb68b...17c3b527ae63) adds an optional OpenCode plugin for `support-guard` and `skill-suggester`. The plugin and its installer (`scripts/switch.py opencode --hooks`) are outside the scope of this skill. The vendored scripts and the upstream `hooks/support-guard.mjs` used by our Claude Code port are unchanged.
+
 ### Upstream sync `2026-11-01` (`2e75b0f`)
 
 `support-edit` v1.0 → **v1.3** (positional binding off; no behaviour change).
@@ -641,6 +1152,21 @@ Local: `.dev.env` `SUPPORT_GUARD` wins in every copy, fail-closed on an unreadab
 Local fix (same sync): the fail-closed branch also caught a `ParentConfigurations.bin` of 32 bytes or less — the empty container a configuration keeps once vendor support was removed completely (upstream spec: ~16 bytes; the `*-info` tools already reported it as "removed") — and refused every edit of such a configuration. All 19 PowerShell copies of `Assert-EditAllowed`, the three Python copies and the Claude Code hook now treat it as "nothing on support"; an unparseable larger file stays fail-closed. Pinned by `metadata-tools-regression.ps1` (meta-edit on both shapes) and the hook parity test.
 
 ## template-manage.md
+
+### Upstream sync 2026-12-27 (e4589dd)
+
+[`371a888...e4589dd`](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/371a888d3083...e4589dd8eefc): `template-remove` (`remove-template.ps1`) v1.9 → **v1.10**.
+
+- **References from other files** (`Report.X.Template.Y` as an element value) are searched under the configuration root and listed as `[unresolved]`. `-Force` works as before: it removes the template, and the listed references are not modified and stay broken.
+- The template name is taken from its metadata when the argument differs in case; the plan lists every file and the cleared `MainDataCompositionSchema`.
+- Without `Configuration.xml` above `-SrcDir` the object's own directory is scanned (local, as in `remove-form`; upstream scans nothing).
+- **Local fix**: a cleared `MainDataCompositionSchema` is written as `<MainDataCompositionSchema/>`, not as an open and close pair.
+
+Not taken: Python `template-remove` (only the PowerShell runtime is shipped).
+
+### Upstream sync 2026-12-06 (8b65398)
+
+`template-add` (`add-template.ps1`) v1.30 → **v1.31** (2f11b11): an empty `SpreadsheetDocument` template is now written as the canonical self-closing `<document xmlns="http://v8.1c.ru/8.2/data/spreadsheet"/>` (matching what 8.3.24 and 8.5.1 export) instead of legacy `<SpreadsheetDocument .../>`. Local deltas kept: `.dev.env` `SUPPORT_GUARD` fail-closed, object XML paths in `-ObjectName` and `PositionalBinding=$false`.
 
 ### Upstream sync `2026-11-01` (`2e75b0f`)
 
@@ -662,6 +1188,14 @@ Local deltas re-applied: `-ObjectName` as an absolute / relative object XML path
 Scripts refreshed from [Nikolay-Shirokov/cc-1c-skills](https://github.com/Nikolay-Shirokov/cc-1c-skills): `template-add` v1.5 → **v1.10**, `template-remove` → **v1.3**. `template-add` enforces the vendor support gate — it refuses to add a template to a locked object of a typical configuration ([support-manage.md](support-manage.md)). `template-remove` keeps the local hardening (preflight parse, atomic root-XML write, `-DryRun` / `-Force`).
 
 ## web-manage.md
+
+### Upstream review 2026-12-20 (69a6715) — HTML presentations in `web-test`
+
+The three commits in [`5d65818...69a6715`](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/5d658188f1e9...69a6715f99f0) add the `deck` command to `web-test` for offline HTML presentations. This skill does not ship `web-test`, so no files were imported. The merge bases in `NOTICE.md` stay unchanged.
+
+### Upstream review 2026-12-08 (6083b02) — nothing taken
+
+`web-publish` v1.17 → v1.21 upstream is not taken: the `secret://` resolver waits for the decision recorded under `db-manage.md` → "Upstream review 2026-12-08". Upstream's new `ConvertTo-VrdValue` (a quote doubled, then XML-escaped) is not needed: the local `ConvertTo-VrdIbPart` already XML-escapes the `default.vrd` values and refuses a quote, the same as the Python port.
 
 ### Upstream sync 2026-11-01 (2e75b0f)
 
@@ -688,6 +1222,14 @@ Scripts refreshed from [Nikolay-Shirokov/cc-1c-skills](https://github.com/Nikola
 - Platform path resolution follows the `db-*` chain (explicit → `.dev.env` → `.v8-project.json` → auto-detect), locally patched to also accept the version install directory shape used by `.dev.env` `PLATFORM_PATH` (resolves `bin\` for `wsap24.dll`).
 
 ## xdto-manage.md
+
+### Upstream sync 2026-12-24 (5688a4f)
+
+[`69a6715...5688a4f`](https://github.com/Nikolay-Shirokov/cc-1c-skills/compare/69a6715f99f0...5688a4fdbd71): `xdto-info` v1.3 → **v1.5** (merge base `29a3a9e`). Switched all modes (package list, package overview, type properties, `used-by`) and `-OutFile` to unified line-based pagination with `Format-PagingCommand` / `Get-PagingFooter`, `-Limit 0` (unlimited), negative `-Offset` clamped to `0`, and `[INFO]` when `-Offset` exceeds total lines. Full combined note under `meta-manage.md`.
+
+### Local fix `2026-12-07` — Windows directory-lock diagnostics in `xdto-edit rename`
+
+`xdto-edit` `Rename-Package` now renames the package directory first through `Move-1CPathWithLockDiag` (`tools/_common/WindowsFs.ps1`) and rolls back the directory move if renaming the root XML fails, reporting the locking process and PID instead of leaving a half-renamed package or an opaque access error.
 
 ### Upstream sync `2026-11-01` (`2e75b0f`)
 

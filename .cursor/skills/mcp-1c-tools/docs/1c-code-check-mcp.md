@@ -1,6 +1,6 @@
 # 1c-code-check-mcp — tool catalog
 
-1С:Напарник: code review and technical code checking, AI rewrite / modify, platform documentation by version, ITS standards, configuration documentation.
+1С:Напарник: code review and technical code checking, AI rewrite / modify, platform documentation by version, configuration documentation.
 
 > Load this file only if the `1c-code-check-mcp` server is actually available in the current session.
 
@@ -10,9 +10,11 @@
 |---|---|---|
 | **check_1c_code** | `code` **or** `files`; technical check: syntax, logic, performance | After writing code — find bugs and performance issues |
 | **review_1c_code** | `code` **or** `files`; code review: style, ITS standards, naming, structure | After writing code — verify standards compliance |
-| **rewrite_1c_code** | `code` **or** `files`, optional `goal`; AI rewrite proposal | When code needs significant improvement. **Non-deterministic — mandatory re-validation** via `syntaxcheck` + `check_1c_code` + `review_1c_code` |
-| **modify_1c_code** | required `instruction`, optional `code` **or** `files`; modify/generate proposal | Targeted fixes, specific bug fixes, feature additions. **Non-deterministic — mandatory re-validation** |
-| **ask_1c_ai** | required `question`, `create_new_session=false`, optional `files` | Architectural questions, concept explanations, advice. **Non-deterministic — treat as a hint, not authority** |
+| **rewrite_1c_code** | `code` **or** `files`, optional `goal`; AI rewrite proposal | When code needs significant improvement |
+| **modify_1c_code** | required `instruction`, optional `code` **or** `files`; modify/generate proposal | Targeted fixes, specific bug fixes, feature additions |
+| **ask_1c_ai** | required `question`, `create_new_session=false`, optional `files` | Architectural questions, concept explanations, advice |
+
+A `check_1c_code` entry in `checks[]` with status `partial` (`code_truncated`) or `skipped` is not a clean check of what it missed.
 
 ## Passing code: text from a working copy, `files` only for mounted sources
 
@@ -38,27 +40,24 @@ The tool result is a JSON object: `answer` (Markdown prose of the AI reviewer), 
 
 ## Timeouts and transport retries
 
-The image published since 2026-08-24 bounds a whole upstream operation by one budget (`ONEC_AI_OPERATION_TIMEOUT`, default 300 s) and retries a transport failure — network error, single-request timeout, HTTP 5xx/429 — up to `ONEC_AI_TRANSPORT_RETRIES` times (default 2) on a fresh discussion, inside that budget. `ONEC_AI_TIMEOUT` (30 s) no longer cuts the event stream, so a large module no longer fails with an empty `Ошибка сети при отправке сообщения:`.
-
-- A check of a large module may legitimately run for minutes. Do not re-issue the same call because it is slow — the server is already retrying, and a manual retry spends the call budget above on nothing.
-- When a call does fail, the diagnostic, the fallback reason and the telemetry state how many attempts were made and name the exception class. Report that instead of guessing, and treat a budget-exhausted failure as an operator/configuration matter, not something to work around by resending.
+- One budget (`ONEC_AI_OPERATION_TIMEOUT`, default 300 s) bounds the call, and network errors and HTTP 5xx are retried inside it: a large module may run for minutes — do not re-issue a slow call.
+- `error` is a string code (`operation_timeout`, `transport_failure`, `token_rejected`, `budget_exceeded`, `no_active_tariff`, `rate_limited`, …); report it with the attempts the diagnostic names, never resend. Key refusals get no retry or fallback prompt: 429 / `rate_limit_exceeded` → `rate_limited`, and the answer says when to ask again («через N с»).
 
 ## Documentation & knowledge base
 
 | Tool | Purpose | When to use |
 |---|---|---|
 | **search_1c_documentation** | Search platform documentation for a specific version (`v8.3.25`) | Verify method signatures in a specific version, version-specific platform features |
-| **onec_help** | Deprecated compatibility alias for `search_1c_documentation` using the server's concrete default version | Existing callers only; new calls should use `search_1c_documentation(query, version)` and inspect `version_used` |
-| **its_help** | Search the ITS knowledge base (standards, methodology) | Find ITS standards, best practices. **Returns document IDs → use `fetch_its`** |
-| **fetch_its** | Read the full content of an ITS document by ID | **Always after `its_help`** — read every found article. Special IDs: `root`, `v8std` |
+| **its_help** | Search the ITS knowledge base | Evidence only when `records` is non-empty; the current deployment returns empty `records` and a model's text (checked 28.12.2026) |
+| **fetch_its** | Read an ITS document by ID, page by page | After `its_help` returned records; evidence only with `content_origin: its_document` |
 | **diff_1c_documentation_versions** | Compare documentation between platform versions | Changes between versions (`v8.3.25` → `v8.5.1`) |
 | **config_help** | Search documentation for specific configurations (ERP, БП, ЗУП, УТ) | Configuration-specific business logic, object descriptions |
 
 ## Key ITS workflow
 
-`its_help` → get document IDs → `fetch_its` for each ID → read the full content. **Never ignore ITS article references without `fetch_its`.**
+Real records: `its_help` → `fetch_its` for each ID, continue with `offset = page.next_offset` while `page.has_more`. `records` empty, `structured_records_available: false` or `content_origin: model_answer` → the text is the model's, **not ITS**: do not cite it, do not call a rule confirmed by it, do not repeat the query. Take the rule text from `standards(...)` (`1C-docs-mcp`) or `v8std_get_page`; nothing there — the claim stays unverified.
 
-For BSLLS / ACC / EDT diagnostic codes (e.g. from `syntaxcheck`), prefer `v8std_explain_diagnostics` on `v8std-mcp` first for navigation to standard ids, then `fetch_its` when normative ITS text is required. See [`docs/v8std-mcp.md`](v8std-mcp.md).
+For BSLLS / ACC / EDT diagnostic codes (e.g. from `syntaxcheck`), prefer `v8std_explain_diagnostics` on `v8std-mcp` first for navigation to standard ids, then `v8std_get_page` for the text of the standard. See [`docs/v8std-mcp.md`](v8std-mcp.md).
 
 ## Notes on AI tools
 

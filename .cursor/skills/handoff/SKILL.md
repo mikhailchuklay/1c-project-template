@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: "Compact the conversation into a self-contained handoff document so a fresh agent or client continues without re-discovery; references durable artifacts instead of copying them. Use on 'handoff', 'compact session', 'сделай handoff', 'передай контекст' or `/handoff`."
+description: "Compact session into a self-contained handoff doc for continuation without re-discovery. Trigger: handoff, «сделай handoff», «передай контекст», /handoff."
 argument-hint: "Optional: focus of the next session, or a target path/folder for the handoff file."
 ---
 
@@ -9,6 +9,8 @@ argument-hint: "Optional: focus of the next session, or a target path/folder for
 Adapted from [`mattpocock/skills`](https://github.com/mattpocock/skills) (`skills/productivity/handoff`, MIT). Compresses the current conversation into a self-contained document for the next session. Principle: **reference durable artifacts, do not duplicate them**.
 
 **When to use:** the user says 'handoff', 'compact session', 'save context for continuation', 'brief the next session', 'сделай handoff', 'передай контекст', 'сохрани контекст для продолжения', or invokes `/handoff` — so a fresh agent (new chat, another machine, another AI client) continues without re-discovering the context.
+
+For a requested transfer before a session or subscription limit, use the client's reported remaining capacity if available. Save at the last verified step before starting work that may outlast the session. If the limit is unknown, avoid estimating it. For example, after submitting a long check, record its task ID, target revision, pending status and how to retrieve the result so the next session can resume without submitting it twice. An authorized handoff needs only the current task and its artifacts, even when a client can browse other chats.
 
 ## Argument
 
@@ -21,8 +23,11 @@ Adapted from [`mattpocock/skills`](https://github.com/mattpocock/skills) (`skill
 
 1. Default directory: `handoffs/` at the project root. Create it if missing.
 2. Default file name: `handoff-<YYYYMMDD-HHMMSS>.md` (local time).
-3. If the user provided a path, use it (overwrite without confirmation).
-4. **Before writing**, read the target file through Read. The expected "does not exist" error is fine; this is protection against overwriting an unrelated existing file with the same name.
+3. Use the path the user provided or the default path above. Specifying a path alone does not authorize replacing an unrelated file.
+4. **Before writing**, read the target with `Read`.
+   - If the file does not exist, create it.
+   - If it contains a handoff for the current project and task, update it.
+   - Otherwise, leave the file untouched and suggest an unused path. Replace the existing file only if the user explicitly authorizes that replacement.
 5. If the project has `.gitignore` and `handoffs/` is not mentioned there, **offer** to add it (handoffs are session artifacts, not code), but **do not add it automatically**.
 
 PowerShell conventions (`\` in paths, quotes around paths with spaces) — see the `powershell-windows` skill.
@@ -41,6 +46,7 @@ PowerShell conventions (`\` in paths, quotes around paths with spaces) — see t
 ## Current State
 1-3 sentences: what was done last, what remains unfinished, what is blocked.
 Identify the task or link its issue/proposal when available. State the agreed scope, writable files/targets and relevant exclusions; reference the user's request/decisions rather than treating this note as new authorization.
+If sessions overlap, identify any files still being edited and how the outgoing session will signal completion. The incoming session can check independent work and recheck those files when released.
 Record relevant staged, unstaged and untracked paths at handoff time, with content fingerprints for uncommitted artifacts whose verification may be reused. Do not include unrelated file contents.
 
 ## CF/CFE Context (when applicable)

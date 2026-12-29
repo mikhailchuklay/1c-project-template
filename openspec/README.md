@@ -1,12 +1,12 @@
 # OpenSpec
 
-> **AI agents:** if you need to install or update project rules, go to [`AGENT-INSTALL.md`](../AGENT-INSTALL.md). This file is a human-oriented overview of the OpenSpec workspace.
+> **AI agents:** project rules are installed and updated by `/updaterules` (`tools/update-from-template`). This file is a human-oriented overview of the OpenSpec workspace.
 
 Spec-driven development workspace for this project, structured per the
 [Fission-AI/OpenSpec](https://github.com/Fission-AI/OpenSpec) v1.0+ workflow
 (OPSX, artifact-guided).
 
-This folder is bundled by the `1c-rules` installer (see `AGENT-INSTALL.md`,
+This folder is bundled by the `1c-rules` installer (vendor installer; here `tools/update-from-template`,
 phase **Place / Shared OpenSpec scaffold**) so every project that installs
 `1c-rules` starts with a ready-to-use OpenSpec layout. The installer copies
 files in **skip-if-exists** mode — your existing specs and change proposals
@@ -76,7 +76,7 @@ After installation you should already see, depending on which tools are active:
 
 - Cursor — `.cursor/commands/opsx-{apply,archive,explore,propose,sync,update}.md`
 - Claude Code — `.claude/commands/opsx/{apply,archive,explore,propose,sync,update}.md`
-- Codex — only SKILLs under `.codex/skills/openspec-*/SKILL.md` (Codex has no project slash commands; the upstream `.agents/skills/` output is remapped there)
+- Codex — only SKILLs under `.agents/skills/openspec-*/SKILL.md` (Codex has no project slash commands; the upstream output is the Codex adapter's own skills folder)
 - OpenCode — `.opencode/command/opsx-{apply,archive,explore,propose,sync,update}.md` (upstream `.opencode/commands/`, remapped to the adapter's folder)
 - Kilo Code — `.kilo/commands/opsx-{apply,archive,explore,propose,sync,update}.md` (the upstream `.kilocode/workflows/` layout is remapped by the installer — see `adapters/kilocode.yaml`)
 
@@ -127,14 +127,14 @@ as user-modified, in which case `1c-rules` preserves your edits).
 
 Browser testing retains its `UI_TESTING` policy; disabling it does not cancel
 other verification. The model may select the optional
-[`1c-business-tests`](../content/skills/1c-business-tests/SKILL.md) or
-[`1c-ui-regression`](../content/skills/1c-ui-regression/SKILL.md) skill to author
+[`1c-business-tests`](../.cursor/skills/1c-business-tests/SKILL.md) or
+[`1c-ui-regression`](../.cursor/skills/1c-ui-regression/SKILL.md) skill to author
 and run reusable tests when useful. Frameworks and runners must be verified in
 the target project; they are not bundled or required for every change. The agent must compare
 expected and actual outcomes using the supported, authorized checks within apply.
 Separate reviewer agents retain their launch conditions; the
 parent performs full-cycle review by default. The completion contract lives
-in [`sdd-integrations.md`](../content/rules/sdd-integrations.md).
+in [`sdd-integrations.md`](../.cursor/rules/sdd-integrations.mdc).
 
 For deeper guidance see:
 
@@ -146,7 +146,7 @@ For deeper guidance see:
 
 The detailed agent-side rules for how to read and update this folder live in:
 
-- source repository: [`content/rules/sdd-integrations.md`](../content/rules/sdd-integrations.md)
+- source repository: [`sdd-integrations.mdc`](../.cursor/rules/sdd-integrations.mdc)
 - installed project: the canonical rules directory referenced from `AGENTS.md`
 
 That file is loaded on demand whenever an SDD framework is detected in the project.

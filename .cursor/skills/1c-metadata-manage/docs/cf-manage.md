@@ -7,7 +7,7 @@ Comprehensive configuration management: create scaffold, edit properties/composi
 ## 1. Init — Create Configuration Scaffold
 
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-cf-manage/scripts/cf-init.ps1 -Name "<Name>" [-Synonym "<text>"] [-OutputDir "<path>"] [-Version "<x.y.z.w>"] [-Vendor "<name>"] [-CompatibilityMode Version8_3_27] [-FormatVersion 2.20]
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-cf-manage/scripts/cf-init.ps1 -Name "<Name>" [-Synonym "<text>"] [-OutputDir "<path>"] [-Version "<x.y.z.w>"] [-Vendor "<name>"] [-CompatibilityMode Version8_3_27] [-FormatVersion 2.20]
 ```
 
 Creates minimal configuration structure: `Configuration.xml`, `Languages/Русский.xml`, `Ext/ClientApplicationInterface.xml` and basic directory structure.
@@ -15,14 +15,14 @@ Creates minimal configuration structure: `Configuration.xml`, `Languages/Рус�
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `CompatibilityMode` | `Version8_3_24` | Set it to the target platform (`Version8_3_27` for 8.3.27) unless the task needs an older mode. `DontUse` only warns: the platform stores it as `Version8_3_8` |
-| `FormatVersion` | `2.17` | Dump format, **not above** the target platform's: 8.3.24 — `2.17`, 8.3.25 — `2.18`, 8.3.26 — `2.19`, 8.3.27 — `2.20`, 8.5 — `2.21`. Outside 2.17–2.21 the scaffold is still written, with a warning; a non-numeric value is an error. `2.21` adds the 8.5 root properties and the `xmlns:pal` namespace |
+| `FormatVersion` | `2.17` | Dump format, **not above** the target platform's: 8.3.20 — `2.13`, 8.3.23 — `2.16`, 8.3.24 — `2.17`, 8.3.25 — `2.18`, 8.3.26 — `2.19`, 8.3.27 — `2.20`, 8.5.1 — `2.21`, 8.5.4 — `2.22` (it also loads `2.21`, the newest format checked here). The mobile-capability list is the one measured on that platform (`2.13` is shorter than `2.17`; `2.14` / `2.15` use the `2.13` list). Outside 2.17–2.21 the scaffold is still written, with a warning; a non-numeric value is an error. `2.21` adds the 8.5 root properties and the `xmlns:pal` namespace |
 
 ---
 
 ## 2. Edit — Modify Configuration Properties
 
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-cf-manage/scripts/cf-edit.ps1 -ConfigPath '<path>' -Operation <op> -Value '<value>'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-cf-manage/scripts/cf-edit.ps1 -ConfigPath '<path>' -Operation <op> -Value '<value>'
 ```
 
 | Parameter | Description |
@@ -43,7 +43,7 @@ powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-cf-manage/scr
 | `add-defaultRole` | `Role.Name` or `Name` | Add default role |
 | `remove-defaultRole` | `Role.Name` or `Name` | Remove default role |
 | `set-defaultRoles` | Names via `;;` | Replace default roles list |
-| `set-panels` / `set-home-page` | JSON | Panel layout and home page (see the reference) |
+| `set-panels` / `set-home-page` | JSON | Panel layout and home page (see the reference). `template: OneColumn` is a single `<Column>`, not a left column; `right` is refused |
 | `sort-childObjects` | Kind (`Catalog`, `Catalogs`; batch `;;`) or empty | Sort `ChildObjects` by name inside a kind (1C tree order). Empty value: every kind except `CommonAttribute`, `Subsystem`, `CommandGroup`, `Language`, and the kind groups themselves are put into canonical order. A kind named explicitly is always sorted |
 
 `sort-childObjects` is the explicit way to reorder; `add-childObject` never sorts existing entries, it only places the new one by `NEW_OBJECT_POSITION` (`.dev.env`; `.v8-project.json` `newObjectPosition` is the fallback). The four order-sensitive kinds are never placed by name.
@@ -73,7 +73,7 @@ Full property reference: [cf-edit-reference.md](../tools/1c-cf-manage/cf-edit-re
 ## 3. Info — Analyze Configuration Structure
 
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-cf-manage/scripts/cf-info.ps1 -ConfigPath "<path>"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-cf-manage/scripts/cf-info.ps1 -ConfigPath "<path>"
 ```
 
 Displays configuration properties, object counts by type, compatibility mode, version, and other key information.
@@ -83,7 +83,7 @@ Displays configuration properties, object counts by type, compatibility mode, ve
 ## 4. Validate — Check Configuration Correctness
 
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-cf-manage/scripts/cf-validate.ps1 -ConfigPath "<path>"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-cf-manage/scripts/cf-validate.ps1 -ConfigPath "<path>"
 ```
 
 | Parameter | Description |
@@ -96,7 +96,7 @@ powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-cf-manage/scr
 
 | # | Check | Severity |
 |---|-------|----------|
-| 1 | XML well-formedness, MetaDataObject/Configuration, uuid; version: malformed = ERROR, outside the tested 2.17–2.21 = WARN | ERROR/WARN |
+| 1 | XML well-formedness, MetaDataObject/Configuration (foreign roots such as an extension `Configuration.xml` fail with a validator hint), uuid; version: malformed = ERROR, outside the tested 2.17–2.21 = WARN | ERROR/WARN |
 | 2 | InternalInfo: 7 ContainedObject, valid ClassId, uniqueness | ERROR |
 | 3 | Properties: Name non-empty, Synonym, DefaultLanguage, DefaultRunMode | ERROR/WARN |
 | 4 | Properties: enum values (11 properties) | ERROR |
@@ -115,7 +115,7 @@ For a **complete hierarchical Designer XML dump**, run the read-only composition
 check after `cf-validate` (or `cfe-validate` for an extension):
 
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-cf-manage/scripts/dump-validate.ps1 -ConfigPath "<dump-directory>" -Format Json
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-cf-manage/scripts/dump-validate.ps1 -ConfigPath "<dump-directory>" -Format Json
 ```
 
 `ConfigPath` also accepts `Configuration.xml`. `Format` is `Text` by default or
@@ -152,6 +152,23 @@ loading. It does not inspect forms/templates internals, BSL, all metadata
 references or extension applicability. Supplier configurations under `Ext` are
 not traversed. Object ordering remains the responsibility of `cf-validate` /
 `cfe-validate`; there is no new alphabetical-order requirement.
+
+### Dump hygiene and nested orphans
+
+Complements `dump-validate.ps1` with read-only checks for **nested orphan artifacts** and **BSL file hygiene** (no Configurator or MCP required):
+
+```powershell
+# Full dump: nested Form/Template orphans, orphan object dirs, stray backup files, BSL hygiene
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-cf-manage/scripts/hygiene-check.ps1 -ConfigPath "<dump-directory>"
+
+# Targeted post-edit check on touched files only (fast, JSON optional)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-cf-manage/scripts/hygiene-check.ps1 -Paths "Documents/Заказ/Ext/ObjectModule.bsl","Documents/Заказ.xml" -Format Json
+```
+
+Checks:
+- **Nested orphans (ERROR):** unregistered `Forms/*.xml`, `Forms/<Name>/`, `Templates/*.xml`, `Templates/<Name>/` not in parent `ChildObjects`; registered `<Form>`/`<Template>` missing on disk; orphan object directories without sibling `<Name>.xml`; leftover `.remove-form-quarantine*` directories.
+- **BSL hygiene:** invalid UTF-8, unresolved Git merge markers (`<<<<<<<`/`=======`/`>>>>>>>`), unresolved `// [РЕСИНК-КОНФЛИКТ]` markers, and unbalanced `#Область`/`#Если`/`#Вставка`/`#Удаление` blocks (**ERROR**); missing UTF-8 BOM, mixed CRLF/LF endings, direct `Сообщить()` calls, bare `TODO`/`FIXME` without a task reference, and stray `*.bak`/`*.orig`/`*.tmp`/`*.rej` files (**WARN**).
+- Exit `0` when no errors (add `-FailOnWarn` to treat warnings as failures); `-OutFile` must be outside the checked dump.
 
 ---
 

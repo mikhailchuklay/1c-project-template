@@ -1,5 +1,5 @@
 ---
-description: "OpenSpec integration core: phase routing, full-cycle DoD contract, subagent artifact ownership, archive/sync. Load before any openspec/ work, then the phase file (sdd-propose / sdd-apply)."
+description: "OpenSpec router — phase files, artifact ownership by subagent, Definition of Done mapping. Load before any /opsx:* command or work on an openspec/changes/<id>/ change."
 alwaysApply: false
 ---
 
@@ -7,15 +7,18 @@ alwaysApply: false
 
 [OpenSpec](https://github.com/Fission-AI/OpenSpec) is the only SDD framework supported by this project. Do not generate or update artifacts for other SDD frameworks (Memory Bank, Spec Kit, TaskMaster, …), even if their folders or MCP servers happen to be present.
 
-## Load by phase — read only what the phase needs
+This file applies when the task works with OpenSpec — an `/opsx:*` command, an existing `openspec/changes/<id>/` change, or an explicit request for an OpenSpec artifact. The mere presence of an `openspec/` folder does not make an ordinary change an OpenSpec change.
 
-This file is the core: routing, the DoD contract in brief, question discipline at a glance, subagent ownership, archive. Phase details live in two companion rules; load the one for the current phase, once per session (an already loaded rule is not re-read when the phase or turn changes):
+## Phase routing
 
-| Phase | Also load | Owns |
-|---|---|---|
-| Propose, `/opsx:update`, `/opsx:explore` that ends in artifacts | [`sdd-propose.mdc`](sdd-propose.mdc) | DoD authoring (specify completion before apply), spec size triage, pre-author MCP checks, Context sources block, propose clarification gate, Open Questions |
-| Apply | [`sdd-apply.mdc`](sdd-apply.mdc) | reuse check before a new helper, apply until DoD is satisfied, DoD reconciliation, preflight round, banned apply-time questions, opening template |
-| Archive, `/opsx:sync` | this file; `sdd-apply.mdc → Apply until DoD is satisfied` only to check evidence | archive readiness below |
+Load the file of the phase you are in; neither is needed for the other phase.
+
+| Phase | Load |
+|---|---|
+| `/opsx:propose`, `/opsx:update`, authoring or revising `proposal.md` / `design.md` / `tasks.md` / delta specs (the spec-authoring path of `AGENTS.md → Triage`) | `.cursor/rules/sdd-propose.mdc` — DoD in the artifacts, MCP evidence for 1C facts, clarification before apply |
+| `/opsx:apply`, `/opsx:archive`, `/opsx:sync`, implementing or closing a change | `.cursor/rules/sdd-apply.mdc` — apply until DoD is satisfied, locked decisions, the single preflight round |
+
+Clarification questions are **front-loaded** into propose, batched into a single preflight round at apply start, and near-zero during the apply loop: a question that **could** have been asked in propose and **could** have been batched into preflight **must not** be asked mid-loop.
 
 ## Canonical sources
 
@@ -23,39 +26,18 @@ Layout, spec format, delta format, and the full workflow are described in the wo
 
 | Topic | File |
 |-------|------|
-| Workspace layout, slash commands, refresh policy | [`openspec/README.md`](../../openspec/README.md) |
 | Spec format and conventions for `openspec/specs/` | [`openspec/specs/README.md`](../../openspec/specs/README.md) |
 | Change-proposal layout and delta format for `openspec/changes/` | [`openspec/changes/README.md`](../../openspec/changes/README.md) |
 
-Read those files before writing or editing OpenSpec artifacts.
+Read those two files before writing or editing OpenSpec artifacts. [`openspec/README.md`](../../openspec/README.md) is an overview for people (layout, slash commands, refresh policy) and is not required reading.
 
 ## Full-cycle Definition of Done — contract
 
-For full-cycle development, `propose → apply → archive` means specify → implement, verify and review → archive. This contract also applies when the parent implements directly; delegation is not a prerequisite. Quick-fix and docs-fix keep their own triage gates.
-
-- **Propose** writes the DoD: observable acceptance criteria with a verification criterion per requirement, `## Definition of Done` in `proposal.md`, verification and review tasks in `tasks.md` — `sdd-propose.mdc → Specify completion before apply`.
-- **Apply** implements, verifies, reviews and reconciles every criterion as `passed`, `failed`, `blocked/unverified` or `waived by user` — `sdd-apply.mdc → Apply until DoD is satisfied`. CLI `all_done` and ticked checkboxes are task tracking, not evidence.
-- **Archive** — `/opsx:archive` checks the same evidence before describing a change as complete; an explicit request to archive unfinished work keeps its incomplete status and gaps in the archived `tasks.md`.
-
-An explicit user waiver is recorded with source, scope and criterion IDs as `waived by user`, never `passed`; a depth setting, `UI_TESTING=off`, a disabled reviewer, missing tools or environment is not a waiver.
-
-## Question-asking discipline across phases — overview
-
-Clarification questions are **front-loaded** into propose, batched into a single preflight round at apply start, and near-zero during the apply loop. By the time code is being written, the user must not be paying a clarification tax that belonged at design time.
-
-| Phase | Ask | Do NOT ask |
-|---|---|---|
-| **Propose** (`/opsx:propose`, requirements / design / planning subagents) | **Aggressively** — every architectural decision, user-visible naming (metadata objects, public API exports), scope edge, error-handling strategy, transactional boundary, БСП / library choice, settings / secrets storage, role shape, performance NFR. Pin the answers in `proposal.md` / `design.md` now. | When the answer is already in `openspec/specs/**` / `memory.md` / `.dev.env`; when one MCP call closes it (make the call); when the user explicitly said "you decide"; private / internal naming — pin in `design.md` with a one-line rationale, do not ask. |
-| **Apply preflight** (single round at the start of `/opsx:apply`) | **One consolidated batch** — every empty highly-desirable `.dev.env` field needed by this session's tasks **and** every `design.md → ## Open Questions` item whose dependent task is in this session. | Anything answered in the artifacts (locked); anything on the banned list below; anything outside the current session's scope. |
-| **Apply loop** (mid-implementation) | **Critical only** — a live-state fact conflicts with a locked artifact decision (missing metadata, `CompatibilityMode` mismatch, absent БСП subsystem, blocking typical-form structure). Raise a `CONFUSION` block and pause. | Routine task ambiguity, default selection, name choice — these are propose-phase defects, not a license to interrupt the user. |
-
-The hierarchy is non-negotiable: a question that **could** have been asked in propose and **could** have been batched into preflight **must not** be asked mid-loop.
-
-Details: propose — `sdd-propose.mdc → Propose-phase clarification discipline`; apply — `sdd-apply.mdc → Apply-phase clarification discipline`.
+When a full-cycle change runs through OpenSpec, `propose → apply → archive` means specify → implement, verify and review → archive, and the artifacts carry the contract of `verification-delivery.md → Full-cycle Definition of Done`: criteria with expected-vs-actual evidence, the hard gates on the final state, the final review, statuses `passed` / `failed` / `blocked/unverified` / `waived by user`, waivers only from the user. The contract applies whether the parent implements directly or delegates. Propose writes it into the artifacts (`sdd-propose.md → Specify completion before apply`); apply is complete only when it is satisfied (`sdd-apply.md → Apply until DoD is satisfied`). A full-cycle change without OpenSpec artifacts follows `verification-delivery.md` directly; quick-fix and docs-fix keep their own triage gates.
 
 ## Subagent → OpenSpec artifact mapping
 
-Each subagent owns specific OpenSpec artifacts. Use this table to decide where a given subagent must write.
+Each subagent owns specific OpenSpec artifacts. Use this table to decide where a given subagent must write. Approved delta specs change only through `/opsx:update`: an implementation subagent reports a needed change, it does not edit the delta to match its code.
 
 | Subagent | Reads | Writes |
 |----------|-------|--------|
@@ -64,12 +46,12 @@ Each subagent owns specific OpenSpec artifacts. Use this table to decide where a
 | **1c-planner** | `specs/`, `changes/<id>/proposal.md`, `design.md` | `changes/<id>/tasks.md` |
 | **1c-architect** | `specs/`, `changes/<id>/proposal.md` | `changes/<id>/design.md` |
 | **1c-arch-reviewer** | `changes/<id>/design.md`, `proposal.md`, `specs/` | review notes (no artifact writes) |
-| **1c-developer** | `specs/`, active `changes/<id>/` | code; updates `changes/<id>/specs/` deltas and ticks `tasks.md` |
-| **1c-metadata-manager** | `specs/`, active `changes/<id>/` | metadata XML/forms; spec deltas under `changes/<id>/specs/` for new/changed metadata objects |
-| **1c-refactoring** | `specs/`, active `changes/<id>/` | code; updates deltas only when observable behaviour changes |
-| **1c-performance-optimizer** | `specs/` (NFR/perf requirements) | code; deltas only when a perf NFR changes |
+| **1c-developer** | `specs/`, active `changes/<id>/` | code; reports verified task evidence to the parent, who ticks `tasks.md` after DoD reconciliation; reports any delta change the implementation needs |
+| **1c-metadata-manager** | `specs/`, active `changes/<id>/` | metadata XML/forms; reports to the parent the delta changes that new or changed metadata objects need |
+| **1c-refactoring** | `specs/`, active `changes/<id>/` | code; reports to the parent when observable behaviour changes |
+| **1c-performance-optimizer** | `specs/` (NFR/perf requirements) | code; reports to the parent when a perf NFR changes |
 | **1c-error-fixer** | active `changes/<id>/` | code; usually no spec changes (bug fix preserves intended behaviour) |
-| **1c-tester** | `specs/` (scenarios), `changes/<id>/tasks.md` | test results, ticks in `tasks.md` |
+| **1c-tester** | `specs/` (scenarios), `changes/<id>/tasks.md` | test results for the parent, who ticks `tasks.md` (the tester has no write tools) |
 | **1c-code-reviewer** | `specs/`, `changes/<id>/specs/` deltas | review verdict against requirements (no artifact writes) |
 | **1c-doc-writer** | `specs/`, `changes/archive/` | user-facing docs derived from specs |
 
@@ -80,4 +62,3 @@ Subagent **selection** is owned elsewhere — do not duplicate it here: the cata
 - **Verification phase** — full-cycle verification and review follow the DoD above; the parent owns them unless delegated. `1c-tester` runs UI tests only when `UI_TESTING` allows it (`dev-standards-env.md`); `1c-code-reviewer` still requires an explicit request and the reviewer model gate.
 - **Documentation & archive phase** — `1c-doc-writer` derives user docs from `specs/`; then `/opsx:archive` merges deltas into `specs/` and moves the change to `changes/archive/`.
 - **Revising a change** — `/opsx:update` is the sanctioned way to reopen a locked decision: it revises the change's planning artifacts, and the new content follows the Propose-phase rules (ask up front, confirm every concrete 1C fact through MCP) before apply resumes. `/opsx:sync` merges delta specs into `specs/` without archiving; the same traceability and fact-confirmation rules as for `/opsx:archive` apply.
-

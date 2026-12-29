@@ -1,46 +1,44 @@
 ---
-description: "Verification policy — depth levels, quick-fix eligibility, promotion triggers, and the quick-fix gate"
+description: "Verification depth and triage — VERIFICATION_DEPTH, quick-fix eligibility, promotion triggers, the quick-fix gate. Load at task triage, when choosing quick-fix or full-cycle, or to close a quick-fix."
 alwaysApply: false
 ---
 
 # Verification Policy — Depth and Triage
 
-**When to load this file:** during task triage, when deciding quick-fix vs. full-cycle, resolving `VERIFICATION_DEPTH`, or determining which gates a low-risk edit requires.
+Load at triage, for `VERIFICATION_DEPTH` / validator budgets, or to close a quick-fix. Full-cycle closing gates: `verification-gates.md`; delivery and DoD: `verification-delivery.md`. Depth controls validators only — `lite` never waives UI confirmation or completion review.
 
-The closing gates themselves live in `verification-gates.md`; delivery-only checks live in `verification-delivery.md`.
-
-Depth controls validators, not UI confirmation or completion review. `lite` is not a waiver of either; OpenSpec DoD: `sdd-integrations.md`.
+**OneScript is not 1C:Enterprise verification.** Running a BSL snippet in OneScript does not prove 1C:Enterprise compatibility or runtime behaviour (OneScript is valid only as the target runtime of a OneScript project, or as automation whose verdict comes from 1C itself). When 1C platform/infobase checks are unavailable, state what was not verified and why (e.g.: «В OneScript получено 180 ₽. На базе не проверено. Платформа и тестовая база недоступны, поэтому совместимость и результат расчёта в 1С не подтверждены»).
 
 ## Validator budget
 
-Single owner of the retry budget for `syntaxcheck`, `check_1c_code` and `review_1c_code`; `mcp-policy.md → B.1` and the gate descriptions point here.
+Single owner of the retry budget for `syntaxcheck_file` (fallback `syntaxcheck`), `check_1c_code`, `review_1c_code` and `verify_xml`; `mcp-policy.md → B.1` and the gate descriptions point here.
 
-- **Cycle** — one logical edit of one module; every new behavioural edit starts a new cycle.
+- **Cycle** — one logical change to one module. Fixes made to pass its validators are part of that cycle and do not reset their counters.
 - **Default** — one clean pass per validator on the latest artifact state.
-- **`lite` retry budget** — for validators selected at this depth, use the default `standard` budget below (initial call plus one confirmation after a blocking fix). `lite` reduces gate selection, not confirmation of a fix; promotion triggers still use `full`.
-- **Blocking defect** — any `error` from `syntaxcheck`; `critical` / `error` from `check_1c_code`; `error` from `review_1c_code`; or a logic, metadata, data-integrity, security, transaction / lock, or performance-critical defect reported by the validator. A statement of an AI validator (`check_1c_code`, `review_1c_code`) counts once it is confirmed against the code; one refuted by the code or by a passed deterministic check on the same state is discarded with a report line and starts no fix and no re-run (`verification-gates.md → Evidence classes`). `syntaxcheck` findings are deterministic and need no such confirmation.
+- **Retry budget at every depth** — each selected validator gets one initial call and up to `FIX_MAX_RETRIES` (default `3`, clamped `1..10`; `.dev.env` rules in `.cursor/rules/dev-standards-env-process.mdc`) fix-and-recheck rounds per cycle. Stop on a clean pass.
+- **Blocking defect** — in the new code: a `Blocker` / `Critical` / `Error` finding from `syntaxcheck_file` / `syntaxcheck` (what `min_severity="Error"` keeps); `critical` / `error` from `check_1c_code`; `error` from `review_1c_code`; a schema violation (`invalid`) from `verify_xml`; or a logic, metadata, data-integrity, security, transaction / lock, or performance-critical defect reported by the validator. A statement of an AI validator (`check_1c_code`, `review_1c_code`) counts once it is confirmed against the code; one refuted by the code or by a passed deterministic check on the same state is discarded with a report line and starts no fix and no re-run (`verification-gates.md → Evidence classes`). `syntaxcheck` findings are deterministic and need no such confirmation.
+- **New code** — the lines the change added or edited, plus a finding elsewhere that names a symbol the change added, renamed, removed or re-signed. Any other finding is pre-existing: it never fails a gate or starts a fix or retry; report it as a follow-up.
 - **What one call is.** One run of `tools/mcp-code-check.py` over a module is one call of that validator, however many parts the script splits the module into. Reading the code to confirm or refute a statement is not a call.
 - **An empty or partial answer is not a clean pass and not a reason to loop.** Record «не проверено» with the reason and the uncovered line ranges; the call is spent and is not repeated on unchanged content. The gate stays unverified for those lines; a later edit of the module starts a new cycle with its own call.
-- **Confirmation after a fix is mandatory.** When source is edited to fix a blocking defect, re-run that validator against the changed state: `standard` (project default) — the initial call plus exactly one confirmation (2 calls total); `full` — the initial call plus at most two confirmations (3 total). A validator is never called again on unchanged content.
-- **Non-blocking findings do not start an AI retry loop.** Style warnings, naming nits, formatting issues, missing comments and BSLLS noise do not justify re-running `check_1c_code` / `review_1c_code`. If fixing such a finding changes BSL, refresh the final `syntaxcheck` evidence; re-run an AI validator only when the edit can affect the behaviour it validated.
+- **Confirmation after a fix is mandatory.** After each blocking fix, re-run the validator that reported the defect on the changed state. A validator is never called again on unchanged content.
+- **Non-blocking findings do not start an AI retry loop.** Style, naming, formatting, comment and BSLLS findings do not justify re-running `check_1c_code` / `review_1c_code`. If fixing such a finding changes BSL, refresh the final `syntaxcheck_file` evidence; re-run an AI validator only when the edit can affect the behaviour it validated.
 - **After the limit** — no clean confirming pass on the latest state and a blocking defect may remain: the gate failed. Do not declare the change done; report the artifact and validator as unverified. Style warnings alone remain non-blocking.
-- **Pure metadata-XML changes (no BSL touched)** — `check_1c_code` / `review_1c_code` are usually irrelevant; run `verify_xml` once instead. `syntaxcheck` still runs on any BSL module touched even indirectly (e.g. a form module regenerated by the metadata skill).
-- **Promotion-trigger budget** — a change on any promotion-trigger path (Triage details below) is full-cycle; the gates the active depth selects for full-cycle use the `full` budget.
+- **Pure metadata-XML changes (no BSL touched)** — `check_1c_code` / `review_1c_code` are usually irrelevant; run `verify_xml` on the final XML state (re-run after fixing any blocking schema error within `FIX_MAX_RETRIES`; never repeat on unchanged XML). `syntaxcheck_file` still runs on any BSL module touched even indirectly (e.g. a form module regenerated by the metadata skill).
 
 ## Verification depth levels (`VERIFICATION_DEPTH`)
 
-SDLC QA profiles set `VERIFICATION_DEPTH` in `.dev.env`: `lite`, `standard` (default), `full`. They select Gates 1–3 for every task path, promotion-trigger changes included; task paths (`docs-fix`, `spec-authoring`, `quick-fix`, `full-cycle`) remain risk-based. Empty / invalid = `standard`; never ask at task time. Select with `/sdlc lite|standard|full`; `/sdlc status` reads the state. `/litemode` remains an alias. All profiles preserve `UI_TESTING`; control it via `/uitests` (`.cursor/commands/uitests.md`). Three levels:
+`VERIFICATION_DEPTH` in `.dev.env` (`lite`, `standard` default, `full`; set via `/sdlc`) selects Gates 1–3 for every task path, promotion-trigger changes included; task paths remain risk-based. Empty / invalid = `standard`; never ask at task time. All profiles preserve `UI_TESTING`. Three levels:
 
 | Level | Full-cycle change | Quick-fix-eligible edit (Triage details below) |
 |---|---|---|
-| `full` | Gates 1–3; after a blocking fix up to 3 calls total per validator (Validator budget above). | Gates 1–3, same budget. |
-| `standard` (default) | Gates 1–3; after a blocking fix exactly one confirmation (2 calls total), no open-ended retry loop. | Gate 1 (`syntaxcheck`) + Gate 2 (`check_1c_code`); Gate 3 (`review_1c_code`) only on explicit request (a promotion trigger makes the change full-cycle) — style is governed by the surrounding code and BSL LS, a second AI pass on a small fix buys little. |
-| `lite` | Gates 1–2; Gate 3 only on explicit request. | Gate 1 only. |
+| `full` | Gates 1–3. | Gates 1–3. |
+| `standard` (default) | Gates 1–3. | Gate 1 (`syntaxcheck_file`) + Gate 2 (`check_1c_code`); Gate 3 (`review_1c_code`) only on explicit request (a promotion trigger makes the change full-cycle) — style is governed by the surrounding code and BSL LS, a second AI pass on a small fix buys little. |
+| `lite` | Gates 1–2. An explicit code review request selects Gates 1 → 2 → 3. | Gate 1. An explicit code review request selects Gates 1 → 2 → 3. |
 
 **Safety floor — never crossed by any level:**
 
-- Gate 1 (`syntaxcheck`) is mandatory on every touched BSL module at every level. It is never skipped.
-- Promotion-trigger changes (transactional code paths, public `Экспорт` contract changes, wired metadata, RLS conditions, event subscriptions / scheduled jobs — see Triage details) are full-cycle at any size: they run the full-cycle gates of the active depth (table above) with the `full` retry budget and never drop to the quick-fix set.
+- Gate 1 (`syntaxcheck_file`, fallback `syntaxcheck`) is mandatory on every touched BSL module at every level. It is never skipped.
+- Promotion-trigger changes (transactional code paths, public `Экспорт` contract changes, wired metadata, RLS conditions, event subscriptions / scheduled jobs — see Triage details) are full-cycle at any size: they run the full-cycle gates of the active depth (table above) and never drop to the quick-fix set.
 - Gate 4 (impact analysis) and Gate 5 (metadata XML) are gated by their own triggers and are unaffected by `VERIFICATION_DEPTH`.
 - The graceful-degradation and AI-non-determinism rules in `verification-gates.md` apply unchanged within whatever level is active.
 
@@ -48,34 +46,36 @@ When in doubt about whether a change is low-risk — treat it as promotion-trigg
 
 ## Triage details — quick-fix eligibility and promotion triggers
 
-Referenced from `AGENTS.md → Development Procedure → Triage`. Path definitions live there; this section owns the detailed metadata criteria.
+Metadata criteria for `AGENTS.md → Development Procedure → Triage`.
 
-**Isolated metadata addition (allowed as quick-fix).** A metadata change qualifies as quick-fix **only** when **all** of the following hold:
+**Isolated metadata addition (quick-fix eligible only if all hold):**
 
-- it is a **new** isolated object — independent information register (`Независимый`, no registrar) with ≤3 dimensions / ≤2 resources / no module; defined type; enumeration; constant; new attribute on an existing reference object **that is not yet referenced from any code, query, RLS condition, fill-check, or form**;
-- no existing module / query / RLS condition / event subscription / scheduled job is modified in the same change;
-- no posting (`ОбработкаПроведения`) / `ПередЗаписью` / `ПриЗаписи` / extension interceptor / role permission is touched;
-- the object does not participate in БСП-managed subsystems requiring `ПриОпределенииПодсистемСКоторымиВозможнаИнтеграция` registration in the same change.
+- **new** isolated object: independent information register (`Независимый`, no registrar, ≤3 dimensions / ≤2 resources / no module), defined type, enumeration, constant, or new attribute on an existing reference object **not yet referenced** in code, query, RLS, fill-check or form;
+- no existing module, query, RLS, event subscription or scheduled job edited in the same change;
+- no posting (`ОбработкаПроведения`), `ПередЗаписью` / `ПриЗаписи`, extension interceptor or role permission touched;
+- no БСП subsystem requiring `ПриОпределенииПодсистемСКоторымиВозможнаИнтеграция` registration in the same change.
 
-If the same task also wires the new object into existing code (a query, a movement, a form, an export) — that wiring is a separate change; either keep the wiring out of this task (deliver the isolated object first), or promote the whole task to full-cycle.
+Wiring the new object into existing code (query, movement, form, export) is separate: deliver isolated first or promote to full-cycle.
 
-**Promote to full-cycle even if the change looks small.** Escalate from quick-fix when the change touches any of:
+**Promote to full-cycle (any size) if the change touches:**
 
-- metadata wired into existing behavior — renaming or removing an object / attribute / tabular section / form / role; modifying an existing posting / write path because of the metadata change; adding a metadata object immediately used by existing modules in the same change; changes to RLS conditions, indexing of an existing dimension, fill-checks, or event subscriptions;
-- a transactional code path (`ОбработкаПроведения`, `ПередЗаписью` / `ПриЗаписи`, anything inside `НачатьТранзакцию`);
-- a **contract change** of a public `Экспорт` procedure / function of a common module — signature, return type, or observable behaviour that external callers rely on. A purely internal fix inside an export routine that preserves the contract (same inputs → same outputs for callers, the defect itself excepted) stays quick-fix within the line budget;
-- an adopted object of an extension (`ObjectBelonging=Adopted`);
-- an event subscription, scheduled / background job, or RLS condition.
+- wired metadata: rename/remove object, attribute, tabular section, form or role; posting/write path; new object used by existing modules in the same change; RLS, existing dimension index, fill-check or event subscription;
+- transactional path (`ОбработкаПроведения`, `ПередЗаписью` / `ПриЗаписи`, anything inside `НачатьТранзакцию`);
+- public `Экспорт` **contract change** in a common module (signature, return type, observable caller behaviour); an internal fix preserving inputs→outputs (the defect itself excepted) stays quick-fix within line budget;
+- adopted extension object (`ObjectBelonging=Adopted`);
+- event subscription, scheduled / background job, or RLS condition.
 
 When in doubt — full-cycle wins.
 
 ## Quick-fix gate
 
-Quick-fix reduces planning and delegation overhead and, at the default depth, the style review — never Gate 1, and never on a promotion-trigger path, which is full-cycle. The depth of Gates 1–3 is a project-wide setting, `VERIFICATION_DEPTH` (see "Verification depth levels" above); the retry budget after a blocking defect follows the level (one mandatory confirmation at `standard`):
+Quick-fix reduces planning and delegation overhead and, at the default depth, the style review — never Gate 1, and never on a promotion-trigger path, which is full-cycle. The depth of Gates 1–3 is a project-wide setting, `VERIFICATION_DEPTH` (see "Verification depth levels" above). Each selected validator uses the Validator budget above.
 
-- BSL quick-fix — run the level's gates in order: `standard` — `syntaxcheck` → `check_1c_code`; `full` — all three; `lite` — `syntaxcheck` only. Gate 3 joins when the user asks for a review; a promotion trigger makes the task full-cycle instead.
-- Pure metadata XML quick-fix — run Gate 5 (`verify_xml`).
-- Metadata XML that embeds or generates BSL — run Gates 1–3 for every touched module, then Gate 5.
-- Gate 4 follows its own triggers. A bounded caller check for an internal export fix, or a reference check confirming that an isolated metadata addition is unwired, is compatible with quick-fix. Reuse the context already collected. Promote when that check reveals a contract change, wiring, transactional / security impact or another promotion trigger; needing an impact lookup alone is not a promotion trigger. If the relevant boundary cannot be established, treat the uncertainty as full-cycle and report any unavailable verification.
+**This section is the complete closing contract of a quick-fix**: skip `verification-gates.md`, `verification-delivery.md` and `tooling-playbooks.md` unless a validator is missing/failed (graceful degradation) or Gate 3a/4/5/6 fires.
 
-The validator availability and retry-budget rules in `verification-gates.md` apply unchanged. Missing validators use the same documented graceful degradation; they are never silently skipped.
+- **Pre-edit:** target procedure + direct helpers (`mcp-policy.md → A.3`) and recall (`project-memory.md` or local `memory.md`).
+- **Validation:** run the quick-fix column of *Verification depth levels* on each touched BSL module within *Validator budget* (`syntaxcheck_file` by path; fix new Gate 2 warnings, leave pre-existing; never report unselected gates as passed). Pure metadata XML → Gate 5 (`verify_xml`); XML generating BSL → BSL chain then Gate 5. Bug fix → re-check failing scenario and strip debug output.
+- **Gate 4 (impact):** **every edited `Экспорт` routine** (even internal fixes) or metadata addition requires a bounded caller/reference check (compatible with quick-fix; reuse context). Promote if it reveals a contract change, wiring, transactional/security impact or another trigger. Without exposed graph/code MCP, explicitly state under Risks that Gate 4 was not run; unresolved boundary uncertainty → full-cycle.
+- **Delivery:** what changed, modified file(s), validator results, `Memory:` line, tooling line if metadata/IB/repo ran (`Metadata tooling:`, `IB tooling:`, `Repository tooling:`), and Risks when real. No placeholder lines.
+
+Tool policy (`tool-policy.md`) and *Validator budget* apply unchanged. Missing/failed validators follow `verification-gates.md → Graceful degradation for Gates 1–3 — when a validator is not exposed`.

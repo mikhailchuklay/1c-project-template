@@ -5,9 +5,9 @@ argumentHint: "[on|auto|off|once|status]"
 
 # /previewmode — metadata preview before the write
 
-Control when `Invoke-1CEdit.ps1 -Preview` (run the tool, show a unified diff, restore the tree) runs before a metadata write. Canonical behaviour and the case list — `.cursor/skills/1c-metadata-manage/docs/edit-preview.md → When preview runs`; the `METADATA_PREVIEW` key, its values and default — `.cursor/rules/dev-standards-env.mdc → "METADATA_PREVIEW"` (installed copies; match by file name per the path convention in `AGENTS.md`). Load `.cursor/skills/1c-metadata-manage/docs/edit-preview.md` before acting.
+Control when `Invoke-1CEdit.ps1 -Preview` (run the tool, show a unified diff, restore the tree) runs before a metadata write. Canonical behaviour and the case list — `.cursor/skills/1c-metadata-manage/docs/edit-preview.md → When preview runs`; the `METADATA_PREVIEW` key, its values and default — `.cursor/rules/dev-standards-env-process.mdc → "METADATA_PREVIEW"` (installed copies; match by file name per the path convention in `AGENTS.md`). Load `.cursor/skills/1c-metadata-manage/docs/edit-preview.md` before acting.
 
-Parameters, classes and defaults — `.cursor/rules/dev-standards-env.mdc §1`; Defaulted keys are never asked for.
+Parameters, classes and defaults — `.cursor/rules/dev-standards-env-process.mdc`; Defaulted keys are never asked for.
 
 Two scopes, do not mix them:
 

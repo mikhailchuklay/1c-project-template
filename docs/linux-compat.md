@@ -45,7 +45,8 @@
 | `initproject.md` | `install.ps1`, `db-create.ps1` | **только Windows**; в контейнере базы создаёт человек или devbox | P2 |
 | `doctor.md` | `Get-ChildItem`, `powershell … validate-rules.ps1`, «`bin\1cv8.exe`» | **добавить** bash-проверки (S) | P2 |
 | `installmcp.md`, `updatemcp.md`, `checkmcp.md`, `checkupdates.md`, `support.md`, `supportstatus.md` | PowerShell, `$env:TEMP`, `C:\Work\MCP_Distr` | **только Windows** сейчас; в контейнере MCP приходят с `mcp.1commerce.ru`. bash-варианты по требованию (M) | P2 |
-| `install-windows-mcp.md`, `install-edt-mcp.md`, `installfilesupdatescript.md` | Windows-MCP, EDT, Планировщик | **только Windows**; на Linux снимки окон — `qa-testclient.sh capture` | P3 |
+| `install-agent-desktop.md` | — | **пара**: agent-desktop работает на Windows и Linux (на Linux нужна графическая сессия с AT-SPI) | P3 |
+| `install-edt-mcp.md`, `installfilesupdatescript.md` | EDT, Планировщик | **только Windows**; на Linux снимки окон — `qa-testclient.sh capture` | P3 |
 | `install-cognee`, `install-atlassian-mcp`, `install-rtk`, `install-officecli`, `install-agent-browser`, `install-openviking` | PowerShell как основной вариант | **пара**: в тексте есть ветка Linux/macOS | P3 |
 
 ## Правила, агенты, прочие скиллы
@@ -56,7 +57,7 @@
 | `metadata-xml-workarounds.mdc:82-83` | `meta-validate.ps1`, `cfe-validate.ps1` | `meta-validate.py` — **пара**; `cfe-validate` — см. семейство `cfe-*` | P1 |
 | `.cursor/agents/metadata-manager.md:40,44` | «Use the PowerShell scripts» | **добавить** ссылку на `runtime-selection.md` и `python3` (S) | P1 |
 | `AGENTS.md`: «Windows shell → `powershell-windows`» | указатель только на Windows | при следующем пересмотре бюджета — «Linux shell → bash» (S) | P2 |
-| `ui-testing-tools.mdc`, `web-client-driving.mdc` (Windows-MCP, окно `#32770`) | Win32 | **только Windows**; на Linux QA MCP + agent-browser | P3 |
+| `ui-testing-tools.mdc`, `web-client-driving.mdc` (окно `#32770`) | Win32 | **только Windows**; на Linux QA MCP + agent-browser | P3 |
 | `.cursor/mcp.json` (`${env:USERPROFILE}\.cursor\extensions\…`) | путь профиля Windows | **пара**: `tools/dev-env/linux/apply.sh` + `mcp-platform-tools-launcher.sh` | P2 |
 | `powershell-windows`, `handoff`, `v8unpack-cf/docs/ordinary-forms.md` | PowerShell-конвенции, пример `C:\src` | **только Windows** / косметика | P3 |
 
@@ -93,6 +94,8 @@
 **Не подтвердилось как проблема:** `Join-Path` с обратными слешами (`..\..\_common\DevEnv.ps1`), `[Environment]::NewLine`, BOM и CRLF в записываемых XML и BSL, кириллица в путях и параметрах, `[System.IO.Path]::GetTempPath()`, `Start-Process` в `meta-compile` (пакетный режим не вызывался).
 
 **Не проверено:** семейства `subsystem-*`, `xdto-*`, `interface-*`, `help`, `support-edit`, `epf-validate`, `epf/erf-scaffold` (только та же починка); Python-порты на Linux; `_common/Invoke-1CEdit.ps1` (`METADATA_PREVIEW`); пакетный режим `meta-compile`; прогон исправленных скриптов на Windows (только разбор парсером PowerShell 5.1); загрузка в серверную базу и работа на реальной конфигурации (БП) — прогон был на пустой файловой базе.
+
+**После обновления правил 28.12.2026** скрипты `1c-metadata-manage` заменены новыми версиями вендора, таблица прогона выше относится к прежним. Новые скрипты (`cfe-transfer`, `cfe-update-from-bin`, `db-fetch`, `meta-copy`, `meta-rename`, `meta-decompile`, `form-decompile`, `mxl-render`, `hygiene-check`) под pwsh не прогонялись. `meta-remove -DryRun` при ссылках на объект теперь завершается с кодом 0, без `-DryRun` и `-Force` — с кодом 1.
 
 ## Бэклог
 

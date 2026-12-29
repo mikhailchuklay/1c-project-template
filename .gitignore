@@ -7,6 +7,8 @@ memory.md
 
 # Результаты сборки и отчёты
 build/
+# Отдельные снимки базы для сравнения (db-fetch.ps1)
+.build/
 out/
 allure-report/
 .scannerwork/

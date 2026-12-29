@@ -1,6 +1,6 @@
 ---
 name: mermaid-diagrams
-description: "Practical guide for creating human-readable and agent-parseable diagrams using Mermaid. Includes conservative, renderer-compatible templates and when-to-use guidance."
+description: "Use when authoring Mermaid diagrams (flowcharts, sequence, state, ER) that render cleanly across viewers in Markdown or docs."
 ---
 
 # Mermaid Diagrams Skill

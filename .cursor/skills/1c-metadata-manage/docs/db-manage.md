@@ -4,7 +4,7 @@ Comprehensive database management: registry (.v8-project.json) and platform oper
 
 ## Integration with configuration synchronization
 
-Read `.cursor/rules/getconfigfiles.mdc → Configuration file synchronization contract` for transfer scope, object lists vs file lists, baseline handling and failure boundaries. `/loadfrom1cbase` orchestrates directory refresh (full / changes / partial via `/getconfigfiles`); `/update1cbase` orchestrates full / partial / Git load, checks and database apply; `/deploy-and-test` inherits that deployment sequence.
+Read `.cursor/rules/config-sync-contract.mdc` for transfer scope, object lists vs file lists, baseline handling and failure boundaries. `/loadfrom1cbase` orchestrates directory refresh (full / changes / partial via `/getconfigfiles`); `/update1cbase` orchestrates full / partial / Git load, checks and database apply; `/deploy-and-test` inherits that deployment sequence.
 
 These scripts implement individual stages. When a database update is already requested, continue from a successful load through the required checks to `db-update`; do not stop to offer the already requested next stage. Keep load and apply separate (omit loader `-UpdateDB`) when the orchestrator must run extension applicability checks between them. Use one executor per stage and the same infobase, extension and source root throughout.
 
@@ -66,7 +66,6 @@ File is placed at the project root (next to `.git/`).
       "server": "srv01",
       "ref": "MyApp_Test",
       "user": "Admin",
-      "password": "",
       "aliases": ["test", "тест"]
     }
   ],
@@ -81,6 +80,8 @@ File is placed at the project root (next to `.git/`).
 | `v8path` | string | 1C platform bin directory. Optional — auto-detect if not set |
 | `databases` | array | Array of databases |
 | `default` | string | Default database id |
+| `devPrefix` | string[] | Optional project development prefixes (first is primary; used by `cfe-transfer` to distinguish own vs vendor objects and disambiguate transferred method names; overridable per database) |
+| `cfeTransfer` | object | Optional formatting policy for `cfe-transfer -Mode transfer` (`insertComment`, `deletion`, `addDevPrefix`, `createRegions`, `regions`, with optional `vendor` / `own` overrides; overridable per database) |
 
 ### Database Object Fields
 
@@ -168,7 +169,7 @@ Remove from `databases` array by id. If removed was `default` — ask for new de
 
 #### Show Database Details
 
-Output all fields for a specific database.
+Show all fields of the selected database. In the output only, replace every non-empty password with `***`. This applies to `password`, `repository.password` and `extensions[].repository.password`. Leave empty values empty and the registry unchanged.
 
 ---
 
@@ -211,14 +212,14 @@ Take the platform path from `.dev.env` `PLATFORM_PATH` (falling back to `.v8-pro
 ### 1. Create Infobase
 
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-create.ps1 -InfoBasePath "C:\Bases\NewDB"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-create.ps1 -InfoBasePath "C:\Bases\NewDB"
 ```
 
 | Extra Parameter | Description |
 |-----------------|-------------|
 | `-UseTemplate <file>` | Create from template (.cf or .dt) |
-| `-AddToList` | Add to 1C infobase list |
-| `-ListName <name>` | Name in the infobase list |
+| `-AddToList` | Add to 1C infobase list (`1cv8` only; under `ibcmd` it prints `[WARN]` and the base is still created) |
+| `-ListName <name>` | Name in the infobase list (`1cv8` only; implies `-AddToList`) |
 
 After creation: offer to register via `1c-db-manage add`.
 
@@ -227,7 +228,7 @@ After creation: offer to register via `1c-db-manage add`.
 ### 2. Run 1C Enterprise
 
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-run.ps1 -InfoBasePath "C:\Bases\MyDB" -UserName "Admin"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-run.ps1 -InfoBasePath "C:\Bases\MyDB" -UserName "Admin"
 ```
 
 | Extra Parameter | Description |
@@ -243,23 +244,26 @@ Launches 1C in background — control returns immediately.
 ### 3. Update Database Configuration
 
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-update.ps1 -InfoBasePath "C:\Bases\MyDB" -UserName "Admin"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-update.ps1 -InfoBasePath "C:\Bases\MyDB" -UserName "Admin"
 ```
 
-Applies main configuration changes to the database configuration (`/UpdateDBCfg`). Required step after `db-load-cf`, `db-load-xml`, `db-load-git`.
+Applies changes to the database configuration or the selected extensions. Run this step after the required checks when an update was requested and the loader has not already performed it.
 
 | Extra Parameter | Description |
 |-----------------|-------------|
 | `-Extension <name>` | Update extension |
-| `-AllExtensions` | Update all extensions |
+| `-AllExtensions` | List installed extensions and update each by name on either engine. An empty list requires no update. |
 | `-Dynamic <on/off>` | `on` dynamic update, `off` turn it off. `auto` / `disable` (the `ibcmd` spellings) and `yes` / `no` are accepted too; `+` / `-` still work in-process, but a lone `-` never reaches the script through `powershell.exe -File` — PowerShell 5.1 exits silently |
+| `-SessionTerminate <disable/prompt/force>` | What to do with open sessions; `force` ends them (`/UpdateDBCfg -Dynamic+ -SessionTerminate force`, `ibcmd --session-terminate=force`); `prompt` asks the user, so not for an unattended run. Dev/test bases only. Without it the update stops on the exclusive-lock error while any session is open. Not accepted through `-AdditionalV8Arguments` / `-AdditionalIbcmdArguments` — the platform reads the key only right after `/UpdateDBCfg` |
 | `-Server` | Server-side update |
 | `-WarningsAsErrors` | Treat warnings as errors |
 | `-ApplyCheck` | After an extension update, run `/CheckCanApplyConfigurationExtensions`; a refusal exits 1. Off by default — see below |
 
-**Warning**: Non-dynamic update requires exclusive database access (all users must exit).
+**Warning**: Non-dynamic update requires exclusive database access (all users must exit, or pass `-SessionTerminate force` on a dev/test base).
 
 The update log is scanned after an exit-0 run: metadata rejections (`Неверное свойство объекта метаданных`, `Неизвестное имя типа`, …), a compatibility mode above the platform (`Для работы с конфигурацией необходима версия платформы не меньше …`) and the update's own `Ошибка [при] обновлени… конфигурации базы данных` exit **1** — the database configuration is not the one that was asked for.
+
+Select either `-Extension` or `-AllExtensions`. Use the script parameters for the scope and keep it out of extra platform arguments. A successful update alone does not confirm applicability. If a check reports problems, resolve them before retrying. In a batch, a failed applicability check that affects the exit code allows the remaining updates to run. An update error stops the batch.
 
 **Extension applicability check is opt-in** in `db-update`, `db-load-xml`, `db-load-cf` and `db-load-git`. Upstream runs it after every extension load; here `/update1cbase` Step 2c is the gate (`/CheckModules`, then `/CheckCanApplyConfigurationExtensions`, between load and update), so the loaders do not add a second Designer pass. `-ApplyCheck` turns it on for a standalone call (a refusal then exits 1); `-NoApplyCheck` always wins; `.v8-project.json` `extensionApplyCheck: true` turns it on project-wide (refusal = warning, exit 1 only with `-StrictLog`).
 
@@ -268,7 +272,7 @@ The update log is scanned after an exit-0 run: metadata rejections (`Невер�
 ### 4. Dump Configuration to CF
 
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-dump-cf.ps1 -InfoBasePath "C:\Bases\MyDB" -UserName "Admin" -OutputFile "config.cf"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-dump-cf.ps1 -InfoBasePath "C:\Bases\MyDB" -UserName "Admin" -OutputFile "config.cf"
 ```
 
 | Extra Parameter | Description |
@@ -282,7 +286,7 @@ powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-db-ops/script
 ### 5. Load Configuration from CF
 
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-load-cf.ps1 -InfoBasePath "C:\Bases\MyDB" -UserName "Admin" -InputFile "config.cf"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-load-cf.ps1 -InfoBasePath "C:\Bases\MyDB" -UserName "Admin" -InputFile "config.cf"
 ```
 
 > **Warning**: Loading CF **completely replaces** the configuration. Request user confirmation before executing.
@@ -302,7 +306,7 @@ Within `/update1cbase` or `/deploy-and-test`, the apply stage is already part of
 ### 6. Dump Configuration to XML
 
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-dump-xml.ps1 -InfoBasePath "C:\Bases\MyDB" -UserName "Admin" -ConfigDir "src/cf" -Mode Full
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-dump-xml.ps1 -InfoBasePath "C:\Bases\MyDB" -UserName "Admin" -ConfigDir "src/cf" -Mode Full
 ```
 
 | Extra Parameter | Description |
@@ -313,7 +317,7 @@ powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-db-ops/script
 | `-ObjectsFile <path>` | UTF-8 file with one object name per line (`#` comments allowed) — e.g. the list a repository `update` reported; merged with `-Objects` |
 | `-Extension <name>` | Dump extension |
 | `-AllExtensions` | Dump all extensions |
-| `-Format <format>` | `Hierarchical` (default) / `Plain` |
+| `-Format <format>` | `Hierarchical` (default) / `Plain`. On platform 8.5.4+ the removed key is not passed and `Plain` is refused |
 
 #### Dump Modes
 
@@ -336,12 +340,14 @@ Missing baselines must be resolved before the run; `UpdateInfo` does not export 
 
 For `-getChanges` reports or `-configDumpInfoForChanges` delta exports, use the Designer procedure in the synchronization contract. This wrapper has no dedicated parameters for those modes. Keep their report/baseline/output paths distinct; a delta output directory must start empty.
 
+> **Need a read-only snapshot for comparison without touching working sources?** Do not dump over `src/cf` — use **`db-fetch.ps1`** (section 12 below), which dumps into an isolated gitignored `.build/snapshots/...` directory.
+
 ---
 
 ### 7. Load Configuration from XML
 
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-load-xml.ps1 -InfoBasePath "C:\Bases\MyDB" -UserName "Admin" -ConfigDir "src/cf" -Mode Full
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-load-xml.ps1 -InfoBasePath "C:\Bases\MyDB" -UserName "Admin" -ConfigDir "src/cf" -Mode Full
 ```
 
 > **Warning**: Full load **replaces the entire configuration**. Request user confirmation.
@@ -353,14 +359,15 @@ powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-db-ops/script
 | `-Files <list>` | Relative file paths comma-separated (for Partial) |
 | `-ListFile <path>` | File with path list (alternative to `-Files`) |
 | `-Extension <name>` | Load into extension |
-| `-Format <format>` | `Hierarchical` (default) / `Plain` |
-| `-UpdateDB` | Add `/UpdateDBCfg` to the same launch |
+| `-AllExtensions` | Full load only. Supply one subdirectory per extension, each with a `Configuration.xml` declaring a unique name. `ibcmd` imports them individually. |
+| `-Format <format>` | `Hierarchical` (default) / `Plain`. On platform 8.5.4+ the removed key is not passed and `Plain` is refused |
+| `-UpdateDB` | Update after loading. Designer combines the main load and update. Both engines update extensions separately by name. Omit for `/update1cbase` (section 3). |
 | `-ApplyCheck` / `-NoApplyCheck` | Extension applicability check after the load — off by default (section 3) |
 | `-StrictLog` | Exit 1 when the log holds silent rejections (otherwise a warning) |
 
 **A listed file set is always a partial load.** `-Files` / `-ListFile` without `-Mode` (or with `-Mode Full`, which is then ignored with a note) loads only the listed files on both engines; before this sync the 1cv8 branch defaulted to `Full` and **replaced the whole configuration**. Only a call without a list is a full load.
 
-Partial mode accepts **file paths** through exactly one of `-Files` / `-ListFile`; validate scope, existence and dependencies first. A raw platform list is UTF-8 with no blank lines. The Designer branch writes its own list, adds `-partial -updateConfigDumpInfo`, and uses `-Format`; confirm the platform supports the intended flags. It excludes service files (`ConfigDumpInfo.xml`, `ParentConfigurations.bin`) from partial loading. If those exclusions omit part of the requested change, resolve the scope instead of reporting a complete deployment. A partial load with `-AllExtensions` is refused (Designer rejects it, `ibcmd` would load every extension whole) — load extensions one by one with `-Extension`.
+Partial mode accepts **file paths** through exactly one of `-Files` / `-ListFile`; validate scope, existence and dependencies first. A raw platform list is UTF-8 with no blank lines. The Designer branch writes its own list, adds `-partial -updateConfigDumpInfo`, and uses `-Format` before 8.5.4; confirm the platform supports the intended flags. Both engines exclude root support files — `Ext/ParentConfigurations.bin` and any file under `Ext/ParentConfigurations/` (including paths with a leading `./` or `.\`) — from partial loading and print a warning; namesakes inside metadata objects remain in the list. Separately, the Designer (`1cv8`) engine excludes `ConfigDumpInfo.xml` with a note. Support settings apply only via an explicit `db-load-xml -Mode Full` without `-Files` and `-ListFile`: a mixed list still loads the remaining files with no automatic switch to `Full`, and a list with nothing left after exclusions exits 1. If those exclusions omit part of the requested change, resolve the scope instead of reporting a complete deployment. A partial load with `-AllExtensions` is refused (Designer rejects it, `ibcmd` would load every extension whole) — load extensions one by one with `-Extension`.
 
 After an exit-0 load the log is scanned for silent rejections — metadata dropped, or a compatibility mode above the platform (`Для работы с конфигурацией необходима версия платформы не меньше …`: the objects never reach the base). They are printed as a warning; `-StrictLog` makes them exit 1. In a repository-bound base the script adds the action to three platform messages: «текущая конфигурация помещена в хранилище» (a full load is impossible — lock the objects through `1c-repository-manage` and load partially), «… не захвачен в хранилище» (lock that object; the root «Конфигурация» is needed to add or remove a top-level object), «Соединение с хранилищем конфигурации не установлено» (set `REPOSITORY_*` in `.dev.env`, or the repository server is unreachable). When the list includes `Configuration.xml` (for example after a new object is borrowed into an extension), Designer reads every object file in the directory, not only the listed ones (reported on 8.3.27 extension loads): an unlisted file that does not load, such as a borrowed form referring to an unborrowed `CommonPicture` or `StyleItem`, fails the whole load. Run `cfe-validate` on the extension directory before such a load.
 
@@ -371,7 +378,7 @@ Standalone load-only requests finish after loading. In `/update1cbase` / `/deplo
 ### 8. Load Changes from Git
 
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-load-git.ps1 -InfoBasePath "C:\Bases\MyDB" -UserName "Admin" -ConfigDir "src/cf" -Source All
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-load-git.ps1 -InfoBasePath "C:\Bases\MyDB" -UserName "Admin" -ConfigDir "src/cf" -Source All
 ```
 
 Determines changed configuration files from Git data and performs partial load into the infobase.
@@ -382,7 +389,7 @@ Determines changed configuration files from Git data and performs partial load i
 | `-Source <source>` | `All` (default) / `Staged` / `Unstaged` / `Commit` |
 | `-CommitRange <range>` | Commit range for Source=Commit (e.g. `HEAD~3..HEAD`) |
 | `-Extension <name>` | Load into extension (`-AllExtensions` is refused — one extension per partial load) |
-| `-UpdateDB` | Add `/UpdateDBCfg` to the same launch |
+| `-UpdateDB` | Update after loading. Designer combines the main load and update. Both engines update extensions separately by name. Omit for `/update1cbase` (section 3). |
 | `-DryRun` | Only show what would be loaded (no actual load) |
 
 #### Change Sources
@@ -394,14 +401,14 @@ Determines changed configuration files from Git data and performs partial load i
 | `Unstaged` | Modified but not indexed + untracked |
 | `Commit` | Files from commit range (requires `-CommitRange`) |
 
-Run `-DryRun` first to inspect the exact scope. Deletions are reported, not skipped silently: a deleted object description is applied only when its owner (`Configuration.xml` or the parent object) is in the load and no longer lists it in `ChildObjects` (`[note] удаление применится …`); every other deletion — a deleted module or `Ext/` file, an object whose owner did not change, anything in `Plain` format — is listed under `[ВНИМАНИЕ] Удаления, которые загрузка частями НЕ применит` and stays in the base until a full load. A change set that consists only of such deletions exits 1. Renames show up as a deletion plus an addition (`--no-renames`). `Configuration.xml` in the diff triggers a warning that the platform will load the whole configuration. Resolve deletions, renames, missing dependencies and excluded files before loading. A no-change plan is a no-op. The log is scanned for silent rejections as in section 7. After a successful load, follow the same checks → `db-update` sequence when database update was requested.
+Run `-DryRun` first to inspect the exact scope. Deletions are reported, not skipped silently: a deleted object description is applied only when its owner (`Configuration.xml` or the parent object) is in the load and no longer lists it in `ChildObjects` (`[note] удаление применится …`); every other deletion — a deleted module or `Ext/` file, an object whose owner did not change, anything in `Plain` format — is listed under `[ВНИМАНИЕ] Удаления, которые загрузка частями НЕ применит` and stays in the base until a full load. Both engines also exclude root support files (`Ext/ParentConfigurations.bin` and files under `Ext/ParentConfigurations/`) with a warning while keeping namesakes inside metadata objects; support settings apply only via an explicit `db-load-xml -Mode Full` without `-Files` and `-ListFile`. A mixed change set loads the remaining files with no automatic switch to `Full`. A change set that consists only of unapplied deletions or excluded support files exits 1, including with `-DryRun`. Renames show up as a deletion plus an addition (`--no-renames`). `Configuration.xml` in the diff triggers a warning that the platform will load the whole configuration. Resolve deletions, renames, missing dependencies and excluded files before loading. A no-change plan is a no-op. The log is scanned for silent rejections as in section 7. After a successful load, follow the same checks → `db-update` sequence when database update was requested.
 
 ---
 
 ### 9. Dump Infobase to DT (backup / rollback point)
 
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-dump-dt.ps1 -InfoBasePath "C:\Bases\MyDB" -UserName "Admin" -OutputFile "C:\backup\base.dt"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-dump-dt.ps1 -InfoBasePath "C:\Bases\MyDB" -UserName "Admin" -OutputFile "C:\backup\base.dt"
 ```
 
 Dumps the **whole infobase** — configuration **plus data**, settings and users. Unlike `db-dump-cf` (configuration only), a `.dt` is a full snapshot: this is the backup / rollback point, not a metadata export.
@@ -417,7 +424,7 @@ Take a DT dump before any irreversible operation: `db-load-dt`, a CF load over a
 ### 10. Load Infobase from DT
 
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-load-dt.ps1 -InfoBasePath "C:\Bases\MyDB" -UserName "Admin" -InputFile "C:\backup\base.dt"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-load-dt.ps1 -InfoBasePath "C:\Bases\MyDB" -UserName "Admin" -InputFile "C:\backup\base.dt"
 ```
 
 > **Irreversible.** Loading a `.dt` **completely overwrites the infobase** — configuration *and* all data. Whatever is in the base now is lost. `db-update` afterwards is **not** needed: the database configuration is already in sync inside the snapshot.
@@ -443,7 +450,7 @@ If the base is busy (active sessions), the load fails: for a server base pass `-
 ### 11. Extensions in the Infobase (`db-cfe-admin`)
 
 ```powershell
-powershell.exe -NoProfile -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-cfe-admin.ps1 -Command list -InfoBasePath "C:\Bases\MyDB"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-cfe-admin.ps1 -Command list -InfoBasePath "C:\Bases\MyDB"
 ```
 
 The infobase side of extensions: what is connected, checks, connection properties, removal. Extension **sources** are [cfe-manage.md](cfe-manage.md); loading them is `db-load-xml -Extension` / `db-load-cf -Extension`, applying them `db-update -Extension`.
@@ -483,6 +490,54 @@ Return codes: 0 — success / all checks passed / dry run; 1 — error, a failed
 # Plan, then remove
 ... -Command delete -InfoBasePath "C:\Bases\MyDB" -Extension "Расш1" -DryRun
 ... -Command delete -InfoBasePath "C:\Bases\MyDB" -Extension "Расш1" -Force
+```
+
+---
+
+### 12. Isolated Infobase Snapshot in `.build/` (`db-fetch`)
+
+```powershell
+# Main configuration snapshot -> .build/snapshots/cf (connection from .dev.env or explicit flags)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-fetch.ps1 -InfoBasePath "C:\Bases\MyDB" -UserName "Admin"
+
+# Named extension snapshot with label and JSON output (for diff)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-fetch.ps1 -Extension "Доработки" -SnapshotName "before-merge" -Json
+```
+
+Dumps the infobase configuration (or extension) into an **isolated directory under `.build/snapshots/`** without touching working copy sources (`EXPORT_PATH` / `EXTENSIONS_PATH`) or Git status. Designed for safe comparison against working sources.
+
+| Extra Parameter | Description |
+|-----------------|-------------|
+| `-ProjectRoot <path>` | Project root (default: nearest parent containing `.dev.env`, `.v8-project.json` or `.git`) |
+| `-BuildDir <path>` | Isolated build root (default: `<ProjectRoot>\.build`; relative paths resolve from `-ProjectRoot`) |
+| `-SnapshotName <label>` | Optional label subdirectory: `.build/snapshots/<label>/cf` (or `cfe/<Ext>`, `cfe-all`) |
+| `-Extension <name>` | Fetch a named extension into `.build/snapshots/cfe/<name>` (never auto-filled from `.dev.env` `EXTENSION_NAME`) |
+| `-AllExtensions` | Fetch all extensions into `.build/snapshots/cfe-all` |
+| `-Objects <list>` / `-ObjectsFile <path>` | Partial snapshot of selected metadata objects (`scope: partial`) |
+| `-Incremental` | Reuse existing snapshot `ConfigDumpInfo.xml` via `db-dump-xml -Mode Changes` (falls back to full staging if absent) |
+| `-Format <format>` | `Hierarchical` (default) / `Plain`. On platform 8.5.4+ the removed key is not passed and `Plain` is refused |
+| `-Json` | Emit machine-readable JSON metadata (`snapshotDir`, `target`, `scope`, `fileCount`, `descriptorName`, `descriptorUuid`, ...) to stdout |
+
+Connection parameters (`-InfoBasePath` or `-InfoBaseServer` + `-InfoBaseRef`, `-UserName`, `-Password`) may be omitted when `.dev.env` defines `INFOBASE_PATH` / `INFOBASE_KIND` (plus optional `IB_USER` / `IB_PASSWORD`); explicit flags always override `.dev.env`.
+
+#### Layout, Isolation and `.gitignore`
+
+- **Default paths:**
+  - Main configuration: `.build/snapshots/cf`
+  - Single extension: `.build/snapshots/cfe/<Extension>`
+  - All extensions: `.build/snapshots/cfe-all`
+- **Atomic staging:** full/partial snapshots dump into `.build/.staging-<id>` via sibling `db-dump-xml.ps1` and swap atomically into the target directory (using `WindowsFs.ps1` lock retries/diagnostics), so deleted objects never linger as stale files and a failed dump leaves any previous snapshot intact. If removing the replaced `.old-*` backup hits a lock after the new snapshot is already published, `db-fetch` still writes metadata and exits 0 with a warning (stdout / JSON `warnings`).
+- **Pure XML tree:** metadata sidecars (`.build/snapshot-meta.json` and `<snapshotDir>.meta.json`) are written **outside** the XML dump root so `diff` and `dump-validate` see a clean Configurator dump. Passwords are never stored in metadata.
+- **Working-copy guard:** refuses if `-BuildDir` or the target snapshot overlaps `EXPORT_PATH`, `EXTENSIONS_PATH`, `.v8-project.json` `configSrc`, the file infobase directory, `.git`, or a symlink/junction.
+- **Git hygiene:** `db-fetch.ps1` writes `.build/.gitignore` (`*`) automatically. Keep `.build/` in the project's root `.gitignore` as well:
+
+```gitignore
+# 1C local settings, schemas, build artifacts and isolated IB snapshots
+.dev.env
+.v8-xsd/
+.build/
+build/
+release/
 ```
 
 ---
@@ -529,15 +584,15 @@ Within a database update, continue with the applicable checks and `db-update`. I
 1. **Log after every attempt, success or not.** Exit code 0 does not prove success — the platform writes errors like `Неверное свойство объекта метаданных`, `Неизвестное имя типа`, `Ошибка при обновлении конфигурации базы данных` to the log while formally exiting clean. The scripts already close part of that gap: every Designer launch passes `/DumpResult` and turns a non-zero (or missing) batch result into a non-zero script exit, `db-update` fails on known failure lines in its log, and `db-load-xml` / `db-load-git` print them as a warning (exit 1 with `-StrictLog`). Still read the log output the script shows. A diagnostic line = failed attempt — but classify the platform's **success phrases first** (`Ошибок не обнаружено`, `Предупреждений: 0` contain the same word stems), otherwise a clean run reads as a failure. Order and pattern list — `.cursor/rules/designer-batch-checks.mdc → The success-phrase trap`.
 2. **Terminate a hung / failed Configurator before retrying.** A dead-but-alive Designer process holds the configuration lock, and every next attempt fails with `База данных заблокирована`. Kill only the process this run started (by PID with a timeout); never blanket-kill all `1cv8` processes — the user's own Designer / client sessions may be among them. A lock that survives your process's death is foreign — report it, do not kill further.
 3. **Fix before retry.** Re-running against unchanged sources is forbidden. Fix the logged cause first (source XML/BSL — through this skill's tools plus `verify_xml` / `syntaxcheck`; parameters — in `.dev.env` / flags). After a failed **load**, restart from the load step, not from `db-update` — the half-loaded state is not trustworthy.
-4. **Budget: 3 full attempts.** Then stop and report the last log fragment, the fixes applied between attempts, and the remaining error. A failed update is never reported as done.
+4. **Budget per pass.** Allow one initial attempt and up to `FIX_MAX_RETRIES` retries after a fix. On exhaustion, stop and report the last log fragment, the fixes applied between attempts, and the remaining error. A failed update is never reported as done.
 
 ### Important
 
 - **DO NOT READ the scripts — just RUN them**
 - Before an irreversible operation (`db-load-dt`, a CF load over an existing base, a risky `db-update`, a platform upgrade) — offer `db-dump-dt` as the rollback point
-- After any load operation, suggest running `db-update` (exception: `db-load-dt` — the snapshot is already in sync)
+- Follow the requested load or update workflow above. Skip a second `db-update` after a successful `-UpdateDB` or a `db-load-dt` restore.
 - Check logs after execution and show results to user — following the retry discipline above on any failure
 
 ---
 
-Scripts vendored from Nikolay-Shirokov/cc-1c-skills; sync history — `docs/CHANGELOG.md`.
+Scripts vendored from Nikolay-Shirokov/cc-1c-skills (plus local `install-files-update.ps1` and `db-fetch.ps1`); sync history — `docs/CHANGELOG.md`.

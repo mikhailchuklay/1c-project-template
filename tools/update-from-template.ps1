@@ -348,6 +348,43 @@ Write-Step "Sync .cursor/commands"
 $c = Copy-TreeSync -SourceDir (Join-Path $cache '.cursor\commands') -DestDir (Join-Path $ProjectRoot '.cursor\commands')
 Write-Host ("  commands: +{0} ~{1} skip {2}" -f $c.Added, $c.Updated, $c.Skipped)
 
+# Cursor hooks. The template scripts live in their own directory .cursor/hooks/1c-rules, so project files in
+# .cursor/hooks are never touched. A project has a single .cursor/hooks.json, so it is overwritten only when every
+# entry calls a template script; with the project's own entries (or none) it belongs to the project and is kept.
+function Get-HookCommands([string]$Path) {
+    $text = [IO.File]::ReadAllText($Path)
+    return @([regex]::Matches($text, '"command"\s*:\s*("(?:[^"\\]|\\.)*")') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+}
+
+function Test-HooksJsonTemplateOwned([string]$Path) {
+    $commands = @(Get-HookCommands $Path)
+    if ($commands.Count -eq 0) { return $false }
+    if ([IO.File]::ReadAllText($Path) -match '"prompt"\s*:') { return $false }
+    return @($commands | Where-Object { $_ -cnotmatch '^"node \.cursor/hooks/1c-rules/[a-z.-]+( [a-z-]+)?"$' }).Count -eq 0
+}
+
+Write-Step "Sync .cursor/hooks.json and .cursor/hooks/1c-rules"
+$hooksSrc = Join-Path $cache '.cursor\hooks.json'
+$hooksDst = Join-Path $ProjectRoot '.cursor\hooks.json'
+if (-not (Test-Path $hooksSrc)) {
+    Write-Host "  no hooks in the template - skipped"
+} else {
+    $h = Copy-TreeSync -SourceDir (Join-Path $cache '.cursor\hooks\1c-rules') -DestDir (Join-Path $ProjectRoot '.cursor\hooks\1c-rules')
+    Write-Host ("  hooks: +{0} ~{1} skip {2}" -f $h.Added, $h.Updated, $h.Skipped)
+    if (-not (Test-Path $hooksDst) -or (Test-HooksJsonTemplateOwned $hooksDst)) {
+        Copy-FileSync -SourceFile $hooksSrc -DestFile $hooksDst -Label '.cursor/hooks.json'
+    } else {
+        $script:ReportLines.Add('skip .cursor/hooks.json local-differs')
+        $projectCommands = @(Get-HookCommands $hooksDst)
+        $missingHooks = @(Get-HookCommands $hooksSrc | Where-Object { $projectCommands -notcontains $_ })
+        if ($missingHooks.Count -gt 0) {
+            Write-Warning ".cursor/hooks.json has the project's own hooks - kept. To use the template hooks add their entries manually (template: $hooksSrc)"
+        } else {
+            Write-Host "  .cursor/hooks.json has the project's own hooks and the template entries - kept"
+        }
+    }
+}
+
 if (-not $SkipAgentsMd) {
     Write-Step "Sync AGENTS.md"
     Copy-FileSync -SourceFile (Join-Path $cache 'AGENTS.md') -DestFile (Join-Path $ProjectRoot 'AGENTS.md') -Label 'AGENTS.md'
@@ -536,7 +573,8 @@ Write-Step "Done (template @$commit)"
 Write-Host @"
 
 Preserved (not overwritten):
-  .dev.env, memory.md, USER-RULES.md, .cursor/mcp.json, src/, build/, openspec/specs, openspec/changes
+  .dev.env, memory.md, USER-RULES.md, .cursor/mcp.json, src/, build/, openspec/specs, openspec/changes,
+  .cursor/hooks.json with the project's own hooks, other files in .cursor/hooks
 
 Next:
   1. Diff AGENTS.md / .dev.env.example / .gitattributes if you had local edits.

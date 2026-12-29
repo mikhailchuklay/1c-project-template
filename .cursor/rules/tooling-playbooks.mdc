@@ -1,5 +1,5 @@
 ---
-description: "Per-task MCP tool playbooks — code writing, review, architecture, error fixing, performance, safe refactoring with impact analysis, metadata XML, forms, integrations. Load for code / review / debug / refactor / performance / metadata work."
+description: "Per-task MCP playbooks — coding, review, architecture, debugging, performance, refactoring, metadata XML, forms, integrations. Load for full-cycle 1C work."
 alwaysApply: false
 ---
 
@@ -15,7 +15,7 @@ Use the smallest set that closes the real context gaps; do not promote a task to
 
 | Task shape | Required before edit | Required after edit |
 |---|---|---|
-| **Quick-fix BSL** | The target module / procedure and any directly referenced helper needed to understand the change | The validator chain of the active `VERIFICATION_DEPTH` on the touched module (default `standard`: `syntaxcheck` → `check_1c_code`; `verification-policy.md → Verification depth levels`) |
+| **Quick-fix BSL** | `recall` (`project-memory.md`, first eligible reader); the target module / procedure and any directly referenced helper needed to understand the change | The validator chain of the active `VERIFICATION_DEPTH` on the touched module (default `standard`: `syntaxcheck` → `check_1c_code`; `verification-policy.md → Verification depth levels`) |
 | **Full-cycle BSL** | Common preamble below; `search_code` / `codesearch` for local patterns; `get_object_dossier` / `metadatasearch` when metadata shape affects the code; platform / БСП / ITS docs only when a versioned API or standard matters | The validator chain; impact analysis when public surface or metadata usage changed (`verification-gates.md → Gate 4`) |
 | **Metadata XML / forms** | Similar object / form examples, metadata lookup, `get_xsd_schema`; **the mutation goes through the `1c-metadata-manage` skill** (hard gate, `AGENTS.md → Skills and Subagents`) | `verify_xml`; the skill's validation / form compilation |
 | **Integrations / platform APIs** | Existing integrations, templates, relevant БСП APIs, platform docs for exact API names and version availability, security requirements | The validator chain; ITS check when relying on an ITS standard |
@@ -37,16 +37,18 @@ Load `.cursor/rules/coding-standards.mdc` first; forms — `forms.md`; non-trivi
 2. `search_code` → `codesearch` — existing patterns in the configuration; `search_function` — an existing routine to reuse; `get_module_structure` — the module you will edit.
 3. `metadatasearch` / `get_metadata_details` — attribute names and types; `bsl_scope_members` — members of a context.
 4. `docinfo` (exact name) / `docsearch` (by description) — built-in functions; `ssl_search` — reusable БСП functions.
-5. Validator chain; then `vcvalidatequery` (`1c-data-mcp`, if exposed) for every new / non-trivial query string, especially after AI generation.
+5. Validator chain; then `vcvalidatequery` (`1c-data-mcp`, when exposed and on a dev / test IB — never on `INFOBASE_ROLE=prod`, `verification-gates.md → Gate 3a`) for every new / non-trivial query string, especially after AI generation.
 
 ## Code Review
+
+For a review of BSL or a data composition schema (СКД) dataset query, use the two passes in `.cursor/rules/review-bsl-dcs.mdc`. Select the checks below for the artifact under review.
 
 1. `search_code` → `codesearch` — pattern compliance.
 2. `trace_impact` → `graph_dependencies` — object-level impact; `trace_call_chain` → `get_method_call_hierarchy` — callers / callees.
 3. `metadatasearch` / `get_metadata_details` — metadata usage; `docinfo` / `docsearch` — method existence.
-4. Validator chain (`syntaxcheck` first — never feed syntax-broken code to the AI reviewers).
-5. `its_help` → `fetch_its` — ITS standards cross-check.
-6. *Project overlay:* `v8std_explain_snippet` / `v8std_explain_diagnostics` (`v8std`, if exposed) — map suspect code or linter codes to standard ids, then `v8std_get_page`; ITS (`its_help` → `fetch_its`) stays authoritative when compliance is disputed.
+4. For BSL, run the validator chain (`syntaxcheck` first — never feed syntax-broken code to the AI reviewers).
+5. `standards(...)` / `v8std_*` — ITS standards cross-check.
+6. *Project overlay:* `v8std_explain_snippet` / `v8std_explain_diagnostics` (`v8std`, if exposed) — map suspect code or linter codes to standard ids, then `v8std_get_page` for the text of the standard.
 
 ## Architecture Design
 
@@ -73,7 +75,7 @@ Method — `standards(name="systematic-debugging")` (`DEBUG_FAST_PATH` for direc
 0. If the slow artifact is or contains a query — `query-design.md` and `.cursor/skills/1c-metadata-manage/docs/query-optimization.md → Mandatory Optimization Checklist`, item by item, even when no MCP server is exposed.
 1. `search_code` (`semantic`: «медленный запрос», «цикл по выборке») → `codesearch` — slow patterns; `trace_call_chain` → `get_method_call_hierarchy` — hot chains; `trace_impact` (`relationship_types=["CALLS"]`) → `graph_dependencies` — cascades.
 2. `metadatasearch` / `get_metadata_details` — indexes and structure; establish the baseline result and measured bottleneck. If diagnosis needs `check_1c_code`, first obtain syntax evidence for that same state.
-3. Reuse the common preamble's `templatesearch` result as the base when it fits; search again only for a newly identified gap. `its_help` → `fetch_its` — applicable ITS performance standards **before** choosing the rewrite. Confirm the candidate preserves row multiplicity, values and other required behaviour.
+3. Reuse the common preamble's `templatesearch` result as the base when it fits; search again only for a newly identified gap. `standards(...)` / `v8std_*` — applicable ITS performance standards **before** choosing the rewrite. Confirm the candidate preserves row multiplicity, values and other required behaviour.
 4. Adapt the matching template, or use `rewrite_1c_code` (`goal: optimize`) when no fitting template exists — a draft. Run the validator chain after the edit.
 5. `vcvalidatequery` → bounded read-only `vcexecutequery` (`1c-data-mcp`, test or copy IB) — compare results with the baseline, including duplicates and overlapping conditions, then compare performance. Parsing alone proves neither metadata resolution nor result equivalence (`verification-gates.md → Gate 3a`).
 
@@ -89,11 +91,13 @@ Method — `standards(name="systematic-debugging")` (`DEBUG_FAST_PATH` for direc
 4. `search_code` → `codesearch` — every related code pattern; after the refactor `search_code` (`detail_level="L3"`, high `top_k`) → `codesearch` — no old references remain.
 5. The closing gate from `verification-gates.md` once, reusing fresh Stage 3 evidence. A refactor large enough for the subagent pipeline — `subagent-pipeline.md → Stage 3` (`1c-refactoring`).
 
+For an export moving between common modules, use the move plan in `.cursor/skills/1c-impact/SKILL.md` before editing. Reconcile the final diff with its call sites.
+
 ## New Metadata Object / BSP Integration
 
 Load **`1commerce-bsp-integration-checklists.mdc`** before writing code when creating a new `Документ.*` (or similar registrable object) or wiring БСП hooks: print, input-based-on, form blocking, date prohibition, versioning.
 
-1. **1commerce-bsp-integration-checklists.mdc** — run the relevant checklist section; resolve each item via `ssl_search` → optional `its_help` → runtime `search_metadata` / `codesearch`.
+1. **1commerce-bsp-integration-checklists.mdc** — run the relevant checklist section; resolve each item via `ssl_search` → optional `v8std_search` → runtime `search_metadata` / `codesearch`.
 2. **get_object_dossier** — passport of a similar existing object as a local pattern.
 3. **templatesearch** / **search_code** → **codesearch** — mirror wiring from a sibling object in the configuration.
 4. **ssl_search** — canonical БСП API for each hook not covered by local patterns.
@@ -122,12 +126,12 @@ Domain rules — `integrations-add.md`.
 1. `ssl_search` — ready-made БСП subsystems («Интернет-поддержка пользователей», «Обмен данными», «Получение файлов из Интернета», «Цифровая подпись»); `templatesearch` — integration templates.
 2. `search_code` (`semantic`: «HTTP запрос», «отправка JSON», «парсинг ответа») → `codesearch` — existing integrations; `search_function` + `get_module_structure` — the integration common module (`*HTTPClient`, `*Integration`, `*Exchange`).
 3. `docinfo` — platform types by exact name (`HTTPСоединение`, `HTTPЗапрос`, `ЧтениеJSON`, `ЗаписьJSON`, `ЗаписьXML`, `ЧтениеXML`); `docsearch` when the name is unknown; `get_xsd_schema` + `verify_xml` for an XML contract with a known XSD.
-4. `its_help` → `fetch_its` — long-running operations, secure password storage, asynchronous external components.
+4. `standards(...)` / `v8std_*` — long-running operations, secure password storage, asynchronous external components.
 5. Validator chain.
 
 ## Documentation
 
-`codesearch` — code to document; `metadatasearch` / `get_metadata_details` — structure; `get_module_structure` — routine list; `docinfo` / `docsearch` — platform documentation; `helpsearch` — existing help articles; `its_help` → `fetch_its` — methodological articles; `search_1c_documentation` — version-specific platform docs.
+`codesearch` — code to document; `metadatasearch` / `get_metadata_details` — structure; `get_module_structure` — routine list; `docinfo` / `docsearch` — platform documentation; `helpsearch` — existing help articles; `standards(...)` / `v8std_*` — methodological articles; `search_1c_documentation` — version-specific platform docs.
 
 ## Comparing Platform Versions
 

@@ -43,7 +43,7 @@ Finding coordinates: open the raw capture and read the field positions from it; 
 
 ## Procedure
 
-1. **Plan the steps** from the instruction text: one action — one screenshot; numbers on the image equal step numbers in the text.
+1. **Plan the steps** from the instruction text (no text yet → write it by `1c-analyst-manual`, which also checks captions and roles): one action — one screenshot; numbers on the image equal step numbers in the text.
 2. **Prepare the screen**: test infobase, test data, window size fixed for the whole set (resize once with `xdotool windowsize`), no unrelated windows or notifications.
 3. **Capture** each step after the form has finished drawing (`--delay`); keep raw captures outside the repository (`/tmp` or the task's work directory).
 4. **Annotate**: blur first, then frames and arrows, then crop to the part the reader needs.

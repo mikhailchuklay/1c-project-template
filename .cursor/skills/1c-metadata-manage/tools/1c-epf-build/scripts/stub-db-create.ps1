@@ -1,9 +1,10 @@
-﻿# stub-db-create v1.17 — Create temp 1C infobase with metadata stubs for EPF/ERF build
+﻿# stub-db-create v1.23 — Create temp 1C infobase with metadata stubs for EPF/ERF build
 # Source: https://github.com/Nikolay-Shirokov/cc-1c-skills
 # Local (1c-rules): .dev.env PLATFORM_ARGS / IBCMD_ARGS before v8args / ibcmdargs; /ConfigurationRepositoryP
 #   is masked like /P; /DumpResult on the Designer launches (load, update); common forms named by
 #   DefaultForm / DefaultSettingsForm / DefaultVariantForm (CommonForm.X) get empty managed stubs
-#   (Local fix 2026-10-07).
+#   (Local fix 2026-10-07). Common pictures named by forms (CommonPicture.X) get empty stubs; the
+#   stub takes the format version of the sources (Local fix 2026-12-18).
 param(
 	[Parameter(Mandatory)]
 	[string]$SourceDir,
@@ -45,6 +46,18 @@ function ConvertTo-CleanPath {
     if ($v.Length -ge 2 -and $v[0] -eq $v[-1] -and ($v[0] -eq '"' -or $v[0] -eq "'")) {
         $v = $v.Substring(1, $v.Length - 2).Trim()
     }
+    if ($ParamName -in @('-InfoBasePath', 'INFOBASE_PATH', '-TempBasePath') -and $v -match '^(?i)File\s*=') {
+        # Accept a bare File="..." / File=...; connection string (including ';' inside quotes);
+        # reject compound strings carrying extra keys (Locale=, Usr=, ...) so nothing is silently dropped.
+        if ($v -match '^(?i)File\s*=\s*"([^"]+)"\s*;?$') {
+            $v = $Matches[1].Trim()
+        } elseif ($v -match '^(?i)File\s*=\s*([^;"'']+)\s*;?$') {
+            $v = $Matches[1].Trim()
+        } else {
+            Write-Host "Error: $ParamName expects a file infobase directory path (or bare File=`"...`"), not a compound connection string: $Value" -ForegroundColor Red
+            exit 1
+        }
+    }
     # «C:x» — от текущего каталога диска C, своего у каждого процесса: смысл не угадать, почти
     # всегда это опечатка в «C:\x». Отказ с подсказкой, а не путь «где-то» у платформы.
     if ($v -match '^[A-Za-z]:(?![\\/])') {
@@ -52,7 +65,7 @@ function ConvertTo-CleanPath {
         Write-Host "Error: $ParamName is relative to the current directory of drive $drive ($Value) - use $drive\$($v.Substring(2)) or a path without a drive" -ForegroundColor Red
         exit 1
     }
-    if ($v.Length -gt 3 -and ($v[-1] -eq '\' -or $v[-1] -eq '/')) { $v = $v.Substring(0, $v.Length - 1) }
+    while ($v.Length -gt 3 -and ($v[-1] -eq '\' -or $v[-1] -eq '/')) { $v = $v.Substring(0, $v.Length - 1) }
     if ($v.Contains('"')) {
         Write-Host "Error: $ParamName contains a quote character: $Value" -ForegroundColor Red
         exit 1
@@ -63,7 +76,25 @@ function ConvertTo-CleanPath {
 $SourceDir = ConvertTo-CleanPath $SourceDir '-SourceDir'
 $V8Path = ConvertTo-CleanPath $V8Path '-V8Path'
 $TempBasePath = ConvertTo-CleanPath $TempBasePath '-TempBasePath'
+$EmbedSourceFile = ConvertTo-CleanPath $EmbedSourceFile '-EmbedSourceFile'
 $ConfigSrc = ConvertTo-CleanPath $ConfigSrc '-ConfigSrc'
+
+function Resolve-StubAbsPath {
+    param([string]$Path)
+    if (-not $Path) { return $Path }
+    if ($Path -notmatch '^([A-Za-z]:[\\/]|[\\/]{2})') {
+        $cwd = (Get-Location).ProviderPath
+        $joined = if ($Path -match '^[\\/]') { [System.IO.Path]::GetPathRoot($cwd).TrimEnd('\', '/') + $Path }
+            else { [System.IO.Path]::Combine($cwd, $Path) }
+        $Path = [System.IO.Path]::GetFullPath($joined)
+    }
+    while ($Path.Length -gt 3 -and ($Path[-1] -eq '\' -or $Path[-1] -eq '/')) { $Path = $Path.Substring(0, $Path.Length - 1) }
+    return $Path
+}
+$SourceDir = Resolve-StubAbsPath $SourceDir
+$TempBasePath = Resolve-StubAbsPath $TempBasePath
+$EmbedSourceFile = Resolve-StubAbsPath $EmbedSourceFile
+$ConfigSrc = Resolve-StubAbsPath $ConfigSrc
 
 # --- Additional platform arguments ---
 $script:V8OwnedKeys = @(
@@ -109,7 +140,7 @@ function Get-ProjectExtraArgs {
     param([string]$Name)
     # 1c-rules: .dev.env wins over .v8-project.json (single source of truth).
     $__devEnvHelper = Join-Path $PSScriptRoot '../../_common/DevEnv.ps1'
-    if (Test-Path $__devEnvHelper) {
+    if (Test-Path -LiteralPath $__devEnvHelper) {
         . $__devEnvHelper
         $__devEnvKey = if ($Name -eq 'ibcmdargs') { 'IBCMD_ARGS' } else { 'PLATFORM_ARGS' }
         $__devEnvArgs = @(Get-1CDevEnvArgs $__devEnvKey)
@@ -118,9 +149,9 @@ function Get-ProjectExtraArgs {
     $dir = (Get-Location).ProviderPath
     while ($dir) {
         $pf = Join-Path $dir ".v8-project.json"
-        if (Test-Path $pf) {
+        if (Test-Path -LiteralPath $pf) {
             try {
-                $j = Get-Content $pf -Raw -Encoding UTF8 | ConvertFrom-Json
+                $j = Get-Content -LiteralPath $pf -Raw -Encoding UTF8 | ConvertFrom-Json
                 if ($j.$Name) { return @($j.$Name | ForEach-Object { [string]$_ }) }
             } catch {}
             return @()
@@ -130,6 +161,17 @@ function Get-ProjectExtraArgs {
         $dir = $parent
     }
     return @()
+}
+
+function ConvertTo-QuotedIfNeeded {
+    # Extra arguments come from the caller unquoted; the 1cv8 command line is joined
+    # verbatim, so a token with a space needs quotes of its own. Без кавычек платформа молча
+    # режет значение по пробелу (замер 2026-11-10: «/Out C:\a b\x.txt» пишет лог в «C:\a»).
+    param([string]$Token)
+    if ($Token -and ($Token.Contains(' ') -or $Token.Contains("`t")) -and -not $Token.Contains('"')) {
+        return '"' + $Token + '"'
+    }
+    return $Token
 }
 
 function Assert-ExtraArgs {
@@ -232,7 +274,7 @@ $typeMap = @{}  # MetadataType -> @(Name1, Name2, ...)
 $srcRootVersion = ""
 $srcAnyVersion = ""
 
-$xmlFiles = Get-ChildItem -Path $SourceDir -Filter "*.xml" -Recurse -File
+$xmlFiles = Get-ChildItem -LiteralPath $SourceDir -Filter "*.xml" -Recurse -File
 foreach ($f in $xmlFiles) {
 	$content = [System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)
 
@@ -322,6 +364,15 @@ foreach ($f in $xmlFiles) {
 		if (-not $typeMap.ContainsKey("CommonForm")) { $typeMap["CommonForm"] = @{} }
 		$typeMap["CommonForm"][$m.Groups[1].Value] = $true
 	}
+
+	# Common pictures named by the forms (<xr:Ref>CommonPicture.Имя</xr:Ref> in a command or an item).
+	# Both loaders — the configuration one for the check copy and the external one for the build —
+	# resolve the name while reading Form.xml and answer «Исключение XDTO» without the object, so an
+	# empty common picture of the same name is enough.
+	foreach ($m in [regex]::Matches($content, '<xr:Ref>CommonPicture\.([A-Za-zЀ-ӿ\d_]+)</xr:Ref>')) {
+		if (-not $typeMap.ContainsKey("CommonPicture")) { $typeMap["CommonPicture"] = @{} }
+		$typeMap["CommonPicture"][$m.Groups[1].Value] = $true
+	}
 }
 
 # --- 1b. Scan Form.xml for register record set columns ---
@@ -389,6 +440,267 @@ foreach ($f in $xmlFiles) {
 			}
 		}
 	}
+}
+
+$stdAttrsByType = @{
+	"Catalog" = @("PredefinedDataName","Predefined","Ref","DeletionMark","IsFolder","Owner","Parent","Description","Code")
+	"Document" = @("Posted","Ref","DeletionMark","Date","Number")
+	"Enum" = @("Order","Ref")
+	"ChartOfAccounts" = @("PredefinedDataName","Predefined","Ref","DeletionMark","Description","Code","Parent","Order","Type","OffBalance")
+	"ChartOfCharacteristicTypes" = @("PredefinedDataName","Predefined","Ref","DeletionMark","Description","Code","Parent","ValueType")
+	"ChartOfCalculationTypes" = @("PredefinedDataName","Predefined","Ref","DeletionMark","Description","Code","ActionPeriodIsBasic")
+	"ExchangePlan" = @("Ref","DeletionMark","Code","Description","ThisNode","SentNo","ReceivedNo")
+	"BusinessProcess" = @("Ref","DeletionMark","Date","Number","Started","Completed","HeadTask")
+	"Task" = @("Ref","DeletionMark","Date","Number","Executed","Description","RoutePoint","BusinessProcess")
+	"InformationRegister" = @("Active","LineNumber","Recorder","Period")
+	"AccumulationRegister" = @("Active","LineNumber","Recorder","Period")
+	"AccountingRegister" = @("Active","Period","Recorder","LineNumber","Account")
+	"CalculationRegister" = @("Active","Recorder","LineNumber","RegistrationPeriod","CalculationType","ReversingEntry")
+}
+$stdAttrRu = @{
+	Ref='Ссылка'; DeletionMark='ПометкаУдаления'; Code='Код'; Description='Наименование'; IsFolder='ЭтоГруппа'
+	Predefined='Предопределенный'; PredefinedDataName='ИмяПредопределенныхДанных'; Parent='Родитель'; Owner='Владелец'
+	Number='Номер'; Date='Дата'; Posted='Проведен'; Order='Порядок'; Type='Вид'; OffBalance='Забалансовый'
+	ValueType='ТипЗначения'; ThisNode='ЭтотУзел'; SentNo='НомерОтправленного'; ReceivedNo='НомерПринятого'
+	Started='Стартован'; Completed='Завершен'; HeadTask='ВедущаяЗадача'; Executed='Выполнена'; RoutePoint='ТочкаМаршрута'
+	BusinessProcess='БизнесПроцесс'; ActionPeriodIsBasic='ПериодДействияБазовый'
+}
+$stdTabularByType = @{
+	ChartOfAccounts = @('ExtDimensionTypes','ВидыСубконто')
+	ChartOfCalculationTypes = @('BaseCalculationTypes','LeadingCalculationTypes','DisplacingCalculationTypes','БазовыеВидыРасчета','ВедущиеВидыРасчета','ВытесняющиеВидыРасчета')
+}
+
+# --- 1b2. Реквизиты объектов, на которые ссылаются пути формы ---
+# Платформа сверяет DataPath формы с метаданными, поэтому заглушке нужны реквизиты, к которым
+# форма обращается. Настоящие типы не нужны (замер 8.3.24): листу подходит строка при любом виде
+# поля. Промежуточному звену пути строка не подходит, ему нужен ссылочный тип — на справочник-пустышку.
+$formPathKinds = 'Catalog|Document|ChartOfAccounts|ChartOfCharacteristicTypes|ChartOfCalculationTypes|ExchangePlan|BusinessProcess|Task'
+$tsMark = '*ts'   # метка узла-табличной части: в имени реквизита такого символа быть не может
+$objectPaths = [ordered]@{}   # "Вид.Имя" -> дерево путей
+
+function Get-PathNode($node, [string]$name) {
+	if (-not $node.Contains($name)) { $node[$name] = [ordered]@{} }
+	return $node[$name]
+}
+
+function Get-ConfigTypeKeys($TypeTexts) {
+	$keys = @()
+	foreach ($tx in $TypeTexts) {
+		$tm = [regex]::Match([string]$tx, "^(?:cfg:|d\dp1:)($formPathKinds)(?:Object|Ref)\.(\w+)$")
+		if ($tm.Success) { $keys += "$($tm.Groups[1].Value).$($tm.Groups[2].Value)" }
+	}
+	return ,$keys
+}
+
+# Реквизиты самой обработки/отчёта: путь Объект.Контрагент.ИНН идёт через её реквизит ссылочного типа
+$ownMembers = @{}   # имя объекта -> @{ "Реквизит" | "ТЧ.Колонка" -> ключи объектов }
+foreach ($f in $xmlFiles) {
+	if ($f.Name -eq "Form.xml") { continue }
+	$content = [System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)
+	if ($content -notmatch '<(ExternalDataProcessor|ExternalReport)[ >]') { continue }
+	try { $xml = New-Object System.Xml.XmlDocument; $xml.LoadXml($content) } catch { continue }
+	$nsMgr = New-Object System.Xml.XmlNamespaceManager($xml.NameTable)
+	$nsMgr.AddNamespace("m", "http://v8.1c.ru/8.3/MDClasses")
+	$nsMgr.AddNamespace("v8", "http://v8.1c.ru/8.1/data/core")
+	$own = $xml.SelectSingleNode("/m:MetaDataObject/*", $nsMgr)
+	if (-not $own) { continue }
+	$members = @{}
+	foreach ($a in $own.SelectNodes("m:ChildObjects/m:Attribute", $nsMgr)) {
+		$keys = Get-ConfigTypeKeys @($a.SelectNodes("m:Properties/m:Type/v8:Type", $nsMgr) | ForEach-Object { $_.InnerText })
+		if ($keys.Count -gt 0) { $members[$a.SelectSingleNode("m:Properties/m:Name", $nsMgr).InnerText] = $keys }
+	}
+	foreach ($ts in $own.SelectNodes("m:ChildObjects/m:TabularSection", $nsMgr)) {
+		$tsName = $ts.SelectSingleNode("m:Properties/m:Name", $nsMgr).InnerText
+		foreach ($a in $ts.SelectNodes("m:ChildObjects/m:Attribute", $nsMgr)) {
+			$keys = Get-ConfigTypeKeys @($a.SelectNodes("m:Properties/m:Type/v8:Type", $nsMgr) | ForEach-Object { $_.InnerText })
+			if ($keys.Count -gt 0) { $members["$tsName.$($a.SelectSingleNode('m:Properties/m:Name', $nsMgr).InnerText)"] = $keys }
+		}
+	}
+	$ownMembers[$own.SelectSingleNode("m:Properties/m:Name", $nsMgr).InnerText] = $members
+}
+
+foreach ($f in $xmlFiles) {
+	if ($f.Name -ne "Form.xml") { continue }
+	$content = [System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)
+	if ($content -notmatch '<Attributes>') { continue }
+	try {
+		$xml = New-Object System.Xml.XmlDocument
+		$xml.LoadXml($content)
+	} catch { continue }
+	$nsMgr = New-Object System.Xml.XmlNamespaceManager($xml.NameTable)
+	$nsMgr.AddNamespace("v8", "http://v8.1c.ru/8.1/data/core")
+	$nsMgr.AddNamespace("f", "http://v8.1c.ru/8.3/xcf/logform")
+
+	# Начало пути ("Реквизит", "Объект.Контрагент", "Таблица.Колонка") -> куда ведёт: объект,
+	# или регистр
+	$roots = @{}
+	$addRoot = {
+		param([string]$Prefix, [string]$Key, [bool]$IsRegister)
+		if (-not $roots.ContainsKey($Prefix)) { $roots[$Prefix] = @() }
+		$roots[$Prefix] += @{ key = $Key; register = $IsRegister }
+	}
+	foreach ($attrNode in $xml.SelectNodes("//f:Attributes/f:Attribute", $nsMgr)) {
+		$attrName = $attrNode.GetAttribute("name")
+		$typeTexts = @($attrNode.SelectNodes("f:Type/v8:Type", $nsMgr) | ForEach-Object { $_.InnerText })
+		foreach ($k in (Get-ConfigTypeKeys $typeTexts)) { & $addRoot $attrName $k $false }
+		foreach ($tx in $typeTexts) {
+			$tm = [regex]::Match($tx, '(?:External)?(?:DataProcessor|Report)Object\.(\w+)$')
+			if ($tm.Success -and $ownMembers.ContainsKey($tm.Groups[1].Value)) {
+				$members = $ownMembers[$tm.Groups[1].Value]
+				foreach ($mn in $members.Keys) { foreach ($k in $members[$mn]) { & $addRoot "$attrName.$mn" $k $false } }
+			}
+		}
+		foreach ($col in $attrNode.SelectNodes("f:Columns/f:Column", $nsMgr)) {
+			$colTypes = @($col.SelectNodes("f:Type/v8:Type", $nsMgr) | ForEach-Object { $_.InnerText })
+			foreach ($k in (Get-ConfigTypeKeys $colTypes)) { & $addRoot "$attrName.$($col.GetAttribute('name'))" $k $false }
+		}
+		# Основная таблица динамического списка должна существовать, поля списка — её реквизиты
+		$mt = $attrNode.SelectSingleNode("f:Settings/f:MainTable", $nsMgr)
+		if ($mt) {
+			$tm = [regex]::Match($mt.InnerText, "^($formPathKinds)\.(\w+)$")
+			$rm = [regex]::Match($mt.InnerText, '^(InformationRegister|AccumulationRegister|AccountingRegister|CalculationRegister)\.(\w+)$')
+			if ($tm.Success) {
+				$k = "$($tm.Groups[1].Value).$($tm.Groups[2].Value)"
+				& $addRoot $attrName $k $false
+			} elseif ($rm.Success) {
+				$k = "$($rm.Groups[1].Value).$($rm.Groups[2].Value)"
+				if (-not $typeMap.ContainsKey($rm.Groups[1].Value)) { $typeMap[$rm.Groups[1].Value] = @{} }
+				$typeMap[$rm.Groups[1].Value][$rm.Groups[2].Value] = $true
+				if (-not $registerColumns.ContainsKey($k)) { $registerColumns[$k] = @{} }
+				& $addRoot $attrName $k $true
+			}
+		}
+	}
+	if ($roots.Count -eq 0) { continue }
+	foreach ($p in $roots.Keys) { foreach ($e in $roots[$p]) { if (-not $e.register -and -not $objectPaths.Contains($e.key)) { $objectPaths[$e.key] = [ordered]@{} } } }
+
+	foreach ($m in [regex]::Matches($content, '<(?:\w+:)?\w*DataPath>([^<]+)<')) {
+		$segs = @($m.Groups[1].Value.Replace('~', '').Split('.'))
+		if (@($segs | Where-Object { $_ -notmatch '^\w+$' }).Count -gt 0) { continue }
+		# Самое длинное начало пути: остаток — реквизиты того объекта, куда оно ведёт
+		for ($n = [Math]::Min($segs.Count - 1, 3); $n -ge 1; $n--) {
+			$prefix = $segs[0..($n - 1)] -join '.'
+			if (-not $roots.ContainsKey($prefix)) { continue }
+			foreach ($e in $roots[$prefix]) {
+				if ($e.register) {
+					if ($segs[$n] -notin $stdRegCols) { $registerColumns[$e.key][$segs[$n]] = $true }
+					continue
+				}
+				$node = $objectPaths[$e.key]
+				foreach ($s in $segs[$n..($segs.Count - 1)]) { $node = Get-PathNode $node $s }
+			}
+			break
+		}
+	}
+	# Таблица на <корень>.<имя> — табличная часть; иная вложенность — реквизит-ссылка
+	foreach ($tb in $xml.SelectNodes("//f:Table/f:DataPath", $nsMgr)) {
+		$segs = @($tb.InnerText.Replace('~', '').Split('.'))
+		if ($segs.Count -lt 2) { continue }
+		$prefix = $segs[0..($segs.Count - 2)] -join '.'
+		if (-not $roots.ContainsKey($prefix)) { continue }
+		foreach ($e in $roots[$prefix]) {
+			if (-not $e.register) { (Get-PathNode $objectPaths[$e.key] $segs[-1])[$tsMark] = $true }
+		}
+	}
+}
+
+function Get-StubCatalogName([string]$Seed) {
+	$md5 = [System.Security.Cryptography.MD5]::Create()
+	$hash = $md5.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($Seed))
+	return "Заглушка_" + (-join ($hash[0..3] | ForEach-Object { $_.ToString("x2") }))
+}
+
+function Get-OrAddCatalog([string]$Name) {
+	if (-not $typeMap.ContainsKey("Catalog")) { $typeMap["Catalog"] = @{} }
+	$typeMap["Catalog"][$Name] = $true
+}
+
+function Merge-PathTree($target, $source) {
+	foreach ($k in @($source.Keys)) {
+		if ($k -eq $tsMark) { $target[$tsMark] = $true; continue }
+		Merge-PathTree (Get-PathNode $target $k) $source[$k]
+	}
+}
+
+# Тип звена: лист — строка, иначе ссылка на пустышку со своим деревом
+function Resolve-MemberType([string]$OwnerKey, [string]$Member, $Node) {
+	$real = @($Node.Keys | Where-Object { $_ -ne $tsMark })
+	if ($real.Count -eq 0) { return "xs:string" }
+	$dummy = Get-StubCatalogName "$OwnerKey.$Member"
+	Get-OrAddCatalog $dummy
+	Add-ObjectChildren "Catalog.$dummy" $Node
+	return "cfg:CatalogRef.$dummy"
+}
+
+$objectChildren = @{}   # "Вид.Имя" -> @{ attrs; tabular; hierarchical; owner }
+
+function Add-ObjectChildren([string]$Key, $Tree) {
+	$kind = $Key.Substring(0, $Key.IndexOf('.'))
+	$std = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+	foreach ($a in $stdAttrsByType[$kind]) {
+		[void]$std.Add($a)
+		if ($stdAttrRu.ContainsKey($a)) { [void]$std.Add($stdAttrRu[$a]) }
+	}
+	foreach ($a in @($stdTabularByType[$kind])) { if ($a) { [void]$std.Add($a) } }
+	[void]$std.Add('DefaultPicture')
+	if ($kind -eq 'ChartOfCharacteristicTypes') { [void]$std.Add('IsFolder'); [void]$std.Add('ЭтоГруппа') }
+
+	# Родитель и ссылка — тот же объект: их реквизиты принадлежат ему
+	do {
+		$merged = $false
+		foreach ($selfName in @('Parent', 'Родитель', 'Ref', 'Ссылка')) {
+			if ($std.Contains($selfName) -and $Tree.Contains($selfName) -and @($Tree[$selfName].Keys).Count -gt 0) {
+				$sub = $Tree[$selfName]
+				$Tree[$selfName] = [ordered]@{}
+				Merge-PathTree $Tree $sub
+				$merged = $true
+			}
+		}
+	} while ($merged)
+
+	if (-not $objectChildren.ContainsKey($Key)) {
+		$objectChildren[$Key] = @{ attrs = [ordered]@{}; tabular = [ordered]@{}; hierarchical = $false; owner = $null }
+	}
+	$info = $objectChildren[$Key]
+	foreach ($name in @($Tree.Keys)) {
+		if ($name -eq $tsMark) { continue }
+		$node = $Tree[$name]
+		if ($std.Contains($name)) {
+			if ($name -in @('Parent', 'Родитель', 'IsFolder', 'ЭтоГруппа')) { $info.hierarchical = $true }
+			if ($name -in @('Owner', 'Владелец') -and $kind -eq 'Catalog') {
+				if (-not $info.owner) {
+					$info.owner = Get-StubCatalogName "$Key.Owner"
+					Get-OrAddCatalog $info.owner
+				}
+				Add-ObjectChildren "Catalog.$($info.owner)" $node
+			}
+			continue
+		}
+		if ($node.Contains($tsMark)) {
+			if (-not $info.tabular.Contains($name)) { $info.tabular[$name] = [ordered]@{} }
+			foreach ($col in @($node.Keys)) {
+				if ($col -eq $tsMark -or $col -in @('LineNumber', 'НомерСтроки', 'Ref', 'Ссылка')) { continue }
+				$info.tabular[$name][$col] = Resolve-MemberType "$Key.$name" $col $node[$col]
+			}
+		} else {
+			$info.attrs[$name] = Resolve-MemberType $Key $name $node
+		}
+	}
+}
+
+foreach ($k in @($objectPaths.Keys)) {
+	$dot = $k.IndexOf('.')
+	$kind = $k.Substring(0, $dot)
+	if (-not $typeMap.ContainsKey($kind)) { $typeMap[$kind] = @{} }
+	$typeMap[$kind][$k.Substring($dot + 1)] = $true
+	Add-ObjectChildren $k $objectPaths[$k]
+}
+
+# Бизнес-процесс без задачи платформа не загружает
+$stubTaskName = "ЗаглушкаЗадачи"
+if ($typeMap.ContainsKey("BusinessProcess") -and $typeMap["BusinessProcess"].Count -gt 0) {
+	if (-not $typeMap.ContainsKey("Task")) { $typeMap["Task"] = @{} }
+	$typeMap["Task"][$stubTaskName] = $true
 }
 
 # --- 1c. Общие модули целевой конфигурации, к которым обращается код ---
@@ -492,6 +804,28 @@ function Convert-RefTags {
 	return [regex]::Replace($Text, "(?<![\w.])$ExtTag(Object)?\.", ($CfgTag + '$1.'))
 }
 
+# Запрос динамического списка платформа сверяет по типам настоящих таблиц, и на заглушке исправная
+# форма получила бы отказ. В проверочной копии запрос заменяется запросом-константой с теми же
+# колонками: модули проверяются как обычно, а сам запрос сверит сборка на настоящей базе.
+function Convert-ManualQueryLists([string]$Text) {
+	# Ключ строки у запроса-константы — номер, и стандартной картинки у списка нет
+	foreach ($m in [regex]::Matches($Text, '(?s)<Attribute name="([^"]+)"(?:(?!</Attribute>).)*?<ManualQuery>true</ManualQuery>')) {
+		$Text = [regex]::Replace($Text, "\s*<RowPictureDataPath>~?$([regex]::Escape($m.Groups[1].Value))\.DefaultPicture</RowPictureDataPath>", '')
+	}
+	return [regex]::Replace($Text, '(?s)<Attribute name="([^"]+)"(?:(?!</Attribute>).)*?<ManualQuery>true</ManualQuery>(?:(?!</Attribute>).)*?</Attribute>', {
+		param($m)
+		$attr = [regex]::Escape($m.Groups[1].Value)
+		$columns = [ordered]@{}
+		foreach ($p in [regex]::Matches($Text, "<(?:\w+:)?\w*DataPath>~?$attr\.(\w+)")) {
+			if ($p.Groups[1].Value -ne 'DefaultPicture') { $columns[$p.Groups[1].Value] = $true }
+		}
+		$fields = if ($columns.Count -gt 0) { @($columns.Keys | ForEach-Object { "&quot;&quot; КАК $_" }) -join ', ' } else { '&quot;&quot; КАК Поле' }
+		$block = [regex]::Replace($m.Value, '(?s)<QueryText>.*?</QueryText>|<QueryText/>', "<QueryText>ВЫБРАТЬ $fields</QueryText>")
+		$block = [regex]::Replace($block, '(?s)\s*<MainTable>.*?</MainTable>|\s*<KeyFields>.*?</KeyFields>|\s*<KeyType>.*?</KeyType>', '')
+		return $block.Replace('</QueryText>', '</QueryText><KeyType>RowNumber</KeyType>')
+	})
+}
+
 function Add-SourceObjectToConfig {
 	param([string]$SourceXml, [string]$CfgDir)
 
@@ -540,13 +874,13 @@ function Add-SourceObjectToConfig {
 	}
 
 	$objDir = Join-Path $CfgDir $folder
-	New-Item -ItemType Directory -Path $objDir -Force | Out-Null
+	[void][System.IO.Directory]::CreateDirectory($objDir)
 	$encBom = New-Object System.Text.UTF8Encoding($true)
 	[IO.File]::WriteAllText((Join-Path $objDir "$name.xml"), $conv, $encBom)
 
 	# Содержимое объекта — как есть; в XML та же подстановка типа, .bsl копируются байт в байт.
 	$srcContent = Join-Path (Split-Path $SourceXml -Parent) $name
-	if (Test-Path $srcContent) {
+	if (Test-Path -LiteralPath $srcContent) {
 		# Длину префикса берём у РАЗРЕШЁННОГО пути, а не у переданной строки: путь может
 		# прийти с коротким именем (C:\Users\NSHIRO~1\…), а Get-ChildItem отдаёт полное — тогда
 		# отрезание по длине исходной строки оставляет в относительном пути чужие символы.
@@ -555,14 +889,15 @@ function Add-SourceObjectToConfig {
 		foreach ($f in (Get-ChildItem -LiteralPath $srcRoot -Recurse -File)) {
 			$rel = $f.FullName.Substring($srcRoot.Length).TrimStart('\', '/')
 			$dst = Join-Path $dstContent $rel
-			New-Item -ItemType Directory -Path (Split-Path $dst -Parent) -Force | Out-Null
+			[void][System.IO.Directory]::CreateDirectory((Split-Path $dst -Parent))
 			if ($f.Extension -ieq '.xml') {
 				$t = [IO.File]::ReadAllText($f.FullName, [Text.Encoding]::UTF8)
 				$t = $reGuid.Replace($t, $reissue)
 				$t = Convert-RefTags $t $extTag $cfgTag
+				if ($f.Name -eq 'Form.xml') { $t = Convert-ManualQueryLists $t }
 				[IO.File]::WriteAllText($dst, $t, $encBom)
 			} else {
-				Copy-Item -Path $f.FullName -Destination $dst -Force
+				Copy-Item -LiteralPath $f.FullName -Destination $dst -Force
 			}
 		}
 	}
@@ -575,7 +910,7 @@ function Add-SourceObjectToConfig {
 if ($needCfg) {
 	$enc = New-Object System.Text.UTF8Encoding($true)
 	$cfgDir = Join-Path $TempBasePath "cfg"
-	New-Item -ItemType Directory -Path $cfgDir -Force | Out-Null
+	[void][System.IO.Directory]::CreateDirectory($cfgDir)
 
 	$embedded = $null
 	if ($embedRequested) {
@@ -586,15 +921,16 @@ if ($needCfg) {
 		}
 	}
 
-	# Заглушке нужна САМАЯ НИЗКАЯ работающая версия, а не версия исходников: ограничение платформы
-	# одностороннее — она читает формат не новее себя. Отсюда min(версия исходников, 2.17): на 2.17+
-	# заглушка остаётся 2.17 (как было), а под исходники 2.13-2.16 опускается до их версии, иначе
-	# конфигурация не загрузится платформой, которая эти исходники и выгрузила («Неизвестная версия
-	# формата 2.17 загружаемого файла», замерено на 8.3.20).
+	# Версия заглушки — версия исходников. Платформа читает формат не новее себя, а исходники
+	# выгружены платформой, которая этот формат знает: под исходники 2.13-2.16 заглушка опускается до
+	# их версии (иначе «Неизвестная версия формата 2.17 загружаемого файла», замерено на 8.3.20), под
+	# 2.18+ поднимается до неё. Проверочная копия объекта переносится в заглушку с версией
+	# исходников, а смешанные версии внутри одной конфигурации платформа принимает не всегда (см.
+	# cf-validate, проверка 10). 2.17 — только когда версию прочитать не удалось.
 	#
 	$srcVersion = if ($srcRootVersion) { $srcRootVersion } elseif ($srcAnyVersion) { $srcAnyVersion } else { "2.17" }
 	$srcRank = Get-FormatRank $srcVersion
-	$stubFormatVersion = if ($srcRank -gt 0 -and $srcRank -lt (Get-FormatRank "2.17")) { $srcVersion } else { "2.17" }
+	$stubFormatVersion = if ($srcRank -gt 0) { $srcVersion } else { "2.17" }
 	# Режим совместимости заглушки — по той же логике. Платформа отказывается работать с
 	# конфигурацией, чей режим выше её самой («Для работы с конфигурацией необходима версия
 	# платформы не меньше, чем 8.3.24»), и тогда объекты заглушки в базу не попадают: загрузка
@@ -620,7 +956,7 @@ if ($needCfg) {
 		)
 		"ChartOfAccounts" = @(
 			@{p="ChartOfAccountsObject";c="Object"},@{p="ChartOfAccountsRef";c="Ref"},@{p="ChartOfAccountsSelection";c="Selection"},
-			@{p="ChartOfAccountsList";c="List"},@{p="ChartOfAccountsManager";c="Manager"}
+			@{p="ChartOfAccountsList";c="List"},@{p="ChartOfAccountsManager";c="Manager"},@{p="ChartOfAccountsExtDimensionTypes";c="ExtDimensionTypes"},@{p="ChartOfAccountsExtDimensionTypesRow";c="ExtDimensionTypesRow"}
 		)
 		"ChartOfCharacteristicTypes" = @(
 			@{p="ChartOfCharacteristicTypesObject";c="Object"},@{p="ChartOfCharacteristicTypesRef";c="Ref"},@{p="ChartOfCharacteristicTypesSelection";c="Selection"},
@@ -628,7 +964,7 @@ if ($needCfg) {
 		)
 		"ChartOfCalculationTypes" = @(
 			@{p="ChartOfCalculationTypesObject";c="Object"},@{p="ChartOfCalculationTypesRef";c="Ref"},@{p="ChartOfCalculationTypesSelection";c="Selection"},
-			@{p="ChartOfCalculationTypesList";c="List"},@{p="ChartOfCalculationTypesManager";c="Manager"}
+			@{p="ChartOfCalculationTypesList";c="List"},@{p="ChartOfCalculationTypesManager";c="Manager"},@{p="DisplacingCalculationTypes";c="DisplacingCalculationTypes"},@{p="DisplacingCalculationTypesRow";c="DisplacingCalculationTypesRow"},@{p="BaseCalculationTypes";c="BaseCalculationTypes"},@{p="BaseCalculationTypesRow";c="BaseCalculationTypesRow"},@{p="LeadingCalculationTypes";c="LeadingCalculationTypes"},@{p="LeadingCalculationTypesRow";c="LeadingCalculationTypesRow"}
 		)
 		"ExchangePlan" = @(
 			@{p="ExchangePlanObject";c="Object"},@{p="ExchangePlanRef";c="Ref"},@{p="ExchangePlanSelection";c="Selection"},
@@ -636,7 +972,7 @@ if ($needCfg) {
 		)
 		"BusinessProcess" = @(
 			@{p="BusinessProcessObject";c="Object"},@{p="BusinessProcessRef";c="Ref"},@{p="BusinessProcessSelection";c="Selection"},
-			@{p="BusinessProcessList";c="List"},@{p="BusinessProcessManager";c="Manager"}
+			@{p="BusinessProcessList";c="List"},@{p="BusinessProcessManager";c="Manager"},@{p="BusinessProcessRoutePointRef";c="RoutePointRef"}
 		)
 		"Task" = @(
 			@{p="TaskObject";c="Object"},@{p="TaskRef";c="Ref"},@{p="TaskSelection";c="Selection"},
@@ -686,6 +1022,7 @@ if ($needCfg) {
 		"CalculationRegister"          = @{tag="CalculationRegister";dir="CalculationRegisters"}
 		"DefinedType"                  = @{tag="DefinedType";dir="DefinedTypes"}
 		"CommonForm"                   = @{tag="CommonForm";dir="CommonForms"}
+		"CommonPicture"                = @{tag="CommonPicture";dir="CommonPictures"}
 	}
 
 	# StandardAttribute boilerplate
@@ -716,21 +1053,6 @@ if ($needCfg) {
 				<xr:ChoiceParameters/>
 '@
 
-	$stdAttrsByType = @{
-		"Catalog" = @("PredefinedDataName","Predefined","Ref","DeletionMark","IsFolder","Owner","Parent","Description","Code")
-		"Document" = @("Posted","Ref","DeletionMark","Date","Number")
-		"Enum" = @("Order","Ref")
-		"ChartOfAccounts" = @("PredefinedDataName","Predefined","Ref","DeletionMark","Description","Code","Parent","Order","Type","OffBalance")
-		"ChartOfCharacteristicTypes" = @("PredefinedDataName","Predefined","Ref","DeletionMark","Description","Code","Parent","ValueType")
-		"ChartOfCalculationTypes" = @("PredefinedDataName","Predefined","Ref","DeletionMark","Description","Code","ActionPeriodIsBasic")
-		"ExchangePlan" = @("Ref","DeletionMark","Code","Description","ThisNode","SentNo","ReceivedNo")
-		"BusinessProcess" = @("Ref","DeletionMark","Date","Number","Started","Completed","HeadTask")
-		"Task" = @("Ref","DeletionMark","Date","Number","Executed","Description","RoutePoint","BusinessProcess")
-		"InformationRegister" = @("Active","LineNumber","Recorder","Period")
-		"AccumulationRegister" = @("Active","LineNumber","Recorder","Period")
-		"AccountingRegister" = @("Active","Period","Recorder","LineNumber","Account")
-		"CalculationRegister" = @("Active","Recorder","LineNumber","RegistrationPeriod","CalculationType","ReversingEntry")
-	}
 
 	function Build-StdAttrs([string]$metaType) {
 		$attrs = $stdAttrsByType[$metaType]
@@ -902,6 +1224,25 @@ if ($needCfg) {
 			New-Item -ItemType Directory -Path $cmExt -Force | Out-Null
 			[System.IO.File]::WriteAllText((Join-Path $cmExt "Module.bsl"), "", $enc)
 		}
+	}
+
+	function Build-StubAttribute([string]$Name, [string]$Type, [bool]$IsColumn) {
+		$typeXml = if ($Type -eq 'xs:string') {
+			'<v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>10</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers>'
+		} else { "<v8:Type>$Type</v8:Type>" }
+		# У колонок табличной части значения заполнения нет: бизнес-процесс такое отвергает
+		$fill = if ($IsColumn) { '' } else { '<FillFromFillingValue>false</FillFromFillingValue><FillValue xsi:nil="true"/>' }
+		return "<Attribute uuid=`"$([guid]::NewGuid().ToString())`"><Properties><Name>$Name</Name><Synonym/><Comment/><Type>$typeXml</Type><PasswordMode>false</PasswordMode><Format/><EditFormat/><ToolTip/><MarkNegatives>false</MarkNegatives><Mask/><MultiLine>false</MultiLine><ExtendedEdit>false</ExtendedEdit><MinValue xsi:nil=`"true`"/><MaxValue xsi:nil=`"true`"/>$fill<FillChecking>DontCheck</FillChecking><ChoiceFoldersAndItems>Items</ChoiceFoldersAndItems><ChoiceParameterLinks/><ChoiceParameters/><QuickChoice>Auto</QuickChoice><CreateOnInput>Auto</CreateOnInput><ChoiceForm/><LinkByType/><ChoiceHistoryOnInput>Auto</ChoiceHistoryOnInput><Indexing>DontIndex</Indexing><FullTextSearch>Use</FullTextSearch><DataHistory>Use</DataHistory></Properties></Attribute>"
+	}
+
+	function Build-StubTabularSection([string]$Kind, [string]$Obj, [string]$Name, $Columns) {
+		$gt = ''
+		foreach ($c in @('TabularSection', 'TabularSectionRow')) {
+			$gt += "<xr:GeneratedType name=`"$Kind$c.$Obj.$Name`" category=`"$c`"><xr:TypeId>$([guid]::NewGuid().ToString())</xr:TypeId><xr:ValueId>$([guid]::NewGuid().ToString())</xr:ValueId></xr:GeneratedType>"
+		}
+		$cols = ''
+		foreach ($c in $Columns.Keys) { $cols += Build-StubAttribute $c $Columns[$c] $true }
+		return "<TabularSection uuid=`"$([guid]::NewGuid().ToString())`"><InternalInfo>$gt</InternalInfo><Properties><Name>$Name</Name><Synonym/><Comment/><ToolTip/><FillChecking>DontCheck</FillChecking></Properties><ChildObjects>$cols</ChildObjects></TabularSection>"
 	}
 
 	# --- 4c. Metadata object stubs ---
@@ -1179,9 +1520,8 @@ $stdAttrs			<DataLockControlMode>Automatic</DataLockControlMode>
 			<CodeMask/>
 			<CodeLength>20</CodeLength>
 			<DescriptionLength>100</DescriptionLength>
-			<CodeSeries>WholeCatalog</CodeSeries>
+			<CodeSeries>WholeChartOfAccounts</CodeSeries>
 			<CheckUnique>false</CheckUnique>
-			<Autonumbering>true</Autonumbering>
 			<DefaultPresentation>AsDescription</DefaultPresentation>
 $stdAttrs			<Characteristics/>
 			<PredefinedDataUpdate>Auto</PredefinedDataUpdate>
@@ -1195,18 +1535,15 @@ $stdAttrs			<Characteristics/>
 			<DefaultObjectForm/>
 			<DefaultListForm/>
 			<DefaultChoiceForm/>
-			<DefaultFolderForm/>
-			<DefaultFolderChoiceForm/>
 			<AuxiliaryObjectForm/>
 			<AuxiliaryListForm/>
 			<AuxiliaryChoiceForm/>
-			<AuxiliaryFolderForm/>
-			<AuxiliaryFolderChoiceForm/>
 			<AutoOrderByCode>true</AutoOrderByCode>
 			<OrderLength>5</OrderLength>
 			<MaxExtDimensionCount>0</MaxExtDimensionCount>
 			<IncludeHelpInContents>false</IncludeHelpInContents>
 			<BasedOn/>
+			<ExtDimensionTypes/>
 			<DataLockFields/>
 			<DataLockControlMode>Automatic</DataLockControlMode>
 			<FullTextSearch>Use</FullTextSearch>
@@ -1303,9 +1640,6 @@ $stdAttrs			<Characteristics/>
 			<DescriptionLength>25</DescriptionLength>
 			<CodeType>String</CodeType>
 			<CodeAllowedLength>Variable</CodeAllowedLength>
-			<CodeSeries>WholeCatalog</CodeSeries>
-			<CheckUnique>false</CheckUnique>
-			<Autonumbering>true</Autonumbering>
 			<DefaultPresentation>AsDescription</DefaultPresentation>
 $stdAttrs			<Characteristics/>
 			<PredefinedDataUpdate>Auto</PredefinedDataUpdate>
@@ -1316,7 +1650,7 @@ $stdAttrs			<Characteristics/>
 			<SearchStringModeOnInputByString>Begin</SearchStringModeOnInputByString>
 			<FullTextSearchOnInputByString>DontUse</FullTextSearchOnInputByString>
 			<ChoiceDataGetModeOnInputByString>Directly</ChoiceDataGetModeOnInputByString>
-			<DependenceOnCalculationTypes>NotDepend</DependenceOnCalculationTypes>
+			<DependenceOnCalculationTypes>DontUse</DependenceOnCalculationTypes>
 			<BaseCalculationTypes/>
 			<ActionPeriodUse>false</ActionPeriodUse>
 			<DefaultObjectForm/>
@@ -1393,7 +1727,6 @@ $stdAttrs			<DefaultPresentation>AsDescription</DefaultPresentation>
 			<Synonym/>
 			<Comment/>
 			<UseStandardCommands>false</UseStandardCommands>
-			<Numerator/>
 			<NumberType>String</NumberType>
 			<NumberLength>11</NumberLength>
 			<NumberAllowedLength>Variable</NumberAllowedLength>
@@ -1401,7 +1734,7 @@ $stdAttrs			<DefaultPresentation>AsDescription</DefaultPresentation>
 			<CheckUnique>false</CheckUnique>
 			<Autonumbering>true</Autonumbering>
 $stdAttrs			<Characteristics/>
-			<Task/>
+			<Task>Task.$stubTaskName</Task>
 			<CreateTaskInPrivilegedMode>false</CreateTaskInPrivilegedMode>
 			<DefaultObjectForm/>
 			<DefaultListForm/>
@@ -1505,10 +1838,19 @@ $stdAttrs			<Characteristics/>
 					$cfFormXml = "<?xml version=`"1.0`" encoding=`"UTF-8`"?>`r`n<Form xmlns=`"http://v8.1c.ru/8.3/xcf/logform`" xmlns:v8=`"http://v8.1c.ru/8.1/data/core`" xmlns:xsi=`"http://www.w3.org/2001/XMLSchema-instance`" version=`"$stubFormatVersion`">`r`n`t<AutoCommandBar name=`"ФормаКоманднаяПанель`" id=`"-1`">`r`n`t`t<Autofill>true</Autofill>`r`n`t</AutoCommandBar>`r`n`t<ChildItems/>`r`n</Form>`r`n"
 					[System.IO.File]::WriteAllText((Join-Path $cfExtDir "Form.xml"), $cfFormXml, $enc)
 				}
+				"CommonPicture" {
+					$propsXml = @"
+			<Name>$objName</Name>
+			<Synonym/>
+			<Comment/>
+			<AvailabilityForChoice>false</AvailabilityForChoice>
+			<AvailabilityForAppearance>false</AvailabilityForAppearance>
+"@
+				}
 			}
 
 			$childObjLine = "`n`t`t<ChildObjects/>"
-		if ($metaType -eq "DefinedType" -or $metaType -eq "CommonForm") {
+		if ($metaType -eq "DefinedType" -or $metaType -eq "CommonForm" -or $metaType -eq "CommonPicture") {
 			$childObjLine = ""
 		} elseif ($metaType -eq "InformationRegister") {
 			# Check if we have actual column names from form scanning
@@ -1699,6 +2041,18 @@ $stdAttrs			<Characteristics/>
 "@
 			}
 			$childObjLine = "`r`n`t`t<ChildObjects>`r`n$($childParts -join "`r`n")`r`n`t`t</ChildObjects>"
+		}
+		$childKey = "$metaType.$objName"
+		if ($objectChildren.ContainsKey($childKey)) {
+			$ci = $objectChildren[$childKey]
+			if ($ci.hierarchical) { $propsXml = $propsXml.Replace('<Hierarchical>false<', '<Hierarchical>true<') }
+			if ($ci.owner) { $propsXml = $propsXml.Replace('<Owners/>', "<Owners><xr:Item xsi:type=`"xr:MDObjectRef`">Catalog.$($ci.owner)</xr:Item></Owners>") }
+			$childParts = @()
+			foreach ($a in $ci.attrs.Keys) { $childParts += Build-StubAttribute $a $ci.attrs[$a] $false }
+			foreach ($t in $ci.tabular.Keys) { $childParts += Build-StubTabularSection $metaType $objName $t $ci.tabular[$t] }
+			if ($childParts.Count -gt 0) {
+				$childObjLine = "`r`n`t`t<ChildObjects>`r`n$($childParts -join "`r`n")`r`n`t`t</ChildObjects>"
+			}
 		}
 		$objXml = @"
 <?xml version="1.0" encoding="UTF-8"?>
@@ -1907,7 +2261,13 @@ function Invoke-PlatformProcess {
     $arguments = if ($PreQuoted) {
         $ProcArgs -join ' '
     } else {
-        ($ProcArgs | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }) -join ' '
+        ($ProcArgs | ForEach-Object {
+            if ($_ -eq '' -or $_ -match '[\s"]') {
+                '"' + (($_ -replace '(\\*)(")', '$1$1\"') -replace '(\\+)$', '$1$1') + '"'
+            } else {
+                $_
+            }
+        }) -join ' '
     }
     # Wait for the process, not for EOF: a child it leaves behind (crashpad_handler on 8.5)
     # inherits the pipes and keeps them open. By the time the platform exits, what it wrote
@@ -1986,17 +2346,11 @@ $stubEngine = if ((Split-Path $V8Path -Leaf) -match '^ibcmd') { "ibcmd" } else {
 $argHints = @{ '/F' = '-TempBasePath'; '--db-path' = '-TempBasePath' }
 $extraArgs = @(Resolve-ExtraArgs $stubEngine $AdditionalV8Arguments $AdditionalIbcmdArguments $argHints)
 
-function Format-ArgToken {
-	# Start-Process takes these argument lists as one string, so quote each token that needs it.
-	param([string]$Token)
-	if ($Token -match '[\s"]') { return ' "' + ($Token -replace '"', '\"') + '"' }
-	return " $Token"
-}
-$extraArgString = -join ($extraArgs | ForEach-Object { Format-ArgToken $_ })
+$extraArgString = -join ($extraArgs | ForEach-Object { ' ' + (ConvertTo-QuotedIfNeeded $_) })
 if ($stubEngine -eq "ibcmd") {
 	Write-Host "Creating infobase (ibcmd): $TempBasePath"
 	$ibData = Join-Path ([IO.Path]::GetTempPath()) "stub_data_$(Get-Random)"
-	New-Item -ItemType Directory -Path $ibData -Force | Out-Null
+	[void][System.IO.Directory]::CreateDirectory($ibData)
 	$ibArgs = @("infobase", "create", "--db-path=$TempBasePath", "--create-database")
 	if ($needCfg) { $ibArgs += "--import=$(Join-Path $TempBasePath 'cfg')", "--apply", "--force" }
 	$ibArgs += "--data=$ibData"
@@ -2004,13 +2358,13 @@ if ($stubEngine -eq "ibcmd") {
 	$__ib = Invoke-PlatformProcess $V8Path $ibArgs
 	$ibOut = $__ib.Output
 	$ibRc = $__ib.ExitCode
-	Remove-Item -Path $ibData -Recurse -Force -ErrorAction SilentlyContinue
+	Remove-Item -LiteralPath $ibData -Recurse -Force -ErrorAction SilentlyContinue
 	if ($ibRc -ne 0) {
 		Write-PlatformOutput $ibOut
 		Write-Error "Failed to create stub infobase (code: $ibRc)"
 		exit 1
 	}
-	if ($needCfg) { Remove-Item -Path (Join-Path $TempBasePath "cfg") -Recurse -Force -ErrorAction SilentlyContinue }
+	if ($needCfg) { Remove-Item -LiteralPath (Join-Path $TempBasePath "cfg") -Recurse -Force -ErrorAction SilentlyContinue }
 	Write-Host "[OK] Stub database created: $TempBasePath"
 	Write-Host $TempBasePath
 	exit 0
@@ -2033,11 +2387,11 @@ if ($needCfg) {
 	Write-Host "Loading configuration from files..."
 	$loadLog = Join-Path $TempBasePath "load_log.txt"
 	$loadResult = Join-Path $TempBasePath "load_result.txt"
-	$loadArgs = "DESIGNER /F`"$TempBasePath`" /LoadConfigFromFiles `"$cfgDir`" /Out `"$loadLog`" /DumpResult `"$loadResult`" /DisableStartupDialogs" + $extraArgString
+	$loadArgs = "DESIGNER /F `"$TempBasePath`" /LoadConfigFromFiles `"$cfgDir`" /Out `"$loadLog`" /DumpResult `"$loadResult`" /DisableStartupDialogs" + $extraArgString
 	$proc = Invoke-PlatformProcess $V8Path @($loadArgs) -PreQuoted
 	$dumpError = if ($proc.ExitCode -eq 0) { Get-DumpResultError $loadResult } else { '' }
 	if ($proc.ExitCode -ne 0 -or $dumpError) {
-		if (Test-Path $loadLog) { Get-Content $loadLog -Raw -ErrorAction SilentlyContinue | Write-Host }
+		if (Test-Path -LiteralPath $loadLog) { Get-Content -LiteralPath $loadLog -Raw -ErrorAction SilentlyContinue | Write-Host }
 		Write-PlatformOutput $proc.Output
 		if ($dumpError) { Write-Host "[error] $dumpError" -ForegroundColor Red }
 		Write-Error "Failed to load config (code: $($proc.ExitCode))"
@@ -2048,11 +2402,11 @@ if ($needCfg) {
 	Write-Host "Updating database configuration..."
 	$updateLog = Join-Path $TempBasePath "update_log.txt"
 	$updateResult = Join-Path $TempBasePath "update_result.txt"
-	$updateArgs = "DESIGNER /F`"$TempBasePath`" /UpdateDBCfg /Out `"$updateLog`" /DumpResult `"$updateResult`" /DisableStartupDialogs" + $extraArgString
+	$updateArgs = "DESIGNER /F `"$TempBasePath`" /UpdateDBCfg /Out `"$updateLog`" /DumpResult `"$updateResult`" /DisableStartupDialogs" + $extraArgString
 	$proc = Invoke-PlatformProcess $V8Path @($updateArgs) -PreQuoted
 	$dumpError = if ($proc.ExitCode -eq 0) { Get-DumpResultError $updateResult } else { '' }
 	if ($proc.ExitCode -ne 0 -or $dumpError) {
-		if (Test-Path $updateLog) { Get-Content $updateLog -Raw -ErrorAction SilentlyContinue | Write-Host }
+		if (Test-Path -LiteralPath $updateLog) { Get-Content -LiteralPath $updateLog -Raw -ErrorAction SilentlyContinue | Write-Host }
 		Write-PlatformOutput $proc.Output
 		if ($dumpError) { Write-Host "[error] $dumpError" -ForegroundColor Red }
 		Write-Error "Failed to update DB config (code: $($proc.ExitCode))"
@@ -2060,7 +2414,7 @@ if ($needCfg) {
 	}
 
 	# Cleanup cfg dir
-	Remove-Item -Path $cfgDir -Recurse -Force -ErrorAction SilentlyContinue
+	Remove-Item -LiteralPath $cfgDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 # --- 7. Output base path ---

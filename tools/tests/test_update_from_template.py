@@ -7,6 +7,7 @@
 
     python3 tools/tests/test_update_from_template.py
 """
+import json
 import os
 import shutil
 import subprocess
@@ -21,6 +22,8 @@ SELF = "tools/update-from-template.sh"
 # Строка списка, после которой «новая версия шаблона» добавляет свой файл.
 ANCHOR = 'copy_file tools/release-gate.sh && echo "  OK tools/release-gate.sh"\n'
 NEW_FILE = "tools/newdir/new-tool.py"
+HOOKS = ".cursor/hooks.json"
+HOOK_SCRIPT = ".cursor/hooks/1c-rules/hook.mjs"
 NEW_LINE = f'copy_file {NEW_FILE} && echo "  OK {NEW_FILE}"\n'
 
 
@@ -29,7 +32,9 @@ def git(cwd, *args):
                    cwd=cwd, check=True, capture_output=True)
 
 
-class UpdateFromTemplate(unittest.TestCase):
+class TemplateCase(unittest.TestCase):
+    """Временные шаблон и проект, запуск синхронизации."""
+
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="uft-test-"))
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
@@ -74,6 +79,8 @@ class UpdateFromTemplate(unittest.TestCase):
         return subprocess.run(["bash", SELF, "--template-url", self.template.as_uri(), "--no-dsh-import", *args],
                               cwd=self.project, env=env, capture_output=True, text=True, encoding="utf-8")
 
+
+class UpdateFromTemplate(TemplateCase):
     def synced_v1(self):
         res = self.sync()
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
@@ -117,6 +124,93 @@ class UpdateFromTemplate(unittest.TestCase):
         self.assertIn(f"[dry-run] Added {NEW_FILE}", res.stdout)
         self.assertFalse((self.project / NEW_FILE).exists())
         self.assertNotIn(NEW_LINE, (self.project / SELF).read_text(encoding="utf-8"))
+
+
+class CursorHooks(TemplateCase):
+    """Хуки Cursor: скрипты шаблона доставляются, hooks.json и файлы проекта не затираются."""
+
+    OURS = "node .cursor/hooks/1c-rules/hook.mjs shell"
+
+    def setUp(self):
+        super().setUp()
+        self.write(self.template / HOOKS, self.hooks(self.OURS, timeout=10))
+        self.write(self.template / HOOK_SCRIPT, "// v1\n")
+        self.commit_template("hooks")
+        self.report = self.tmp / "report.txt"
+
+    @staticmethod
+    def hooks(*commands, **extra):
+        entries = [{"command": c, **extra} for c in commands]
+        return json.dumps({"version": 1, "hooks": {"beforeShellExecution": entries}}, indent=2) + "\n"
+
+    def run_sync(self, *args):
+        res = self.sync("--report", str(self.report), *args)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        return res, self.report.read_text(encoding="utf-8").splitlines()
+
+    def text(self, rel):
+        return (self.project / rel).read_text(encoding="utf-8")
+
+    def assert_kept(self, own):
+        self.write(self.project / HOOKS, own)
+        res, report = self.run_sync()
+        self.assertEqual(self.text(HOOKS), own)
+        self.assertIn(f"skip {HOOKS} local-differs", report)
+        self.assertNotIn(f"owned {HOOKS}", report)
+        # Скрипты приходят и сюда: без записи в hooks.json они не запускаются.
+        self.assertEqual(self.text(HOOK_SCRIPT), "// v1\n")
+        return res
+
+    def test_hooks_arrive_in_project_without_hooks(self):
+        _, report = self.run_sync()
+        self.assertEqual(json.loads(self.text(HOOKS))["hooks"]["beforeShellExecution"][0]["command"], self.OURS)
+        self.assertEqual(self.text(HOOK_SCRIPT), "// v1\n")
+        self.assertIn(f"owned {HOOKS}", report)
+        self.assertIn(f"owned {HOOK_SCRIPT}", report)
+
+    def test_template_only_hooks_json_is_updated(self):
+        self.run_sync()
+        newer = self.hooks(self.OURS, "node .cursor/hooks/1c-rules/hook.mjs before-edit", timeout=20)
+        self.write(self.template / HOOKS, newer)
+        self.write(self.template / HOOK_SCRIPT, "// v2\n")
+        self.commit_template("hooks v2")
+        self.run_sync()
+        self.assertEqual(self.text(HOOKS), newer)
+        self.assertEqual(self.text(HOOK_SCRIPT), "// v2\n")
+
+    def test_project_hooks_json_is_kept_with_warning(self):
+        res = self.assert_kept(self.hooks(".cursor/hooks/format.sh"))
+        self.assertIn("project's own hooks - kept", res.stderr)
+
+    def test_project_hooks_next_to_template_entries_are_kept_silently(self):
+        res = self.assert_kept(self.hooks(self.OURS, ".cursor/hooks/format.sh"))
+        self.assertNotIn("project's own hooks - kept", res.stderr)
+        self.assertIn("and the template entries - kept", res.stdout)
+
+    def test_minified_prompt_empty_and_wrapped_hooks_are_kept(self):
+        own = {
+            "в одну строку": json.dumps(json.loads(self.hooks(self.OURS, "./audit.sh")), separators=(",", ":")),
+            "проверка моделью": json.dumps({"version": 1, "hooks": {
+                "beforeShellExecution": [{"command": self.OURS}],
+                "stop": [{"type": "prompt", "prompt": "Всё готово?"}]}}, ensure_ascii=False),
+            "хуки убраны проектом": '{"version": 1, "hooks": {}}',
+            "своя команда вокруг нашей": self.hooks(f"./log.sh && {self.OURS}"),
+        }
+        for name, content in own.items():
+            with self.subTest(name):
+                self.assert_kept(content)
+
+    def test_project_files_in_hooks_directory_are_kept(self):
+        self.write(self.project / ".cursor/hooks/format.sh", "#!/bin/sh\n")
+        self.write(self.project / ".cursor/hooks/hook.mjs", "// проект\n")
+        self.run_sync()
+        self.assertEqual(self.text(".cursor/hooks/format.sh"), "#!/bin/sh\n")
+        self.assertEqual(self.text(".cursor/hooks/hook.mjs"), "// проект\n")
+
+    def test_dry_run_writes_no_hooks(self):
+        self.run_sync("--dry-run")
+        self.assertFalse((self.project / HOOKS).exists())
+        self.assertFalse((self.project / HOOK_SCRIPT).exists())
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-﻿# db-run v1.16 — Launch 1C:Enterprise
+﻿# db-run v1.18 — Launch 1C:Enterprise
 # Source: https://github.com/Nikolay-Shirokov/cc-1c-skills
 # Local (1c-rules): .dev.env first — PLATFORM_PATH (an install dir resolves to bin\1cv8.exe) before
 #   the v8path of the .v8-project.json record / root, PLATFORM_ARGS / IBCMD_ARGS before v8args /
@@ -103,7 +103,11 @@ $OutputEncoding = [System.Text.Encoding]::UTF8
 function Protect-Secrets {
     # Redact literal secret values from a display string (String.Replace is literal, not regex).
     param([string]$Text, [string[]]$Secrets)
-    foreach ($s in $Secrets) { if ($s) { $Text = $Text.Replace($s, '***') } }
+    # A secret with a quote reaches the command line doubled (ConvertTo-QuotedText), so both
+    # forms are redacted. Longest first: a shorter form replaced earlier could break a longer
+    # one that contains it and leave part of that secret visible. (No -Unique: it ignores case.)
+    $forms = @(foreach ($s in $Secrets) { if ($s) { $s; $s.Replace('"', '""') } }) | Sort-Object -Property Length -Descending
+    foreach ($f in $forms) { $Text = $Text.Replace($f, '***') }
     return $Text
 }
 
@@ -151,7 +155,7 @@ function Get-ProjectExtraArgs {
     param([string]$Name)
     # 1c-rules: .dev.env wins over .v8-project.json (single source of truth).
     $__devEnvHelper = Join-Path $PSScriptRoot '../../_common/DevEnv.ps1'
-    if (Test-Path $__devEnvHelper) {
+    if (Test-Path -LiteralPath $__devEnvHelper) {
         . $__devEnvHelper
         $__devEnvKey = if ($Name -eq 'ibcmdargs') { 'IBCMD_ARGS' } else { 'PLATFORM_ARGS' }
         $__devEnvArgs = @(Get-1CDevEnvArgs $__devEnvKey)
@@ -160,9 +164,9 @@ function Get-ProjectExtraArgs {
     $dir = (Get-Location).ProviderPath
     while ($dir) {
         $pf = Join-Path $dir ".v8-project.json"
-        if (Test-Path $pf) {
+        if (Test-Path -LiteralPath $pf) {
             try {
-                $j = Get-Content $pf -Raw -Encoding UTF8 | ConvertFrom-Json
+                $j = Get-Content -LiteralPath $pf -Raw -Encoding UTF8 | ConvertFrom-Json
                 if ($j.$Name) { return @($j.$Name | ForEach-Object { [string]$_ }) }
             } catch {}
             return @()
@@ -267,6 +271,18 @@ function ConvertTo-CleanPath {
     if ($v.Length -ge 2 -and $v[0] -eq $v[-1] -and ($v[0] -eq '"' -or $v[0] -eq "'")) {
         $v = $v.Substring(1, $v.Length - 2).Trim()
     }
+    if ($ParamName -in @('-InfoBasePath', 'INFOBASE_PATH', '-TempBasePath') -and $v -match '^(?i)File\s*=') {
+        # Accept a bare File="..." / File=...; connection string (including ';' inside quotes);
+        # reject compound strings carrying extra keys (Locale=, Usr=, ...) so nothing is silently dropped.
+        if ($v -match '^(?i)File\s*=\s*"([^"]+)"\s*;?$') {
+            $v = $Matches[1].Trim()
+        } elseif ($v -match '^(?i)File\s*=\s*([^;"'']+)\s*;?$') {
+            $v = $Matches[1].Trim()
+        } else {
+            Write-Host "Error: $ParamName expects a file infobase directory path (or bare File=`"...`"), not a compound connection string: $Value" -ForegroundColor Red
+            exit 1
+        }
+    }
     # «C:x» — от текущего каталога диска C, своего у каждого процесса: смысл не угадать, почти
     # всегда это опечатка в «C:\x». Отказ с подсказкой, а не путь «где-то» у платформы.
     if ($v -match '^[A-Za-z]:(?![\\/])') {
@@ -274,7 +290,7 @@ function ConvertTo-CleanPath {
         Write-Host "Error: $ParamName is relative to the current directory of drive $drive ($Value) - use $drive\$($v.Substring(2)) or a path without a drive" -ForegroundColor Red
         exit 1
     }
-    if ($v.Length -gt 3 -and ($v[-1] -eq '\' -or $v[-1] -eq '/')) { $v = $v.Substring(0, $v.Length - 1) }
+    while ($v.Length -gt 3 -and ($v[-1] -eq '\' -or $v[-1] -eq '/')) { $v = $v.Substring(0, $v.Length - 1) }
     if ($v.Contains('"')) {
         Write-Host "Error: $ParamName contains a quote character: $Value" -ForegroundColor Red
         exit 1
@@ -312,7 +328,20 @@ function Resolve-InfoBasePath {
     return $Path
 }
 $InfoBasePath = Resolve-InfoBasePath $InfoBasePath
+function Resolve-WorkPath {
+    param([string]$Path)
+    if (-not $Path) { return $Path }
+    if ($Path -notmatch '^([A-Za-z]:[\\/]|[\\/]{2})') {
+        $cwd = (Get-Location).ProviderPath
+        $joined = if ($Path -match '^[\\/]') { [System.IO.Path]::GetPathRoot($cwd).TrimEnd('\', '/') + $Path }
+            else { [System.IO.Path]::Combine($cwd, $Path) }
+        $Path = [System.IO.Path]::GetFullPath($joined)
+    }
+    while ($Path.Length -gt 3 -and ($Path[-1] -eq '\' -or $Path[-1] -eq '/')) { $Path = $Path.Substring(0, $Path.Length - 1) }
+    return $Path
+}
 $Execute = ConvertTo-CleanPath $Execute '-Execute'
+$Execute = Resolve-WorkPath $Execute
 
 # --- Запись базы в .v8-project.json ---
 # Модель не передаёт ни путь к платформе конкретной базы, ни реквизиты хранилища: скрипт
@@ -342,7 +371,7 @@ function Find-ProjectDatabase {
     # Запись базы в реестре, соответствующая переданному соединению. $null, если не найдена.
     $pf = Find-V8Project (Get-Location).ProviderPath
     if (-not $pf) { return $null }
-    try { $proj = Get-Content $pf -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return $null }
+    try { $proj = Get-Content -LiteralPath $pf -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return $null }
     if (-not $proj.databases) { return $null }
     foreach ($db in $proj.databases) {
         if ($InfoBasePath -and $db.path) {
@@ -363,7 +392,7 @@ function Find-ProjectV8Path {
     # database record -> root v8path -> auto-detect. .dev.env is this project's single source of
     # truth; .v8-project.json stays supported as the upstream fallback below.
     $__devEnvHelper = Join-Path $PSScriptRoot '../../_common/DevEnv.ps1'
-    if (Test-Path $__devEnvHelper) {
+    if (Test-Path -LiteralPath $__devEnvHelper) {
         . $__devEnvHelper
         $__devEnvV8 = Get-1CDevEnvValue 'PLATFORM_PATH'
         if ($__devEnvV8) { return $__devEnvV8 }
@@ -375,9 +404,9 @@ function Find-ProjectV8Path {
     $dir = (Get-Location).ProviderPath
     while ($dir) {
         $pf = Join-Path $dir ".v8-project.json"
-        if (Test-Path $pf) {
+        if (Test-Path -LiteralPath $pf) {
             try {
-                $j = Get-Content $pf -Raw -Encoding UTF8 | ConvertFrom-Json
+                $j = Get-Content -LiteralPath $pf -Raw -Encoding UTF8 | ConvertFrom-Json
                 if ($j.v8path) { return [string]$j.v8path }
             } catch {}
             return $null
@@ -404,14 +433,14 @@ if (-not $V8Path) {
         exit 1
     }
 }
-if (Test-Path $V8Path -PathType Container) {
+if (Test-Path -LiteralPath $V8Path -PathType Container) {
     # PLATFORM_PATH (.dev.env) may point at the platform install dir — 1cv8.exe lives in bin.
     $v8Candidate = Join-Path $V8Path "1cv8.exe"
-    if (-not (Test-Path $v8Candidate)) { $v8Candidate = Join-Path $V8Path "bin\1cv8.exe" }
+    if (-not (Test-Path -LiteralPath $v8Candidate)) { $v8Candidate = Join-Path $V8Path "bin\1cv8.exe" }
     $V8Path = $v8Candidate
 }
 
-if (-not (Test-Path $V8Path)) {
+if (-not (Test-Path -LiteralPath $V8Path)) {
     Write-Host "Error: 1C executable not found at $V8Path" -ForegroundColor Red
     exit 1
 }
@@ -422,14 +451,44 @@ $engine = "1cv8"
 $argHints = @{ '/F' = '-InfoBasePath'; '/S' = '-InfoBaseServer + -InfoBaseRef'; '/N' = '-UserName'; '/P' = '-Password'; '/Execute' = '-Execute'; '/C' = '-CParam'; '/URL' = '-URL' }
 $extraArgs = @(Resolve-ExtraArgs $engine $AdditionalV8Arguments $AdditionalIbcmdArguments $argHints)
 
-function Format-ArgToken {
-    # ShellExecute re-joins the argument string, so quote each extra token that needs it.
+function ConvertTo-QuotedIfNeeded {
+    # Extra arguments come from the caller unquoted; the 1cv8 command line is joined
+    # verbatim, so a token with a space needs quotes of its own. Без кавычек платформа молча
+    # режет значение по пробелу (замер 2026-11-10: «/Out C:\a b\x.txt» пишет лог в «C:\a»).
     param([string]$Token)
-    if ($Token -match '[\s"]') { return ' "' + ($Token -replace '"', '\"') + '"' }
-    return " $Token"
+    if ($Token -and ($Token.Contains(' ') -or $Token.Contains("`t")) -and -not $Token.Contains('"')) {
+        return '"' + $Token + '"'
+    }
+    return $Token
+}
+
+function ConvertTo-QuotedText {
+    # Free text (user, password, comment, label, list name) framed in quotes for the 1cv8
+    # command line. 1C reads a doubled quote inside the value as one; a lone quote ends the
+    # value, and the rest is dropped silently (замер 2026-11-14: «-comment» хранилища
+    # сохраняется до кавычки, exit 0). «\"» 1C не понимает.
+    param([string]$Value)
+    return '"' + $Value.Replace('"', '""') + '"'
+}
+
+function Format-ArgToken {
+    # ShellExecute passes the argument string verbatim, so each extra token is quoted the way
+    # 1cv8 reads it. «\"» 1C не понимает (замер 2026-11-14) — токен с кавычкой идёт как есть.
+    param([string]$Token)
+    return ' ' + (ConvertTo-QuotedIfNeeded $Token)
 }
 
 # --- Validate connection ---
+if ($InfoBaseServer) { $InfoBaseServer = $InfoBaseServer.Trim().Trim('"', "'").Trim() }
+if ($InfoBaseRef)    { $InfoBaseRef    = $InfoBaseRef.Trim().Trim('"', "'").Trim() }
+if (($InfoBaseServer -and $InfoBaseServer.Contains('"')) -or ($InfoBaseRef -and $InfoBaseRef.Contains('"'))) {
+    Write-Host "Error: -InfoBaseServer / -InfoBaseRef contains a quote character" -ForegroundColor Red
+    exit 1
+}
+if ($URL -and $URL.Contains('"')) {
+    Write-Host "Error: -URL contains a quote character: $URL" -ForegroundColor Red
+    exit 1
+}
 if (-not $InfoBasePath -and (-not $InfoBaseServer -or -not $InfoBaseRef)) {
     Write-Host "Error: specify -InfoBasePath or -InfoBaseServer + -InfoBaseRef" -ForegroundColor Red
     exit 1
@@ -447,8 +506,8 @@ if ($InfoBaseServer -and $InfoBaseRef) {
     $argString += " /F `"$InfoBasePath`""
 }
 
-if ($UserName) { $argString += " /N`"$UserName`"" }
-if ($Password) { $argString += " /P`"$Password`"" }
+if ($UserName) { $argString += " /N" + (ConvertTo-QuotedText $UserName) }
+if ($Password) { $argString += " /P" + (ConvertTo-QuotedText $Password) }
 
 # --- Optional params ---
 if ($Execute) {
@@ -464,7 +523,9 @@ if ($Execute) {
     $argString += " /Execute `"$Execute`""
 }
 if ($CParam) {
-    $argString += " /C `"$CParam`""
+    # Параметр запуска — свободный текст (часто JSON): кавычка внутри удваивается, иначе
+    # Предприятие молча обрезает его на ней (замер 2026-11-14).
+    $argString += " /C " + (ConvertTo-QuotedText $CParam)
 }
 if ($URL) {
     $argString += " /URL `"$URL`""

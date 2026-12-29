@@ -11,13 +11,23 @@ The argument narrows the check: `mcp` — images only, `rules` — rules only, e
 
 For MCP images load `.cursor/rules/mcp-deployment.mdc` and inspect the recorded deployment host/context, including an optional shared Debian/Ubuntu Engine. Apply that target to the Docker examples below; use host-native paths and shell syntax. Without host access, report image versions/digests as unverified and continue the independent rules check. Never infer remote versions from local containers or require Docker Desktop on a client.
 
-Proactive run — **about once every 30 days** (plus one-off triggers). The contract and how to count the period — `.cursor/rules/support-feedback.mdc §4 → "Проактивный /checkupdates"`.
+## Proactive run
+
+The model may start this check on its own **at most about once every 30 days**, plus the one-off triggers below — once per session, at the end of the turn, never interrupting the main task.
+
+- **Monthly rhythm.** On the first non-trivial task of a session read `.ai-rules.json`: `lastUpdatesCheckAt`, else `updatedAt`, else `installedAt`. Older than 30 days, or all three empty — run this command. A fresh date — do not run it "just in case". The command itself writes the stamp after a completed check.
+- **One-off triggers**, even within 30 days: an error looks like one already fixed (a server answers differently from its documentation); the user asks whether updates exist or why something differs from the instructions. When an update fixes the problem, suggest `/updatemcp` or `/updaterules`.
+- **MCP reminder.** If the session has no 1C MCP tools, say it in one line at the end of the report: «MCP не подключены — `/checkmcp` или перезапуск клиента».
+
+A verdict "an update exists" does not authorize `/updatemcp` or `/updaterules`: they recreate containers and rewrite files — the user's decision.
 
 ## Part A. The `1c-rules` ruleset
 
+**Project overlay — projects created from `1c-project-template`** (`.rules-template-sync.json` or `tools/update-from-template.sh` exists): the rules come from the template, not from `comol/ai_rules_1c`. Run `bash tools/update-from-template.sh --check` (PowerShell: `tools\update-from-template.ps1 -Check`), report its verdict (exit code 0 — up to date, 1 — behind, other — not checked) and skip the numbered steps below. They compare the template repository itself with the vendor ruleset.
+
 The scripts below are **pure ASCII** (Windows PowerShell 5.1 reads a BOM-less `.ps1` as ANSI and mangles Cyrillic in literals), so the column labels are English; translate them yourself in the report to the user.
 
-1. Read `.ai-rules.json` at the project root: the fields `version` (the result of `git describe --tags --always` of the source at install time) and `updatedAt`. No file — the rules were not installed by this installer; say so and skip Part A.
+1. Read `.ai-rules.json` at the project root: the fields `version` (the release commit sha of the source at install time; installs before December 2026 may hold `git describe` output) and `updatedAt`. No file — the rules were not installed by this installer; say so and skip Part A.
 
 2. Ask GitHub for the current HEAD and the number of commits since the installation — without cloning:
 
@@ -37,12 +47,14 @@ $commits = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/commits?si
     Installed    = $manifest.version
     UpdatedAt    = $manifest.updatedAt
     Head         = $head.Substring(0, 7)
+    HeadMatches  = ($manifest.version -match '^[0-9a-f]{7,40}$') -and $head.StartsWith($manifest.version)
     CommitsSince = @($commits).Count
 } | Format-List
 ```
 
 3. Verdict:
-   - `version` matches the beginning of `HEAD`, no commits after it → **up to date**;
+   - `HeadMatches` is `True` (the installed sha is the GitHub `HEAD`) → **up to date**;
+   - `HeadMatches` is `False` with a sha `version` and `CommitsSince` = 0 → the rules came from an older archive or bundle after the last commit date → **update available**; suggest `/updaterules`;
    - more than zero commits → **update available**: show their count and 3–5 recent subjects (`$commits.commit.message` — the first line of each), then suggest `/updaterules`;
    - `version` = `local` or does not look like a sha → nothing to compare with; say so plainly and suggest `/updaterules` as the safe way to align;
    - GitHub is unreachable or answered `403` (anonymous request limit) → say exactly that; it is not "no updates".

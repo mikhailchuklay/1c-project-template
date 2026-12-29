@@ -1,0 +1,58 @@
+---
+description: "Process and model parameters from .dev.env — subagent model tiers, AGENT_MODEL, ORCHESTRATION, quick-fix budget, debugging fast path, VERIFICATION_DEPTH, CAVEMAN, METADATA_PREVIEW"
+alwaysApply: false
+---
+
+# Development Standards — Process and Model Parameters
+
+**When to load this file:** a task or command depends on subagent / model routing, orchestration, triage or debugging defaults, verification depth, metadata preview or communication style. The optional support keys are described only in `.cursor/rules/support-feedback.mdc`. Parameter classes and the ask-policy — `.cursor/rules/dev-standards-env.mdc → Global principle`; every key below is **Defaulted** unless its row says otherwise, and the agent **must not** ask for a Defaulted value. Infobase, EDT and UI-testing keys stay in `dev-standards-env.md`; `TOOL_*` keys — `.cursor/rules/tool-policy.mdc`.
+
+## Subagent model parameters
+
+Consumed by the **installer** when rendering subagent files (source agents declare an abstract `modelTier: coding | analysis | light` instead of a concrete model — see `.cursor/rules/subagents.mdc → Model-tier routing`). At task time, `SUBAGENT_MODEL_ANALYSIS` also controls reviewer eligibility (`.cursor/rules/subagents.mdc → Reviewer model gate`); empty / missing means review subagents are disabled unless the user explicitly selects a model for that invocation. Other agents retain the defaults below. On first install the installer offers a benchmark-based profile (`Balanced` / `Economy` / `Quality`, from <https://vibecoding1c.ru/bench>) that fills all three values; any of them may still be overridden or left empty.
+
+| Parameter | Effect | Class | Behavior when empty |
+|---|---|---|---|
+| `{SUBAGENT_MODEL_CODING}` | Concrete model for tier `coding` (code / metadata authorship, architecture design: `1c-developer`, `1c-metadata-manager`, `1c-architect`, `1c-performance-optimizer`, `1c-refactoring`, `1c-error-fixer`) | Defaulted | Empty = the model field is omitted from installed agent files; the AI client uses its default model. **Never ask at task time**; re-render the agent files via `/economymode models` after editing. |
+| `{SUBAGENT_MODEL_ANALYSIS}` | Concrete model for tier `analysis` (planning / analysis / review / testing / docs: `1c-planner`, `1c-analytic`, `1c-arch-reviewer`, `1c-code-reviewer`, `1c-doc-writer`, `1c-tester`) | Defaulted | Installer: same as above; legacy 2-tier files with no key fall back to `SUBAGENT_MODEL_CODING`. Dispatch: inherited / fallback models do not enable review subagents — apply the reviewer model gate. |
+| `{SUBAGENT_MODEL_LIGHT}` | Concrete model for tier `light` (small bounded read-only tasks: repo scouting, search, impact lists, mechanical checks: `1c-explorer`) | Defaulted | Same as above |
+
+These three describe the models **subagents** run on. The model the **parent agent** runs on is a different parameter — `AGENT_MODEL` in the table below — and the two never affect each other.
+
+## `ORCHESTRATION` — orchestrator economy mode
+
+Controls how eagerly the parent agent delegates execution to subagents. It is **Defaulted** — missing file / missing key / empty / invalid value resolves to `standard`, and the agent **must not** ask for the value at task time. The canonical editor of this key is the `/economymode` slash command (`on` / `off` / `models`); manual edits are allowed but not required. Inside that command's explicit flow, asking the user which per-tier models to use (`SUBAGENT_MODEL_*`) **is** allowed — an invoked configuration command is not "task time"; the never-ask policy for regular tasks stays intact.
+
+| Value | Meaning |
+|---|---|
+| `standard` (default / empty) | Regular delegation policy from `subagents.md`: delegate when the task is large enough to justify the overhead, execute directly otherwise. |
+| `economy` | Orchestrator economy mode (`.cursor/rules/orchestrator-economy.mdc`): the parent keeps decisions, specs, and verification; reading and writing are delegated to subagents per tier. Model selection is unaffected — models still come from `SUBAGENT_MODEL_*` by tier. |
+
+## Process-tuning parameters
+
+Consumed by the triage and debugging rules at task time. All are **Defaulted** — empty / missing / invalid resolves to the documented default; the agent **must not** ask for the values.
+
+| Parameter | Effect | Class | Behavior when empty |
+|---|---|---|---|
+| `{QUICKFIX_MAX_LINES}` | Line budget of the quick-fix path (`AGENTS.md → Triage`): the maximum changed BSL lines for which a one-logical-change-in-one-module edit may stay quick-fix. Promotion triggers (`verification-policy.md → Triage details`) always win over the budget. | Defaulted | Empty / invalid = `40`. Raise for teams comfortable with larger direct edits; lower for stricter projects. |
+| `{FIX_MAX_RETRIES}` | Maximum fix-and-recheck rounds after the initial failure, per validator or update pass. Also sets the default for `/test-fix-loop`. | Defaulted | Missing, blank or non-integer = `3`. Clamp integers below `1` to `1` and above `10` to `10`. |
+| `{DEBUG_FAST_PATH}` | Debugging fast-path mode (`standards(name="systematic-debugging") → Fast path`): `standard` \| `extended` \| `off`. Controls when a directly evidenced bug may skip the full 4-phase loop. | Defaulted | Empty / invalid = `standard` |
+| `{VERIFICATION_DEPTH}` | SDLC QA profile: `lite` \| `standard` \| `full`. Selects the Gates 1–3 set for every task path; the semantics live only in `verification-policy.md → "Verification depth levels"`. Set by `/sdlc`; `/litemode` remains a compatibility alias. Every depth preserves `UI_TESTING`. | Defaulted | Empty / invalid = `standard` |
+| `{CAVEMAN}` | `caveman` style auto-activation (`.cursor/skills/caveman/SKILL.md`): `auto` \| `on` \| `off` (details below) | Defaulted | Empty / invalid = `auto` |
+| `{METADATA_PREVIEW}` | Wrapper `-Preview` on `Invoke-1CEdit.ps1` before a metadata write: `auto` \| `on` \| `off` (toggled by `/previewmode`; canon — `.cursor/skills/1c-metadata-manage/docs/edit-preview.md → When preview runs`; never relaxes native `-DryRun` / `-Force` on deletions) | Defaulted | Empty / invalid = `auto` — preview only a `-Force` re-compile replacing an existing artifact whole |
+| `{AGENT_MODEL}` | Fallback and off switch of the active-model profile layer (`AGENTS.md → Active model adaptation`, `model-adaptation.md → Selecting the profile`): `opus56` \| `opus5` \| `sonnet5` \| `fable5` \| `gpt56` \| `gpt6` \| `gpt63` \| `deepseekglmqwen` \| `grok47` (project overlay) \| `off`; the old value `deepseek4` reads as `deepseekglmqwen`. Read at task time; edited by `/rulesmodel`. | Defaulted | Empty / unrecognised = profile by self-knowledge, or base ruleset |
+
+### `CAVEMAN` — caveman auto-activation
+
+Presentation only — procedure, verification depth and mandatory report structure are unchanged.
+
+- **`auto` (default / empty)** — on for development (writing / editing / refactoring, debugging, deploy, shell), off for analysis / review / documentation.
+- **`on`** — active on all tasks (subject to the skill's safety switches).
+- **`off`** — no auto-activation; explicit session force still works.
+
+**Precedence:** session force ("caveman please" / "stop caveman" / `/caveman lite|full|ultra`) overrides `.dev.env`; persistent editor — `/caveman on|auto|off` (`.cursor/commands/caveman.md`).
+
+### `METADATA_PREVIEW` — wrapper dry-run before a metadata write
+
+Canonical editor: `/previewmode on|auto|off|once` (`once` = single session-scoped preview). Semantics and rollback boundaries: `.cursor/skills/1c-metadata-manage/docs/edit-preview.md → When preview runs`.
+

@@ -6,7 +6,7 @@ description: "Update agent rules from 1c-project-template (https://github.com/mi
 
 **Source of truth for this command:** [mikhailchuklay/1c-project-template](https://github.com/mikhailchuklay/1c-project-template) (`master` by default).
 
-Projects created from this template should **not** run `comol/ai_rules_1c` `install.ps1 update` as the primary path — that installer expects the `content/` layout of `ai_rules_1c` and will miss template overlays (1commerce rules, `rlm-tools-bsl`, `v8std`, `dev-standalone`, cfe-validate checks 20–21, section 2а/2c keys of `.dev.env.example`).
+Projects created from this template should **not** run `comol/ai_rules_1c` `install.ps1 update` as the primary path — that installer expects the `content/` layout of `ai_rules_1c` and will miss template overlays (1commerce rules, `rlm-tools-bsl`, `v8std`, `dev-standalone`, cfe-validate checks 22–23, section 2а/2c keys of `.dev.env.example`).
 
 ## What is synced
 
