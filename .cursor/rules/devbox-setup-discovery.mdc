@@ -48,7 +48,7 @@ or a server outage. Do not send the user to Sign In and do not call `mcp_auth`.
 At initial setup, and whenever Devbox tools are missing or answer 401:
 
 1. Check whether the `devbox` entry of the user-level MCP config (Cursor:
-   `~/.cursor/mcp.json`; Windows: `%USERPROFILE%\.cursor\mcp.json`) has a non-empty
+   `~/.cursor/mcp.json`) has a non-empty
    `headers.Authorization`. Report only present/absent, never the value. Header
    present but still 401 → the token is revoked, expired or mistyped: ask for a new one.
 2. Token needed → ask the user in chat: "Для Devbox нужен личный токен. Его выпускает

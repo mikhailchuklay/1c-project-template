@@ -4,9 +4,9 @@ description: "Download the 1C MCP server distribution from vibecoding1c.ru and i
 
 # /installmcp — install MCP servers from the vibecoding1c.ru distribution
 
-This command performs the first-time installation of 1C MCP servers. It downloads the distribution from `https://vibecoding1c.ru/mcpserver` via the (undocumented but stable) Tilda Members API — `POST /api/login/` → `POST /api/getpage/` → extract the Yandex Disk public link from the rendered HTML → fetch via the Yandex Disk Public API — all in pure PowerShell (~3 seconds, no browser). Falls back to a browser-automation MCP only if the Tilda API path fails (captcha, login_blocked, API change). The unpacked archive is then installed step by step per the bundled instructions.
+This command performs the first-time installation of 1C MCP servers. It downloads the distribution from `https://vibecoding1c.ru/mcpserver` via the (undocumented but stable) Tilda Members API — `POST /api/login/` → `POST /api/getpage/` → extract the Yandex Disk public link from the rendered HTML → fetch via the Yandex Disk Public API — all in PowerShell 7 (`pwsh`) (~3 seconds, no browser). Falls back to a browser-automation MCP only if the Tilda API path fails (captcha, login_blocked, API change). The unpacked archive is then installed step by step per the bundled instructions.
 
-The unpacked distribution layout is the canonical `MCP_Distr` layout (typical local example: `C:\Work\MCP_Distr`):
+The unpacked distribution layout is the canonical `MCP_Distr` layout (typical local example: `/srv/mcp/MCP_Distr`):
 
 ```
 MCP_Distr/
@@ -27,7 +27,7 @@ MCP_Distr/
 
 Use `/setupmcp` (`.cursor/commands/setupmcp.md`) to connect already installed servers and available memory to a new repository by their actual addresses. Use `/checkmcp` to inspect those connections. Use `/updatemcp` to update an already installed set (and to re-fetch a newer distribution + new license keys).
 
-Before selecting a target or running Docker, load `.cursor/rules/mcp-deployment.mdc`. Local installation is the ordinary path; an optional shared Debian/Ubuntu Docker Engine host is equally valid. Resolve the target in the initial installation question, before downloading/unpacking; distinguish a local download staging directory from the installation root on the Docker host. Adapt shell/path syntax to the selected OS; the PowerShell download flow can run on a Windows client without making that client the Docker host. On a host without PowerShell use the documented browser/manual download fallback, not a Docker Desktop requirement. Existing endpoints route to `/setupmcp` without a download.
+Before selecting a target or running Docker, load `.cursor/rules/mcp-deployment.mdc`. Local installation is the ordinary path; an optional shared Debian/Ubuntu Docker Engine host is equally valid. Resolve the target in the initial installation question, before downloading/unpacking; distinguish a local download staging directory from the installation root on the Docker host. The download flow runs in `pwsh`; without it use the documented browser/manual fallback. Existing endpoints route to `/setupmcp` without a download.
 
 ## Image variant (`IMAGE_VARIANT` / `IMAGE_TAG`)
 
@@ -38,10 +38,10 @@ Since 27.09.2026 the images have one channel — stable. Every 1C MCP server ima
 | Variant | Tag | Pick it when |
 |---|---|---|
 | full (default) | `latest` | обычная установка на x86-64 хосте |
-| slim | `light` | нужен облегчённый образ; что именно из него исключено — только по `servers\NN_*.md` дистрибутива, не по догадке |
+| slim | `light` | нужен облегчённый образ; что именно из него исключено — только по `servers/NN_*.md` дистрибутива, не по догадке |
 | ARM | `arm64` | хост на ARM64 (Apple Silicon, ARM-сервер) |
 
-The variant lives in `<TARGET>\config.env`: `IMAGE_VARIANT` (`latest` / `light` / `arm64`), with an optional `IMAGE_TAG` that, when non-empty, overrides it verbatim (normally empty). The effective tag is `IMAGE_TAG` if set, else `IMAGE_VARIANT`. An older `config.env` with only `IMAGE_TAG` keeps working through that key. Never hardcode a tag into the `docker run` lines.
+The variant lives in `<TARGET>/config.env`: `IMAGE_VARIANT` (`latest` / `light` / `arm64`), with an optional `IMAGE_TAG` that, when non-empty, overrides it verbatim (normally empty). The effective tag is `IMAGE_TAG` if set, else `IMAGE_VARIANT`. An older `config.env` with only `IMAGE_TAG` keeps working through that key. Never hardcode a tag into the `docker run` lines.
 
 Tags with a `-beta` suffix (`latest-beta`, `light-beta`, `arm64-beta`) are **no longer published or supported**: the former beta images became the tags above. Never write such a tag; a `config.env` or container that still carries one is migrated by `/updatemcp` to the same variant without the suffix.
 
@@ -61,7 +61,7 @@ Verified on Docker Hub on **2026-09-29**; treat as a snapshot, not as a contract
 | `comol/1c-code-checker` | `latest`, `light`, `arm64` |
 | `comol/1c_syntaxcheck_mcp` | `latest`, `arm64` |
 
-SyntaxCheckServer has no `light`: with `IMAGE_VARIANT=light` use `latest` for it on x86-64 (`arm64` on ARM). Other archival tags on Docker Hub (dated or build tags) are not install targets. **Image names come from `<TARGET>\servers\NN_*.md`, not from this table** — the table only says which tags that image publishes. When a per-server file pins the tag literally (`comol/1c_help_mcp:latest`), substitute **only the tag part** with the effective tag and leave the repository name exactly as the distribution wrote it.
+SyntaxCheckServer has no `light`: with `IMAGE_VARIANT=light` use `latest` for it on x86-64 (`arm64` on ARM). Other archival tags on Docker Hub (dated or build tags) are not install targets. **Image names come from `<TARGET>/servers/NN_*.md`, not from this table** — the table only says which tags that image publishes. When a per-server file pins the tag literally (`comol/1c_help_mcp:latest`), substitute **only the tag part** with the effective tag and leave the repository name exactly as the distribution wrote it.
 
 ### Verify the tag before pulling
 
@@ -93,7 +93,7 @@ If the requested variant tag is missing for one server, do **not** silently subs
 
 ### 1. Choose the target directory and download the distribution
 
-In one question combine the deployment choice from `.cursor/rules/mcp-deployment.mdc` with the installation directory; omit already confirmed fields. Use an OS-appropriate path example (`C:\Work\MCP_Distr` on Windows, `/srv/mcp/MCP_Distr` on Linux), never a Windows default before the host is known:
+In one question combine the deployment choice from `.cursor/rules/mcp-deployment.mdc` with the installation directory; omit already confirmed fields. Path example — `/srv/mcp/MCP_Distr`:
 
 > Установить MCP на этом компьютере (обычный вариант), на общем сервере Debian/Ubuntu с Docker или подключить уже работающие серверы? Для общего сервера укажите DNS/IP вместо 127.0.0.1 и доступ для установки. В какой каталог выбранного хоста распаковать дистрибутив? Свободные порты я проверю и подберу сам.
 
@@ -147,7 +147,7 @@ The `Origin` and `Referer` headers are **mandatory** — without them `/api/logi
 $headers = @{
     'Origin'     = 'https://vibecoding1c.ru'
     'Referer'    = 'https://vibecoding1c.ru/members/login'
-    'User-Agent' = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0'
+    'User-Agent' = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0'
 }
 
 $loginBody = @{
@@ -208,7 +208,7 @@ $resp      = Invoke-RestMethod -Uri "https://cloud-api.yandex.net/v1/disk/public
 $directUrl = $resp.href
 if (-not $directUrl) { throw "Yandex Disk API did not return a download href for $publicUrl" }
 
-$archive = Join-Path $env:TEMP $meta.name             # e.g. $env:TEMP\MCP_Distr.zip
+$archive = Join-Path ([IO.Path]::GetTempPath()) $meta.name   # e.g. /tmp/MCP_Distr.zip
 Invoke-WebRequest -Uri $directUrl -OutFile $archive -UseBasicParsing
 "Downloaded: {0} ({1:N0} bytes)" -f $archive, (Get-Item $archive).Length
 ```
@@ -235,7 +235,7 @@ When the headless flow above fails (captcha, login_blocked, Tilda API change, or
 
 **Do not** click "Скачать" inside the Yandex Disk page — depending on browser policy this triggers a system "Save As" dialog that an MCP agent cannot dismiss. We only need the URL of the YD tab; with it, jump back to step 1.1.e for the actual download.
 
-If no browser-automation MCP is available either, ask the user to open `https://vibecoding1c.ru/mcpserver` manually (`Start-Process` it), copy the URL of the Yandex Disk tab that opens after clicking "Скачать", paste it back, then continue with step 1.1.e.
+If no browser-automation MCP is available either, ask the user to open `https://vibecoding1c.ru/mcpserver` manually, copy the URL of the Yandex Disk tab that opens after clicking "Скачать", paste it back, then continue with step 1.1.e.
 
 ##### Step 1.1.g — Save credentials to `memory.md` (consent-only)
 
@@ -253,22 +253,22 @@ Add the credentials entry **only** if the user explicitly agreed in step 1.1.a. 
 ##### Step 1.1.h — Unpack into the target directory
 
 ```powershell
-$target  = '<TARGET_DIR>'                              # e.g. C:\Work\MCP_Distr
-$archive = '<PATH_TO_DOWNLOADED_ZIP>'                  # the file from step 1.1.e, e.g. $env:TEMP\MCP_Distr.zip
+$target  = '<TARGET_DIR>'                              # e.g. /srv/mcp/MCP_Distr
+$archive = '<PATH_TO_DOWNLOADED_ZIP>'                  # the file from step 1.1.e, e.g. /tmp/MCP_Distr.zip
 New-Item -ItemType Directory -Force -Path $target | Out-Null
 Expand-Archive -LiteralPath $archive -DestinationPath $target -Force
 Get-ChildItem -LiteralPath $target -Force | Select-Object Mode, Name, Length | Format-Table -AutoSize
 ```
 
-Verify that `<TARGET>\INSTALL.md`, `<TARGET>\config.env`, `<TARGET>\servers\` and `<TARGET>\Graph_metadata_search\` exist. The unpacked tree may also contain a nested `MCP_1C_Distr.zip` artifact alongside `INSTALL.md` — leave it as is, it is part of the published bundle and `INSTALL.md` does not require unpacking it. If the required files are missing, stop and ask the user to recheck the source. Optionally remove the downloaded archive: `Remove-Item $archive`.
+Verify that `<TARGET>/INSTALL.md`, `<TARGET>/config.env`, `<TARGET>/servers/` and `<TARGET>/Graph_metadata_search/` exist. The unpacked tree may also contain a nested `MCP_1C_Distr.zip` artifact alongside `INSTALL.md` — leave it as is, it is part of the published bundle and `INSTALL.md` does not require unpacking it. If the required files are missing, stop and ask the user to recheck the source. Optionally remove the downloaded archive: `Remove-Item $archive`.
 
 ### 2. Read the bundled instructions
 
-Read `<TARGET>\INSTALL.md` **fully** — this is the canonical source of truth. Also pre-open files that will be referenced:
+Read `<TARGET>/INSTALL.md` **fully** — this is the canonical source of truth. Also pre-open files that will be referenced:
 
-- `<TARGET>\config.env` — central configuration (license keys, paths, API keys).
-- `<TARGET>\servers\01_HelpSearchServer.md` … `<TARGET>\servers\07_1CCodeChecker.md` — per-server `docker run` commands.
-- `<TARGET>\Graph_metadata_search\docker-compose.yml` and `<TARGET>\Graph_metadata_search\.env` — Compose stack for GraphMetadata + Neo4j.
+- `<TARGET>/config.env` — central configuration (license keys, paths, API keys).
+- `<TARGET>/servers/01_HelpSearchServer.md` … `<TARGET>/servers/07_1CCodeChecker.md` — per-server `docker run` commands.
+- `<TARGET>/Graph_metadata_search/docker-compose.yml` and `<TARGET>/Graph_metadata_search/.env` — Compose stack for GraphMetadata + Neo4j.
 
 The source of truth at this step is **only files inside `<TARGET>`**. Do not replace them with instructions from `/checkmcp`, `https://docs.onerpa.ru/mcp-servery-1c`, `https://vibecoding1c.ru/`, etc. Those sources may only be used to cross-check an already executed step.
 
@@ -290,30 +290,30 @@ Either way the variant is written to `IMAGE_VARIANT` in Step 5 — not pasted in
 
 ### 4. Verify preconditions
 
-1. **Selected Docker host.** Follow `.cursor/rules/mcp-deployment.mdc`: inspect the chosen context/SSH target, daemon OS, `docker info` and `docker compose version`. Reuse a working Engine. Debian/Ubuntu uses native Docker Engine + Compose; Docker Desktop/WSL setup applies only to a selected local Windows deployment that actually needs it. An unreachable remote daemon is not a reason to install Docker locally. Verify mount paths on the daemon host and have the agent select free host ports there before launch.
+1. **Selected Docker host.** Follow `.cursor/rules/mcp-deployment.mdc`: inspect the chosen context/SSH target, daemon OS, `docker info` and `docker compose version`. Reuse a working Engine. Debian/Ubuntu uses native Docker Engine + Compose. An unreachable remote daemon is not a reason to install Docker locally. Verify mount paths on the daemon host and have the agent select free host ports there before launch.
 2. **Detailed mode only — embedding model choice.** The shipped default is RouterAI with `EMBEDDING_MODEL=qwen/qwen3-embedding-8b`; keep it unless the user deliberately picks something else. Briefly explain the alternatives (LM Studio + Qwen3 Embedding with NVIDIA GPU / OpenRouter or OpenAI API / CPU mode) and reference `https://docs.onerpa.ru/mcp-servery-1c/embedding-modeli`. For users in Russia, note that `huggingface.co` may be blocked — recommend RouterAI or LM Studio.
 
 ### 5. Fill in `config.env`
 
-Open `<TARGET>\config.env`. **Do not** invent values. For every parameter that is **empty**, prepare a single consolidated question to the user (do not ask one parameter per message). Use these prompts (skip a row if the parameter is already filled in the file):
+Open `<TARGET>/config.env`. **Do not** invent values. For every parameter that is **empty**, prepare a single consolidated question to the user (do not ask one parameter per message). Use these prompts (skip a row if the parameter is already filled in the file):
 
-Paths below belong to the selected Docker host; Windows paths are illustrative only. Obtain Linux paths for a Linux deployment and verify required files there. Persist host, bind address and selected port mappings using the deployment rule; add no unsupported keys to `config.env`.
+Paths below belong to the selected Docker host; verify required files there. Persist host, bind address and selected port mappings using the deployment rule; add no unsupported keys to `config.env`.
 
 | Parameter | Ask when | Prompt to the user |
 |---|---|---|
 | `EMBEDDING_API_KEY` | empty | Нужен ключ RouterAI (или OpenRouter / OpenAI) для embedding-моделей. Используется большинством серверов для семантического поиска. Регистрация: https://routerai.ru/ |
 | `EMBEDDING_MODEL` | **never ask** | Default is `qwen/qwen3-embedding-8b` with `EMBEDDING_API_BASE=https://routerai.ru/api/v1`. Write that pair if either key is missing or empty in `config.env`; keep a value the user already set. Only replace it when the user explicitly chose another provider, and then use that provider's model name from `INSTALL.md`. |
-| `PATH_1C_BIN` | empty | Путь к папке `bin` платформы 1С, например `C:\Program Files (x86)\1cv8\8.3.27.1936\bin`. |
+| `PATH_1C_BIN` | empty | Путь к каталогу платформы 1С, например `/opt/1cv8/x86_64/8.3.27.1936`. |
 | `PATH_METADATA` | empty | Необязательный путь к текстовому отчёту по конфигурации. Нужен только в legacy-режиме `METADATA_SOURCE=report` и для Graph + EDT; Designer XML работает без отчёта. |
 | `PATH_CODE` | empty | Путь к Designer XML-выгрузке или каталогу EDT — основной источник CodeMetadata и Graph. |
-| `PATH_BASES` | empty | Каталог для баз серверов, например `E:\bases\mcp`. Внутри будут созданы подкаталоги. |
+| `PATH_BASES` | empty | Каталог для баз серверов, например `/srv/mcp/bases`. Внутри будут созданы подкаталоги. |
 | `ONEC_AI_TOKEN` | empty | Токен 1С:Напарник. Если нет — сервер `1CCodeChecker` будет пропущен. |
 | `CHAT_API_KEY` | empty | Если `EMBEDDING_API_KEY` уже введён и провайдер тот же (по умолчанию RouterAI) — **используй тот же ключ автоматически**, не спрашивай. Иначе спроси отдельно. |
 | `IMAGE_VARIANT` / `IMAGE_TAG` | **never ask** in simple mode | `IMAGE_VARIANT` — `latest` / `light` / `arm64` per `## Image variant`; leave `IMAGE_TAG` empty unless the user names an exact tag. Add `IMAGE_VARIANT` if the archive's `config.env` lacks it; replace any `*-beta` value with the same variant without the suffix. |
 
 If the user says a parameter is unavailable (no metadata dump, no token, etc.) — mark the dependent servers as **skipped** and explicitly tell the user which ones and why. In simple mode install **all** servers that have all required data; in detailed mode also ask which optional servers to install and discuss `USE_GPU` and `SSL_VERSION` per `INSTALL.md` (the variant is already settled above — do not re-open it here).
 
-After collecting answers, **save** them back to `<TARGET>\config.env` so that `/updatemcp` and re-runs do not ask again. **License keys (`LICENSE_KEY_*`) come from the archive — never invent or copy them between fields.**
+After collecting answers, **save** them back to `<TARGET>/config.env` so that `/updatemcp` and re-runs do not ask again. **License keys (`LICENSE_KEY_*`) come from the archive — never invent or copy them between fields.**
 
 ### 6. Install servers
 
@@ -335,11 +335,11 @@ The port column contains preferred **host** ports, not mandatory assignments. Al
 
 For every server:
 
-1. Read the per-server `servers\NN_*.md` file in full.
-2. Substitute `{{...}}` placeholders in the `docker run` block from `<TARGET>\config.env` (`{{LICENSE_KEY_HELP}}` → value of `LICENSE_KEY_HELP`, etc.). **Do not echo license keys or API keys back to the user** — show command templates with placeholders unsubstituted, or with secrets masked (`-e LICENSE_KEY="***"`).
+1. Read the per-server `servers/NN_*.md` file in full.
+2. Substitute `{{...}}` placeholders in the `docker run` block from `<TARGET>/config.env` (`{{LICENSE_KEY_HELP}}` → value of `LICENSE_KEY_HELP`, etc.). **Do not echo license keys or API keys back to the user** — show command templates with placeholders unsubstituted, or with secrets masked (`-e LICENSE_KEY="***"`).
 3. **Apply the image tag.** The image reference ends as `<repo-from-the-per-server-file>:<effective tag>` — substitute `{{IMAGE_TAG}}` where the file uses a placeholder, and replace the tag part where it pins one literally (`comol/1c_help_mcp:latest` → `comol/1c_help_mcp:light`). Never change the repository name. For a variant other than `latest`, verify the tag exists first (`## Image variant → Verify the tag before pulling`); a missing tag is reported and decided with the user.
 4. Apply the selected host bind address and allocated host ports to the command/Compose config; this deployment adaptation does not change the image's internal ports or application contract. Show the target host and resolved command with secrets masked, then **wait for confirmation** before running it. Images may be several GB; first launch is heavy. Recheck candidate ports immediately before launch.
-5. For `GraphMetadataSearch` use Compose: `cd <TARGET>\Graph_metadata_search; docker-compose up -d` after merging `config.env` values into `<TARGET>\Graph_metadata_search\.env` — the effective tag goes into that `.env` too, so the stack pulls the same variant (Neo4j keeps its own pinned tag; the variant applies to the `comol/*` image only).
+5. For `GraphMetadataSearch` use Compose: `cd <TARGET>/Graph_metadata_search; docker-compose up -d` after merging `config.env` values into `<TARGET>/Graph_metadata_search/.env` — the effective tag goes into that `.env` too, so the stack pulls the same variant (Neo4j keeps its own pinned tag; the variant applies to the `comol/*` image only).
 6. If `USE_GPU=true`, add `--gpus all` right after `docker run -d` per the per-server file note.
 7. After each launch, verify redacted logs on the selected host, actual port mappings and the client-reachable endpoint, then persist the successful deployment record. If the log reports an index / schema mismatch, apply `## Image variant → Boundaries`.
 
@@ -349,7 +349,7 @@ Skip servers whose required inputs are missing and explicitly list them in the f
 
 ### 7. Per-client MCP config — register servers in the active tool
 
-**This section is the canon for the per-client MCP config placement** — file path, top-level key, per-server shape, the Kilo legacy-file warning and the OpenCode `onec-` key rule. `/updatemcp`, `/checkmcp`, `/doctor` and the optional-tool installers point here; `install.ps1` renders the same placement.
+**This section is the canon for the per-client MCP config placement** — file path, top-level key, per-server shape, the Kilo legacy-file warning and the OpenCode `onec-` key rule. `/updatemcp`, `/checkmcp`, `/doctor` and the optional-tool installers point here.
 
 After containers are up, write the MCP config for the active client. **The file path and JSON shape differ per client** — using the wrong combination (most commonly: writing Cursor-style `mcpServers` into a Kilo / OpenCode file) results in a silently empty MCP list in `/mcps` and missing tools in the agent session. The canonical fragment from `INSTALL.md` STEP 4 covers Cursor only; for the other clients use the table below.
 
@@ -357,7 +357,7 @@ All localhost URLs below are shape examples. Replace them with the full verified
 
 | Client | Config file | Top-level key | Per-server shape |
 |---|---|---|---|
-| Cursor | `.cursor/mcp.json` (project) or `%USERPROFILE%\.cursor\mcp.json` (global) | `mcpServers` | `{ "url": "...", "connection_id": "..." }` |
+| Cursor | `.cursor/mcp.json` (project) or `~/.cursor/mcp.json` (global) | `mcpServers` | `{ "url": "...", "connection_id": "..." }` |
 | Claude Code | `.mcp.json` (project) or `~/.claude/mcp.json` (global) | `mcpServers` | `{ "type": "http", "url": "..." }` |
 | Command Code | `.mcp.json` (project; shared with Claude Code) or `~/.commandcode/mcp.json` (user) | `mcpServers` | `{ "type": "http", "url": "..." }` (`type` aliases `transport`) |
 | Kilo Code (v7.x+) | `.kilo/kilo.json` (project) — also `kilo.json` / `kilo.jsonc` / `.kilo/kilo.jsonc`; global `~/.config/kilo/kilo.json` | `mcp` | `{ "type": "remote", "url": "...", "enabled": true }` |
@@ -459,9 +459,9 @@ Short user summary:
 
 ## Limits
 
-- The command **does not invent** installation steps that are not in `<TARGET>\INSTALL.md` and `<TARGET>\servers\*.md`. If the bundled instruction lacks something, ask the user instead of filling gaps from memory.
-- The command **does not echo or persist license keys / API tokens** in chat, in the repo, or in any committed file. Keys live only in `<TARGET>\config.env` and in container environment variables.
+- The command **does not invent** installation steps that are not in `<TARGET>/INSTALL.md` and `<TARGET>/servers/*.md`. If the bundled instruction lacks something, ask the user instead of filling gaps from memory.
+- The command **does not echo or persist license keys / API tokens** in chat, in the repo, or in any committed file. Keys live only in `<TARGET>/config.env` and in container environment variables.
 - The command **may** store Tilda member-area credentials (`tilda_login`, `tilda_password`) in `memory.md`, but **only** after explicit user consent on the run that introduced them (canon for the credentials policy — `/updatemcp` points here). Treat the credentials as low-sensitivity per the user's own statement — scope is access to a public distribution link, not payment / billing. Credentials are re-used by every `/installmcp` / `/updatemcp` run (the Tilda session token is short-lived and obtained fresh each time, not cached).
 - The command **does not run** `docker run` / `docker compose up` / `docker pull` without explicit user confirmation; images may be several GB.
 - The command **never installs a `*-beta` tag**: those tags are no longer published.
-- The graph server (`1c-graph-metadata-mcp`) requires Neo4j and the Compose stack from `<TARGET>\Graph_metadata_search\`. Execute it strictly by `servers/02_GraphMetadataSearch.md`, not by generic recipes from `/checkmcp`.
+- The graph server (`1c-graph-metadata-mcp`) requires Neo4j and the Compose stack from `<TARGET>/Graph_metadata_search/`. Execute it strictly by `servers/02_GraphMetadataSearch.md`, not by generic recipes from `/checkmcp`.

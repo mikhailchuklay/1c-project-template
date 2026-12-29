@@ -39,11 +39,11 @@ PowerShell examples in this skill (`SKILL.md` and every `docs/*.md`) use the pre
 
 The same convention applies to `docs/*.md` references like `skills/1c-metadata-manage/tools/1c-skd-info/modes-reference.md`.
 
-## Runtime selection — Windows / Linux / macOS
+## Runtime selection
 
 XML saving in `form-edit`, `form-add`, `remove-form`, `form-compile` registration, `meta-edit`, `meta-copy`, `meta-rename`, `cf-edit`, `cfe-borrow` registration/merge, `skd-edit`, `subsystem-edit`, `subsystem-compile` registration, `interface-edit`, `role-edit`, `add-template` and `add-help` retains the input CRLF/LF style and uses Configurator's compact empty tags (`<Tag/>`). Formatting-only changes should not be repaired by a global replacement that can alter literal XML in comments or CDATA.
 
-On Windows run the shipped `.ps1` entry points with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <script>.ps1 …`: with the default Restricted policy Windows PowerShell 5.1 refuses a plain `-File` run ("running scripts is disabled on this system"), and the flag is a per-process fix that changes no machine setting. On Linux / macOS run the same `.ps1` with PowerShell 7 — `pwsh -NoLogo -NonInteractive -File <script.ps1> …`, same parameters (PowerShell 7 is in the 1commerce container images). [runtime-selection.md](docs/runtime-selection.md) lists the nine commands that also have a Python entry point and the Windows-only tools (`db-*`, `cfe-update-from-bin`, `epf-build` / `epf-dump`, `mxl-render`, `web-*.ps1`) with their Linux replacements. A missing runtime never permits hand-editing metadata XML.
+Run the shipped `.ps1` entry points with PowerShell 7 — `pwsh -NoLogo -NonInteractive -File <script.ps1> …` (it is in the 1commerce container images). [runtime-selection.md](docs/runtime-selection.md) lists the nine commands that also have a Python entry point and what replaced the Windows-only infobase tools.
 
 ## Logical addressing and optional preview
 
@@ -69,15 +69,14 @@ Delegate to the **`1c-metadata-manager`** subagent (`.cursor/agents/metadata-man
 | Form-compile DSL reference — full JSON DSL spec for `1c-form-compile`, `--from-object` mode, presets | [form-compile-dsl.md](docs/form-compile-dsl.md) |
 | Data Composition Schema (DCS/SKD) — create, edit, analyze, decompile, validate | [skd-manage.md](docs/skd-manage.md) |
 | Spreadsheet documents (MXL) — create, decompile, analyze, validate | [mxl-manage.md](docs/mxl-manage.md) |
-| Spreadsheet documents (MXL) — PNG sketch of a layout, A4 width estimate (Windows) | [mxl-render.md](docs/mxl-render.md) |
 | Roles and access rights — create, edit, analyze, validate | [role-manage.md](docs/role-manage.md) |
 | External processors/reports (EPF/ERF) — scaffold, build, dump, validate | [epf-manage.md](docs/epf-manage.md) |
 | BSP/SSL registration and commands | [bsp-manage.md](docs/bsp-manage.md) |
 | Configuration (CF) and complete dump integrity (CF/CFE) — create, edit, analyze, validate | [cf-manage.md](docs/cf-manage.md) |
-| Extensions (CFE) — create, borrow, diff, patch, transfer, validate, update/import from binary `.cfe` (auto-name verified on `1cv8`; pass `-Extension` for `ibcmd`) | [cfe-manage.md](docs/cfe-manage.md) |
+| Extensions (CFE) — create, borrow, diff, patch, transfer, validate, update from binary `.cfe` | [cfe-manage.md](docs/cfe-manage.md) |
 | Vendor support state — "на замке", editability, off-support | [support-manage.md](docs/support-manage.md) |
 | XDTO packages — analyze, create from XSD, export, edit, validate | [xdto-manage.md](docs/xdto-manage.md) |
-| Databases — create, run, load, dump, isolated `.build/` snapshot (`db-fetch`), DT backup, extensions in the infobase | [db-manage.md](docs/db-manage.md) |
+| Databases — create, run, load, dump, isolated `.build/` snapshot, DT backup, extensions in the infobase | [db-manage.md](docs/db-manage.md) |
 | Subsystems — create, edit, analyze, validate | [subsystem-manage.md](docs/subsystem-manage.md) |
 | Command interface — edit, validate | [interface-manage.md](docs/interface-manage.md) |
 | Templates/layouts management — add, remove | [template-manage.md](docs/template-manage.md) |

@@ -23,7 +23,7 @@ Takes a compact JSON definition and generates `Template.xml` of a spreadsheet do
 ### Command
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-mxl-compile/scripts/mxl-compile.ps1 -JsonPath "<path>.json" -OutputPath "<path>/Template.xml"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-mxl-compile/scripts/mxl-compile.ps1 -JsonPath "<path>.json" -OutputPath "<path>/Template.xml"
 ```
 
 Parameters are named only (`-JsonPath`, `-OutputPath`); positional arguments are not bound.
@@ -154,7 +154,7 @@ Takes a `Template.xml` of a spreadsheet document and generates the JSON DSL. Rev
 ### Command
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-mxl-decompile/scripts/mxl-decompile.ps1 -TemplatePath "<path>/Template.xml" -OutputPath "<path>.json"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-mxl-decompile/scripts/mxl-decompile.ps1 -TemplatePath "<path>/Template.xml" -OutputPath "<path>.json"
 ```
 
 Always pass `-OutputPath`: without it the JSON goes to stdout followed by two summary lines (`Areas: …`, `Fonts: …`), so captured stdout is not valid JSON.
@@ -214,17 +214,17 @@ Specify either `-TemplatePath` (a `Template.xml` / `Template.mxlx` file or its `
 ### Command
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-mxl-info/scripts/mxl-info.ps1 -TemplatePath "<path>/Ext/Template.xml"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-mxl-info/scripts/mxl-info.ps1 -TemplatePath "<path>/Ext/Template.xml"
 ```
 
 Or on an EDT `Template.mxlx` / template directory, optionally filtered to one area:
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-mxl-info/scripts/mxl-info.ps1 -TemplatePath "<edt-src>/Catalogs/X/Templates/PrintForm/Template.mxlx" -Area "Header"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-mxl-info/scripts/mxl-info.ps1 -TemplatePath "<edt-src>/Catalogs/X/Templates/PrintForm/Template.mxlx" -Area "Header"
 ```
 
 Or by processor/template name:
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-mxl-info/scripts/mxl-info.ps1 -ProcessorName "<Name>" -TemplateName "<Template>" [-SrcDir "<dir>"]
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-mxl-info/scripts/mxl-info.ps1 -ProcessorName "<Name>" -TemplateName "<Template>" [-SrcDir "<dir>"]
 ```
 
 Additional flags:
@@ -374,12 +374,12 @@ Checks `Template.xml` for structural errors that the 1C platform may silently ig
 ### Command
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-mxl-validate/scripts/mxl-validate.ps1 -TemplatePath "<path>"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-mxl-validate/scripts/mxl-validate.ps1 -TemplatePath "<path>"
 ```
 
 Or by processor/template name:
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-mxl-validate/scripts/mxl-validate.ps1 -ProcessorName "<Name>" -TemplateName "<Template>" [-SrcDir "<dir>"]
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-mxl-validate/scripts/mxl-validate.ps1 -ProcessorName "<Name>" -TemplateName "<Template>" [-SrcDir "<dir>"]
 ```
 
 ### Checks Performed

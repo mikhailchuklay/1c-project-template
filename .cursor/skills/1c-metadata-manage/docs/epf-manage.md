@@ -23,7 +23,7 @@ Generates the minimal set of XML source files for a 1C external data processor: 
 ### Command
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-epf-scaffold/scripts/init.ps1 -Name "<Name>" [-Synonym "<Synonym>"] [-SrcDir "<SrcDir>"] [-FormatVersion "2.17"]
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-epf-scaffold/scripts/init.ps1 -Name "<Name>" [-Synonym "<Synonym>"] [-SrcDir "<SrcDir>"] [-FormatVersion "2.17"]
 ```
 
 `-FormatVersion` (default `2.17`) is the dump format of the scaffold: a standalone EPF has no `Configuration.xml` to inherit it from, and the form / template / help tools read the version from this root file. Tested range `2.17`–`2.21`; outside it the scaffold is still emitted, with a warning on stderr; a malformed value exits 1. Use the version of the platform that will build it (`2.17` = 8.3.24, `2.21` = 8.5). The synonym is XML-escaped (`&`, `<`, `>`).
@@ -49,7 +49,7 @@ After scaffolding, use these skills to build out the processor:
 - **Add a form**: `1c-form-scaffold` skill
 - **Add a template/layout**: `1c-template-manage` skill
 - **Register with SSL (BSP)**: `bsp-manage.md` section 1 «Registration»
-- **Build EPF**: `1c-epf-build` skill
+- **Build EPF**: section 3
 - **Validate**: `1c-epf-validate` skill
 
 ---
@@ -61,7 +61,7 @@ Generates the minimal set of XML source files for a 1C external report: root met
 ### Usage
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-erf-scaffold/scripts/init.ps1 -Name "<Name>" [-Synonym "<Synonym>"] [-SrcDir "<SrcDir>"] [-WithSKD] [-BspForms] [-FormatVersion "2.17"]
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-erf-scaffold/scripts/init.ps1 -Name "<Name>" [-Synonym "<Synonym>"] [-SrcDir "<SrcDir>"] [-WithSKD] [-BspForms] [-FormatVersion "2.17"]
 ```
 
 | Parameter | Required | Default | Description |
@@ -108,7 +108,7 @@ After scaffolding, use these skills to build out the report:
 - **Add/edit DCS**: `1c-skd-compile` or `1c-skd-edit` skill
 - **Add a template/layout**: `1c-template-manage` skill
 - **Add help**: `1c-help-manage` skill
-- **Build ERF**: `1c-epf-build` skill (same script for EPF and ERF)
+- **Build ERF**: section 3 (same for EPF and ERF)
 - **Validate**: `1c-epf-validate` skill (auto-detects ERF)
 
 ---
@@ -117,118 +117,49 @@ After scaffolding, use these skills to build out the report:
 
 Before diagnosing an error, checking XML sources or building an external data processor (`EPF`) or external report (`ERF`), bind the external file to its target configuration, version and source dump:
 
-1. **Determine configuration and version.** Read `<Name>`, `<Version>` and `<CompatibilityMode>` from the target dump's `Configuration.xml` (or check the configured infobase / `.v8-project.json` entry / user prompt). Inspect the EPF/ERF root XML (`format` version, `ExternalDataProcessor` vs `ExternalReport`, referenced metadata types, common modules, common forms and БСП `СведенияОВнешнейОбработке` if present) to spot compatibility clues.
-2. **State source provenance for XML checks.** Report the exact configuration XML dump used by `epf-build`'s pre-check and where its path came from, following `epf-build`'s resolution precedence: explicit `-ConfigSrc` → `.dev.env` `EXPORT_PATH` → `.v8-project.json` `configSrc` (or stub-only without a configuration dump when none is configured).
-3. **Resolve ambiguity before concluding.** If two or more configurations or versions are available in the workspace / `.v8-project.json` / MCP projects and binding is unknown, ask the user to choose the target configuration and version — never pick by list order or guess.
-4. **Do not carry conclusions across configurations (A → B example).** Suppose common module `УчетКонтрольСервер` exists **only in Configuration A** (`КонфигурацияА` v2.1, dump from `-ConfigSrc`), and does **not** exist in **Configuration B** (`КонфигурацияБ` v3.0, dump from `-ConfigSrc` / `EXPORT_PATH`). When checking both an **EPF** (`ПодборЗаказов.epf`) and an **ERF** (`АнализОтгрузок.erf`) that call `УчетКонтрольСервер.ПроверитьОстатки(...)`:
-   - Against **A** (`КонфигурацияА` v2.1, source `-ConfigSrc`): `УчетКонтрольСервер` is found in A's dump; pre-check creates its stub double and evaluates syntax/handlers for A.
-   - After switching to **B** (`КонфигурацияБ` v3.0, source `-ConfigSrc` / `EXPORT_PATH`): re-run resolution from scratch against B's dump — never reuse A's resolved modules or conclusions. Against B's complete dump, both EPF and ERF report `УчетКонтрольСервер` missing in B.
+1. **Determine configuration and version.** Read `<Name>`, `<Version>` and `<CompatibilityMode>` from the target dump's `Configuration.xml` (or check the configured infobase / user prompt). Inspect the EPF/ERF root XML (`format` version, `ExternalDataProcessor` vs `ExternalReport`, referenced metadata types, common modules, common forms and БСП `СведенияОВнешнейОбработке` if present) to spot compatibility clues.
+2. **State source provenance for XML checks.** Report the exact configuration XML dump the sources were checked against and where its path came from (the user, `.dev.env` `EXPORT_PATH`).
+3. **Resolve ambiguity before concluding.** If two or more configurations or versions are available in the workspace / MCP projects and binding is unknown, ask the user to choose the target configuration and version — never pick by list order or guess.
+4. **Do not carry conclusions across configurations (A → B example).** Suppose common module `УчетКонтрольСервер` exists **only in Configuration A** (`КонфигурацияА` v2.1), and does **not** exist in **Configuration B** (`КонфигурацияБ` v3.0). When checking both an **EPF** (`ПодборЗаказов.epf`) and an **ERF** (`АнализОтгрузок.erf`) that call `УчетКонтрольСервер.ПроверитьОстатки(...)`:
+   - Against **A** (`КонфигурацияА` v2.1): `УчетКонтрольСервер` is found in A's dump.
+   - After switching to **B** (`КонфигурацияБ` v3.0): re-run resolution from scratch against B's dump — never reuse A's resolved modules or conclusions. Against B's complete dump, both EPF and ERF report `УчетКонтрольСервер` missing in B.
    - **Incomplete index or undetermined target:** never carry findings from A into B and never claim a module is absent on an incomplete dump/index — leave absence open and state which dump/index or target choice is missing.
-5. **Stub-check boundary.** A passing pre-check in a temporary stub infobase (`stub-db-create` with empty common-module, common-form and reference-type doubles) validates syntax/handlers against stubs only and **does not prove** runtime execution or full compatibility in the target infobase; verify runtime in the actual target infobase (`-InfoBasePath` / server connection + `db-run`).
+5. **Build boundary.** A successful build only packs XML and modules, it compiles nothing: verify syntax and runtime in the actual target infobase.
 
 ---
 
 ## 3. Build — Compile from XML Sources
 
-Builds an EPF or ERF file from XML sources using the 1C platform. The same script handles both data processors and reports.
+The platform builds EPF and ERF the same way. MCP `vrunner` — `epf_compile`; without it the Designer wrapper, which takes the platform and the infobase from `.dev.env`:
 
-### Usage
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-epf-build/scripts/epf-build.ps1 <parameters>
+```bash
+tools/designer-batch.sh -- /LoadExternalDataProcessorOrReportFromFiles "$PWD/src/МояОбработка.xml" "$PWD/build/МояОбработка.epf"
 ```
 
-| Parameter | Required | Description |
-|-----------|:--------:|-------------|
-| `-V8Path <path>` | no | Platform bin directory (auto-detect if not set) |
-| `-InfoBasePath <path>` | * | File infobase |
-| `-InfoBaseServer <server>` | * | 1C server (for server databases) |
-| `-InfoBaseRef <name>` | * | Database name on server |
-| `-UserName <name>` | no | User name |
-| `-Password <password>` | no | Password |
-| `-SourceFile <path>` | yes | Path to root XML source file |
-| `-OutputFile <path>` | yes | Path to output EPF/ERF file |
-| `-Checks <list>` | no | Source check before the build: `modules` (syntax), `handlers` (form handlers exist), `unreferenced`, `empty-handlers`, `config` (integrity, references); `off` — no check. Default `modules,handlers` |
-| `-Context <list>` | no | Contexts of the `modules` check. Default `ThinClient,Server` |
-| `-ConfigSrc <path>` | no | XML dump of the configuration the processor will run in — its common modules become visible to the check. Default: `.dev.env` `EXPORT_PATH`, then `configSrc` of the `.v8-project.json` record |
-
-> `*` — optional. Without a connection the script creates a temporary stub infobase (metadata stubs for the referenced types) and deletes it after the build.
-
-### Database Resolution
-
-Take the infobase and platform from `.dev.env` (`INFOBASE_PATH`, `PLATFORM_PATH`; see [db-manage.md](db-manage.md) for the full resolution order). If no infobase is configured, omit the connection: the stub infobase is created automatically.
+Build against an infobase with the **target configuration**: references to its types and common forms resolve there, and an empty base refuses them («Неизвестный объект метаданных - …»).
 
 ### Source Check Before the Build
 
-`/LoadExternalDataProcessorOrReportFromFiles` only packs XML and modules — it compiles nothing, so a broken module used to reach the user and fail when the processor was opened. The platform has no "check an external processor" command, but it checks a **configuration** object. So by default `epf-build` embeds the processor into the configuration of a temporary stub infobase (`stub-db-create -EmbedSourceFile`; the copy gets its own GUIDs) and runs `/CheckConfig` (with `/DumpResult`) before building:
+The build compiles no module, so a broken one reaches the user and fails when the processor is opened. Before handing a file over:
 
-- Findings cancel the build (exit 1, no output file). Each platform line is printed with the source file it points to (`-> …\Ext\ObjectModule.bsl`).
-- With an explicit `-InfoBasePath` the check runs in its own temporary infobase — the processor is never put into the configuration of your base — and the build then runs in your base.
-- Common modules: code that calls a configuration common module (`ОбщегоНазначения.…`) fails the check as «Переменная не определена» unless the check sees the configuration dump. The stub gets an empty double (real context flags, no body) of every common module the code names that exists in `-ConfigSrc` / `EXPORT_PATH` / `configSrc`; a name missing from the dump stays an error, with a `[hint]`. Code calling methods of a **global** common module without the module name fails even with the dump — build it with `-Checks off`.
-- Common forms (`CommonForm.<Name>` in `DefaultForm` etc.) get empty stubs in the check infobase too, so БСП reports pass (checked on 8.3.27.2130 with `erf-init -BspForms`).
-- **Cost**: on 8.3.27.2130 a minimal processor took ~11 s with the check against ~4–5 s with `-Checks off` (stub with the embedded object + `/CheckConfig`; with `-InfoBasePath` a separate check infobase is created, ~12 s against ~4 s). Larger processors and dumps add to that.
-- **Switching it off**: `-Checks off` for one build; `.v8-project.json` `externalCheck: false` for the project. Keep it on for anything that is handed to a user.
-
-The check runs through 1cv8 only: an `ibcmd` build takes the `1cv8.exe` next to it and skips the check with a note when there is none.
-
-### Return Codes
-
-| Code | Description |
-|------|-------------|
-| 0 | Successful build |
-| 1 | Error (check log), findings of the source check, any unhandled script error |
-
-### Reference Types
-
-If the processor/report uses configuration reference types (`CatalogRef.XXX`, `DocumentRef.XXX`), the stub infobase gets metadata stubs for them (catalogs, documents, registers with the record-set columns forms use, defined types, common forms and the common pictures that forms name as `CommonPicture.<Name>`…). The stub configuration takes its dump format from the sources (`2.17` only when the version cannot be read) and the matching compatibility mode (`2.13` → `Version8_3_20` … `2.16` → `Version8_3_23`, otherwise `Version8_3_24`), so sources dumped by an older platform build on that platform. When the stubs cannot describe the configuration well enough, build against an infobase with the target configuration (`-InfoBasePath`).
+1. `epf-validate` on the sources (section 5) and the BSL gates on every module (`syntaxcheck_file` → `check_1c_code`).
+2. Open the built file in a test infobase and run its main scenario: managed forms — QA MCP, ordinary forms and printing — `tools/thick-client-check.sh`.
 
 ### Common Forms
 
-`DefaultForm` / `DefaultSettingsForm` / `DefaultVariantForm` (and the auxiliary ones) may be `CommonForm.<Name>` — a common form of the configuration, as БСП reports use. The platform refuses the build in an infobase without that form («Неизвестный объект метаданных - CommonForm.<Name>»). Without an explicit infobase the stub database gets an empty common form of each referenced name, so the build passes; the reference is stored by name and resolves to the real form of the configuration the report is opened in (checked on 8.3.27).
-
-### Examples
-
-```powershell
-# Build data processor (file database)
-... -InfoBasePath "C:\Bases\MyDB" -SourceFile "src\МояОбработка.xml" -OutputFile "build\МояОбработка.epf"
-
-# Build report (server database)
-... -InfoBaseServer "srv01" -InfoBaseRef "MyDB" -UserName "Admin" -Password "secret" -SourceFile "src\МойОтчёт.xml" -OutputFile "build\МойОтчёт.erf"
-```
-
-### Verification
-
-After building, test by running: `1c-db-ops db-run ... -Execute build/MyProcessor.epf`
+`DefaultForm` / `DefaultSettingsForm` / `DefaultVariantForm` (and the auxiliary ones) may be `CommonForm.<Name>` — a common form of the configuration, as БСП reports use. The platform refuses the build in an infobase without that form. The reference is stored by name and resolves to the form of the configuration the report is opened in.
 
 ---
 
 ## 4. Dump — Disassemble to XML Sources
 
-Disassembles an EPF or ERF file into XML sources using the 1C platform (hierarchical format). The same script handles both data processors and reports.
+MCP `vrunner` — `epf_decompile`; or the Designer wrapper (hierarchical format, EPF and ERF alike):
 
-### Usage
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-epf-dump/scripts/epf-dump.ps1 <parameters>
+```bash
+tools/designer-batch.sh -- /DumpExternalDataProcessorOrReportToFiles "$PWD/src/МояОбработка.xml" "$PWD/build/МояОбработка.epf" -Format Hierarchical
 ```
 
-| Parameter | Required | Description |
-|-----------|:--------:|-------------|
-| `-V8Path <path>` | no | Platform bin directory (auto-detect if not set) |
-| `-InfoBasePath <path>` | * | File infobase |
-| `-InfoBaseServer <server>` | * | 1C server |
-| `-InfoBaseRef <name>` | * | Database name on server |
-| `-UserName <name>` | no | User name |
-| `-Password <password>` | no | Password |
-| `-InputFile <path>` | yes | Path to EPF/ERF file |
-| `-OutputDir <path>` | yes | Directory for XML source output |
-| `-Format <format>` | no | `Hierarchical` (default) / `Plain` |
-
-> `*` — either `-InfoBasePath` or the `-InfoBaseServer` + `-InfoBaseRef` pair is required.
-
-### Database Resolution
-
-Take the infobase and platform from `.dev.env` (see [db-manage.md](db-manage.md)). If no infobase is configured — create an empty infobase in `./base`.
+Dump in an infobase with the configuration the file was made for: in a foreign or empty base reference types are lost. On platform 8.5.4+ omit `-Format`.
 
 ### Hierarchical Format Output
 
@@ -252,23 +183,6 @@ Take the infobase and platform from `.dev.env` (see [db-manage.md](db-manage.md)
                 └── Template.<ext>
 ```
 
-### Return Codes
-
-| Code | Description |
-|------|-------------|
-| 0 | Successful dump |
-| 1 | Error (check log) |
-
-### Examples
-
-```powershell
-# Dump data processor
-... -InfoBasePath "C:\Bases\MyDB" -InputFile "build\МояОбработка.epf" -OutputDir "src"
-
-# Dump report
-... -InfoBasePath "C:\Bases\MyDB" -InputFile "build\МойОтчёт.erf" -OutputDir "src"
-```
-
 ---
 
 ## 5. Validate — Check Correctness
@@ -280,7 +194,7 @@ The script auto-detects the type (ExternalDataProcessor or ExternalReport).
 ### Usage
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-epf-validate/scripts/epf-validate.ps1 -ObjectPath "<path>"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-epf-validate/scripts/epf-validate.ps1 -ObjectPath "<path>"
 ```
 
 | Parameter | Required | Default | Description |
@@ -325,7 +239,7 @@ Exit code: 0 = all checks passed, 1 = errors found.
 ```
 1c-epf-scaffold <Name>                — create processor
 1c-epf-validate src/<Name>.xml        — check result
-1c-epf-build <Name>                   — build EPF
+section 3                             — build EPF
 ```
 
 ### Report
@@ -333,15 +247,15 @@ Exit code: 0 = all checks passed, 1 = errors found.
 ```
 1c-erf-scaffold <Name> --with-skd    — create report with DCS
 1c-epf-validate src/<Name>.xml        — check result (same script)
-1c-epf-build <Name>                   — build ERF
+section 3                             — build ERF
 ```
 
 ### Fix a Bug in a Data Processor
 
-1. Dump: `db-dump-xml` or use `1c-epf-dump`
+1. Dump: section 4
 2. Edit BSL files
-3. Build: `1c-epf-build`
-4. Test: `db-run` with the built EPF
+3. Build: section 3
+4. Test: open the built file in the test infobase (section 3, *Source Check*)
 
 ---
 

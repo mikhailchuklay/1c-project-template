@@ -29,7 +29,7 @@
 | Каталог | Назначение |
 |---------|------------|
 | `docs/analysis/<кейс>/` | Документы аналитика: опрос, процесс, ТЗ, приёмка, инструкция (навыки `1c-analyst-*`); создаётся при первом кейсе |
-| `deploy/` | Скрипты публикации ИБ (MCP HTTP-сервис) |
+| `deploy/` | Образец публикации ИБ (MCP HTTP-сервис) |
 | `openspec/` | Spec-driven development |
 | `.cursor/` | MCP и навыки AI-агента |
 | `.vscode/` | Настройки IDE, отладка 1С |
@@ -48,9 +48,9 @@
 
 ### Вариант 2 — скрипт (CI / новая машина без UI)
 
-```powershell
-cd x:\dev-projects\{PROJECT_SLUG}
-.\tools\init-project-structure.ps1
+```bash
+cd ~/Projects/{PROJECT_SLUG}
+pwsh -NoLogo -NonInteractive -File tools/init-project-structure.ps1
 ```
 
 Манифест каталогов: `tools/project-structure.json`.

@@ -6,19 +6,19 @@ description: "Install Vercel Labs agent-desktop and register its local stdio MCP
 
 Install on the machine whose desktop the agent will operate. QA MCP drives 1C thin-client forms. Use agent-browser for web pages and agent-desktop for native windows and dialogs. Keep the project's `UI_TESTING` and tool policies in effect: the key is `TOOL_AGENT_DESKTOP`, and when it is absent the former `TOOL_WINDOWS_MCP` value applies (`.cursor/rules/tool-policy.mdc`).
 
-Run this command only when the user invokes it or selects the tool in `/installtools`. Never install the package as a side effect of a UI check. It replaces the former Windows-MCP installer.
+Run this command only when the user invokes it or selects the tool in `/installtools`. Never install the package as a side effect of a UI check.
 
 ## Install the CLI
 
 1. Inspect the active client's configuration and look for an existing executable. Run `agent-desktop --version` if present. Reuse a working installation.
 2. For a selected installation with Node.js and npm, run `npm install --global agent-desktop`. A matching native archive from [official releases](https://github.com/vercel-labs/agent-desktop/releases) also works. Keep any platform helpers beside the executable.
-3. Windows uses UI Automation in the signed-in user's interactive desktop. On Linux use the signed-in user's graphical session and its AT-SPI accessibility bus. An SSH-only host or headless container can expose the MCP tool catalog without having access to a desktop. Review the [Windows](https://agent-browser.dev/desktop/platforms/windows) or [Linux](https://agent-browser.dev/desktop/platforms/linux) platform guide for prerequisites and capture limits.
+3. Use the signed-in user's graphical session and its AT-SPI accessibility bus. An SSH-only host or headless container can expose the MCP tool catalog without having access to a desktop. Review the [Linux](https://agent-browser.dev/desktop/platforms/linux) platform guide for prerequisites and capture limits.
 
 ## Register MCP
 
 Merge the `agent-desktop` stdio entry into the selected client and scope. Keep other servers and their settings. When replacing a previous desktop server, remove its registration in that scope once the new entry passes the protocol check. Preserve any explicit tool-policy choice during the migration.
 
-Use the executable name on a host that can resolve it. For a Windows client that starts native processes directly or has a different PATH, set `command` to the absolute native executable from the release or npm package. For npm, find the global package root with `npm root -g` and select the host architecture's executable from `agent-desktop/bin/` (for example `agent-desktop-win32-x64.exe`). Keep the server argument as a separate string.
+Use the executable name on a host that can resolve it. For a client with a different PATH, set `command` to the absolute native executable from the release or npm package. For npm, find the global package root with `npm root -g` and select the host architecture's executable from `agent-desktop/bin/` (for example `agent-desktop-linux-x64`). Keep the server argument as a separate string.
 
 JSON clients with `mcpServers`:
 

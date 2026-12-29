@@ -3,7 +3,7 @@
 // запуском — kenryu42/cc-safety-net (MIT), см. NOTICE.md. Поиск по регулярным выражениям заменён разбором
 // команды: упоминание в тексте (grep, echo, сообщение коммита, heredoc) — не запуск.
 //
-// Проверяется только команда, которую набрал агент. Что запускают внутри себя tools/*.sh и скрипты db-ops,
+// Проверяется только команда, которую набрал агент. Что запускают внутри себя tools/*.sh,
 // хук не видит: там свои проверки (designer-batch.sh, dev-env-guard). Переменные не раскрываются.
 // Рекурсивное и массовое удаление намеренно не проверяется: им убирают ~/scratch и каталоги задач.
 //
@@ -137,8 +137,8 @@ function rule({ name, raw, args }, previous) {
     const keys = new Set(args.filter(a => /^[-/]/.test(a)).map(a => a.slice(1).toLowerCase()));
     if (keys.has('erasedata')) return deny('/EraseData удаляет данные информационной базы. Запрещено правилами; при необходимости команду выполняет сам пользователь.');
     if (keys.has('managecfgsupport') && keys.has('disablesupport')) return deny('Снятие конфигурации с поддержки необратимо и прекращает обновления. Запрещено правилами; доработка — в расширении.');
-    if (keys.has('deletecfg') && keys.has('allextensions')) return deny('/DeleteCfg -AllExtensions удаляет все расширения базы, включая чужие. Запрещено правилами; одно расширение — db-cfe-admin delete.');
-    if (keys.has('restoreib')) return ask('/RestoreIB заменяет содержимое базы снимком. Обычный путь — /restore-testbase (db-load-dt.ps1).');
+    if (keys.has('deletecfg') && keys.has('allextensions')) return deny('/DeleteCfg -AllExtensions удаляет все расширения базы, включая чужие. Запрещено правилами; одно расширение — tools/designer-batch.sh -- /DeleteCfg -Extension <имя>.');
+    if (keys.has('restoreib')) return ask('/RestoreIB заменяет содержимое базы снимком. Обычный путь — /restore-testbase.');
     if (keys.has('configurationrepositoryunbindcfg')) return ask('Отвязка от хранилища обходит захват объектов: только по согласованию. Обычный путь — tools/designer-batch.sh.');
     if (keys.has('configurationrepositoryunlock') && keys.has('force')) return ask('Принудительное снятие захвата в хранилище отменяет чужие захваты.');
     return null;

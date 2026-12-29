@@ -15,14 +15,14 @@ QA MCP (connection `1c-qa`) is the 1C test manager: it connects to a 1C test cli
 All of these hold:
 
 - `UI_TESTING` allows the check (`.cursor/rules/dev-standards-env.mdc → UI_TESTING`): `essential` / `auto` after the change reached the dev/test infobase, `manual` on an explicit request, never under `off`.
-- `TOOL_QA` is not `off` (`.cursor/rules/mcp-policy.mdc → Tool availability`). The server exists only inside a Linux workplace `dev-<login>` on dev-workplaces (`http://qa:8020/mcp`, paired container `qa-<login>`); on Windows `auto` resolves to `off` and this route does not apply (`ui-testing-tools.md → Route order`).
+- `TOOL_QA` is not `off` (`.cursor/rules/mcp-policy.mdc → Tool availability`). The server exists only inside a Linux workplace `dev-<login>` on dev-workplaces (`http://qa:8020/mcp`, paired container `qa-<login>`); without it `auto` resolves to `off` and this route does not apply (`ui-testing-tools.md → Route order`).
 - The `qa_*` / `ui_*` tools are exposed in this session and `qa_status` answers. A config entry or `/healthz` proves nothing.
 - The target is an authorized dev/test infobase (`INFOBASE_ROLE`), the one in `.dev.env`.
 - The scenario runs under `QA_TEST_USER` (named, non-admin, with the rights the change needs). Empty: ask once in the apply preflight round or run under `IB_USER` and record the limitation; do not search users, templates and access groups with infobase queries.
 
 Otherwise use the web fallback of `ui-testing-tools.md`, or report the check unrun with the reason. `TOOL_QA=required` with the server missing blocks the check; the web client does not replace it.
 
-**Before the first action load `.cursor/rules/qa-testclient.mdc`.** It owns what the server does not do: starting and stopping the test client (`scripts/qa-testclient.ps1` on Windows, `scripts/qa-testclient.sh` on Linux), visible or hidden window, screenshots, windows outside the client (`agent-desktop`), where the server expects the client to be, and confirming data through `1c-data-mcp`. Tool argument names come from the exposed schemas; `qa_playbook` returns the sequence for the current executor.
+**Before the first action load `.cursor/rules/qa-testclient.mdc`.** It owns what the server does not do: starting and stopping the test client (`scripts/qa-testclient.sh`), visible or hidden window, screenshots, windows outside the client (`agent-desktop`), where the server expects the client to be, and confirming data through `1c-data-mcp`. Tool argument names come from the exposed schemas; `qa_playbook` returns the sequence for the current executor.
 
 ## Other MCP servers in a check
 
@@ -42,7 +42,7 @@ When a check needs metadata, form structure, impact, error source or live data, 
    | `executor` | What it is | Test client |
    |---|---|---|
    | `native` | The container is the test manager and speaks the test-client protocol; no 1C platform inside | The agent starts it by `qa-testclient.md`; the server only connects |
-   | `platform` | Windows manager next to the platform | `qa_start` starts it itself |
+   | `platform` | A manager next to the platform | `qa_start` starts it itself |
 
 2. Start or find the test client (`qa-testclient.md`), then `qa_start(connection="<session name>")`; `port=` overrides the port of `MCP_QA_TESTCLIENT`. The name given to `qa_start` is only a label shown by `qa_status`: the session's own client is addressed in every `ui_*` call without `connection=` (or as `"main"`). `connection=<id>` in `ui_*` is for clients attached with `qa_clients(action="connect")` only; passing the session name there fails with «Unknown connection … Connected: main». No Windows account is needed: the test client accepts the channel's Windows authentication from any identity (8.3.27.2130); the 1C sign-in happens when the client starts.
 3. `qa_status` again: executor, link, target. A `test client is already connected to another manager` answer means another agent owns the client — a conflict to resolve, not a client to close; the usual cause is a second Cursor window on the same workplace (see «One session per server» above).
@@ -85,7 +85,7 @@ Before asserting changed field values, navigating table rows/tabs, writing/posti
 
 Keep a journal of every check so that another session can continue it after a crash, a lost link or a context reset. A one-off request to open or show something — no change under check, no data written — needs no journal and no screenshot: answer with what was read.
 
-- Where: the task's output directory; otherwise `%TEMP%\qa-runs\<YYYY-MM-DD>-<short name>\journal.md` on Windows, `${TMPDIR:-/tmp}/qa-runs/<YYYY-MM-DD>-<short name>/journal.md` on Linux. Screenshots go next to it. Give the path in the report.
+- Where: the task's output directory; otherwise `${TMPDIR:-/tmp}/qa-runs/<YYYY-MM-DD>-<short name>/journal.md`. Screenshots go next to it. Give the path in the report.
 - Write it as you go, after each step:
   - header: scenario, infobase and its role, executor, test-client port, window mode (visible / hidden), start time;
   - per step: number, tool and key arguments, what was observed, verdict, evidence (tool answer or screenshot path);
@@ -102,7 +102,7 @@ Keep a journal of every check so that another session can continue it after a cr
 
 ## Not available in `native`
 
-`qa_setup` and `qa_install_client` answer `executor_capability`. `ui_eval` / `qa_run_script` are replaced by `1c-data-mcp`, `ui_screenshot` and the hidden desktop by the launcher side of `qa-testclient.md` (hidden desktop on Windows, Xvfb on Linux). Do not emulate anything else; report the gap. A tool that is missing from the list is not replaced by `ui_eval` or another workaround.
+`qa_setup` and `qa_install_client` answer `executor_capability`. `ui_eval` / `qa_run_script` are replaced by `1c-data-mcp`, `ui_screenshot` and the hidden desktop by the launcher side of `qa-testclient.md` (Xvfb). Do not emulate anything else; report the gap. A tool that is missing from the list is not replaced by `ui_eval` or another workaround.
 
 ## Report
 

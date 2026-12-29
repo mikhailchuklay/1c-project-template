@@ -22,7 +22,7 @@ This file owns the **methodology**: when to test, in what order, through which c
 
 ## Памятка — MCP authorization here goes through the helper script
 
-On IIS / Apache `/hs/mcp` should be published **without** authentication (`default.vrd`): that is what makes the native `1c-data-mcp` tools appear. `ibsrv` is not anonymous, and neither is an IIS / Apache publication that was left requiring authentication. In every non-anonymous case the call is the same. Cursor's MCP client does not send `Authorization`, so the native tools do not appear — do not wait for them, do not call `mcp_auth` (this is not OAuth), and do not declare a blocker because of their absence. An anonymous `GET` returning **503** (`ibsrv`) or **401** (IIS) is the unauthenticated response of a published service, not proof that the server is down. Reach it through `tools/dev-standalone/Invoke-DataMcp.ps1` (UTF-8 Basic auth + MCP handshake; usage in *§ `1c-data-mcp` call hygiene → Helper script*).
+On Apache `/hs/mcp` should be published **without** authentication (`default.vrd`): that is what makes the native `1c-data-mcp` tools appear. `ibsrv` is not anonymous, and neither is an Apache publication that was left requiring authentication. In every non-anonymous case the call is the same. Cursor's MCP client does not send `Authorization`, so the native tools do not appear — do not wait for them, do not call `mcp_auth` (this is not OAuth), and do not declare a blocker because of their absence. An anonymous `GET` returning **503** (`ibsrv`) or **401** (Apache) is the unauthenticated response of a published service, not proof that the server is down. Reach it through `tools/dev-standalone/Invoke-DataMcp.ps1` (UTF-8 Basic auth + MCP handshake; usage in *§ `1c-data-mcp` call hygiene → Helper script*).
 
 **No COM.** Live infobase access for this stack is the standalone web publication. Do not open the file infobase through the COM connector when `/hs/mcp` is the intended channel.
 
@@ -76,7 +76,7 @@ Bring the channel up and **smoke-test it** before trusting any functional result
 Bring-up (standard stack):
 
 1. Deploy current sources into the DEV infobase via `/deploy-and-test` (`ibcmd` import + apply against `IBCMD_CONFIG`).
-2. Start the standalone server with `tools/dev-standalone/start.ps1` (listens on `STANDALONE_PORT`, config from `IBCMD_CONFIG`). It holds the file-IB lock — stop it with `tools/dev-standalone/stop.ps1` before any `ibcmd` against the same base. Do not `Stop-Process` `ibsrv` by hand: `stop.ps1` also removes `lock.pid` and the registry lock; a raw kill leaves them, and the next `start.ps1` then reports the server as already running or fails to bind.
+2. Start the standalone server with `tools/dev-standalone/start.sh` (listens on `STANDALONE_PORT`, config from `IBCMD_CONFIG`). It holds the file-IB lock — stop it with `tools/dev-standalone/stop.sh` before any `ibcmd` against the same base. Do not `kill` `ibsrv` by hand: `stop.sh` also cleans up its lock files; a raw kill leaves them, and the next `start.sh` then reports the server as already running or fails to bind.
 3. Endpoint = `{INFOBASE_PUBLISH_URL}` + `hs/mcp` (the `APA_MCP` HTTP service, root URL `mcp`, from the `OneMCP` extension).
 
 **Critical toolset fact — the standalone server does NOT publish HTTP services by default.** With only `http: { base: ... }` in `config.yml`, every `/hs/*` request returns **503** while the web client at the base URL still returns `200`. HTTP services must be listed explicitly; `http` becomes a **list**:
@@ -96,7 +96,7 @@ The standalone-server config carries no credentials — every HTTP request must 
 Smoke checklist — all must pass before you read functional output as truth:
 
 1. Server process up; base URL returns `200` (not just "no connection error").
-2. `…/hs/mcp` returns `200` to a JSON-RPC `initialize` + `tools/list` **with Basic auth**. Anonymous 503 (`ibsrv`) or anonymous 401 (IIS that was not published anonymously) plus Basic 200 means the service is published and only the missing header was wrong — the call is the same in both cases. Basic 503 while the base URL is 200 means `http-services` is missing from `config.yml` (fix the list above and restart via `stop.ps1` / `start.ps1`). Do not conclude "no data" from either status.
+2. `…/hs/mcp` returns `200` to a JSON-RPC `initialize` + `tools/list` **with Basic auth**. Anonymous 503 (`ibsrv`) or anonymous 401 (Apache that was not published anonymously) plus Basic 200 means the service is published and only the missing header was wrong — the call is the same in both cases. Basic 503 while the base URL is 200 means `http-services` is missing from `config.yml` (fix the list above and restart via `stop.sh` / `start.sh`). Do not conclude "no data" from either status.
 3. A trivial `execute_query` (`ВЫБРАТЬ 1`) returns the expected `1`.
 4. A trivial `execute_code` (assign `Результат = "OK"`) returns `OK`.
 
@@ -108,15 +108,15 @@ These are quirks of the `APA_MCP` / `comol/mcp_designer_tools` stack. Violating 
 
 - **Single line only.** `execute_code` / `execute_query` inject the payload into a server-side string literal escaping quotes **but not newlines**. Any `\n` → `"Неопознанный оператор"` (code) or silently empty (query). Write BSL as one line (statements separated by `;`); write queries without `|` continuations. Flatten before sending (`-replace "`r"," " -replace "`n"," "`).
 - **Return via `Результат`.** `execute_code` returns the value assigned to the `Результат` variable; nothing else comes back.
-- **UTF-8 + explicit Basic auth.** Send credentials as proper UTF-8 (PowerShell default CP1251 mangles Cyrillic logins → `401`); every request must carry Basic auth from `.dev.env`.
+- **UTF-8 + explicit Basic auth.** Send credentials as proper UTF-8 (a legacy code page mangles Cyrillic logins → `401`); every request must carry Basic auth from `.dev.env`.
 - **Tool parameter names** come from `docs/1c-data-mcp.md` — confirm before the first call, do not guess aliases.
 
 **Helper script.** `tools/dev-standalone/Invoke-DataMcp.ps1` encapsulates all of the above — it reads the endpoint from `.dev.env` (`INFOBASE_DATA_MCP_URL`, else `INFOBASE_PUBLISH_URL`) and `IB_USER` / `IB_PASSWORD` (in an agent container the password comes from `VRUNNER_DBPWD`), builds UTF-8 Basic auth, runs the MCP handshake, flattens newlines, and parses JSON / SSE responses. Use it instead of hand-rolling `Invoke-WebRequest`:
 
-```powershell
-tools\dev-standalone\Invoke-DataMcp.ps1 code  -Text 'Результат = Строка(ТекущаяДатаСеанса());'
-tools\dev-standalone\Invoke-DataMcp.ps1 query -Text 'ВЫБРАТЬ КОЛИЧЕСТВО(*) КАК К ИЗ Справочник.Контрагенты'
-tools\dev-standalone\Invoke-DataMcp.ps1 tools   # smoke: tools/list
+```bash
+pwsh -NoLogo -NonInteractive -File tools/dev-standalone/Invoke-DataMcp.ps1 code  -Text 'Результат = Строка(ТекущаяДатаСеанса());'
+pwsh -NoLogo -NonInteractive -File tools/dev-standalone/Invoke-DataMcp.ps1 query -Text 'ВЫБРАТЬ КОЛИЧЕСТВО(*) КАК К ИЗ Справочник.Контрагенты'
+pwsh -NoLogo -NonInteractive -File tools/dev-standalone/Invoke-DataMcp.ps1 tools   # smoke: tools/list
 ```
 
 It is project-agnostic (no hard-coded address / credentials); copy it to any project on the same ruleset + tooling and it picks up that project's `.dev.env`. Before any network call it runs the environment guard (`tools/lib/DevEnvGuard.ps1`; the POSIX `invoke-datamcp.sh` — `tools/lib/dev-env-guard.sh`): exit code `2` with `dev-env-guard: отказ: …` means stop and tell the user, not retry with `-Url`. On `INFOBASE_ROLE=prod` only `query`, `validate-query`, `last-error` and `tools` run.

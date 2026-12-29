@@ -25,7 +25,7 @@ The source of truth for images, ports, and environment variables is [docs.onerpa
 | `1c-code-metadata-mcp` | 8000 | `comol/1c_code_metadata_mcp:latest` | Metadata/code/forms/XSD | Yes — configuration dump |
 | `1c-graph-metadata-mcp` | 8006 | `comol/1c_graph_metadata:latest` | Graph search (Neo4j) | Yes — dump + Neo4j |
 | `1c-code-check-mcp` | 8007 | `comol/1c-code-checker:latest` | 1C:Assistant, ITS | No (Assistant token) |
-| `1c-data-mcp` | 80 / project | — (HTTP service on the infobase, **not** docker) | 1C data management and analysis (HTTP service published on the infobase itself) | Yes — `INFOBASE_PUBLISH_URL` in `.dev.env` + `mcp` HTTP service published. Native tools need an anonymous publish (correct for IIS / Apache). *Project overlay:* a non-anonymous publish — `ibsrv`, or IIS / Apache not published that way — is called with Basic through `tools/dev-standalone/Invoke-DataMcp.ps1`; see the authentication note below |
+| `1c-data-mcp` | 80 / project | — (HTTP service on the infobase, **not** docker) | 1C data management and analysis (HTTP service published on the infobase itself) | Yes — `INFOBASE_PUBLISH_URL` in `.dev.env` + `mcp` HTTP service published. Native tools need an anonymous publish (correct for Apache). *Project overlay:* a non-anonymous publish — `ibsrv`, or Apache not published that way — is called with Basic through `tools/dev-standalone/Invoke-DataMcp.ps1`; see the authentication note below |
 | `v8std` (project overlay) | — | — (hosted HTTP, **not** docker) | v8std.ru standards navigation, BSLLS/ACC/EDT diagnostic bridge | No — public `https://ai.v8std.ru/mcp` |
 | `rlm-tools-bsl` (project overlay) | 9000 | — (local, `docs/rlm-setup.md`) | Local dump search; availability substitute when graph and code-metadata are both absent | Yes — RLM index of the dump |
 
@@ -43,23 +43,23 @@ The source of truth for images, ports, and environment variables is [docs.onerpa
 >
 > **Authentication.** Cursor's MCP client does not send an `Authorization` header to `/hs/mcp`, so native tools appear only when the endpoint answers without a password. Two publications differ:
 >
-> - **IIS / Apache (`default.vrd`).** Anonymous access is the correct publish: that is what makes the native tools appear. A probe that returns **401** or **403** means the publication is not anonymous. Fix `default.vrd` as below so the native tools show up. Until then, call the endpoint the same way as `ibsrv` — do not wait on the publish change and do not treat 401 as "server down".
-> - **Not anonymous (`ibsrv`, or IIS / Apache that was not published anonymously).** The call is the same. There is no `Authorization` from Cursor. On `ibsrv` an anonymous `GET /hs/mcp` returns **503**; on IIS it is typically **401**. The same request with HTTP Basic (`IB_USER` / `IB_PASSWORD` from `.dev.env`) returns **200**. The password is the infobase user's password; do not assume it is empty. Do not call `mcp_auth` and do not use COM. Call the tools through `Invoke-DataMcp.ps1`. Native tools stay absent; that is success for this setup. Start/stop `ibsrv` with `start.ps1` / `stop.ps1` only.
+> - **Apache (`default.vrd`).** Anonymous access is the correct publish: that is what makes the native tools appear. A probe that returns **401** or **403** means the publication is not anonymous. Fix `default.vrd` as below so the native tools show up. Until then, call the endpoint the same way as `ibsrv` — do not wait on the publish change and do not treat 401 as "server down".
+> - **Not anonymous (`ibsrv`, or Apache that was not published anonymously).** The call is the same. There is no `Authorization` from Cursor. On `ibsrv` an anonymous `GET /hs/mcp` returns **503**; on Apache it is typically **401**. The same request with HTTP Basic (`IB_USER` / `IB_PASSWORD` from `.dev.env`) returns **200**. The password is the infobase user's password; do not assume it is empty. Do not call `mcp_auth` and do not use COM. Call the tools through `Invoke-DataMcp.ps1`. Native tools stay absent; that is success for this setup. Start/stop `ibsrv` with `start.sh` / `stop.sh` only.
 >
-> IIS / Apache fragment:
+> Apache fragment:
 >
 > ```xml
 > <!-- default.vrd — fragment that enables anonymous access for HTTP services -->
 > <point xmlns="http://v8.1c.ru/8.2/virtual-resource-system"
 >        xmlns:xs="http://www.w3.org/2001/XMLSchema"
 >        base="/zup_test_forconf"
->        ib="File=&quot;C:\bases\zup_test_forconf&quot;;">
+>        ib="File=&quot;/srv/1c/bases/zup_test_forconf&quot;;">
 >   <usr name="MCPUser" pwd=""/>           <!-- technical IB user without password -->
 >   <ws publishByDefault="true"/>          <!-- publish HTTP / Web services -->
 > </point>
 > ```
 >
-> `MCPUser` must exist in the infobase, have an empty password, and own a role that grants `Use` for the `mcp` HTTP service object plus `Read` for the metadata objects it touches. After editing `default.vrd`, restart the web server (`iisreset` for IIS; `apachectl restart` / `systemctl restart httpd|apache2` for Apache). The 1c-rules installer probes this URL automatically right after rendering the MCP config and surfaces a warning when it sees 401 / 403.
+> `MCPUser` must exist in the infobase, have an empty password, and own a role that grants `Use` for the `mcp` HTTP service object plus `Read` for the metadata objects it touches. After editing `default.vrd`, restart the web server (`apachectl restart` / `systemctl restart httpd|apache2`). The 1c-rules installer probes this URL automatically right after rendering the MCP config and surfaces a warning when it sees 401 / 403.
 
 ## Algorithm
 
@@ -159,9 +159,9 @@ if (-not $infobasePublishUrl) {
     }
     Write-Host ("{0,-26} {1,-5} {2}" -f '1c-data-mcp', '-', $code)
     switch -Regex ([string]$code) {
-        '^401$' { Write-Warning "1c-data-mcp ответил HTTP 401 без Authorization. Для нативных инструментов на IIS/Apache публикация должна быть анонимной (default.vrd). Пока её нет, вызов тот же, что у ibsrv: повторите с Basic (UTF-8, IB_USER/IB_PASSWORD из .dev.env). Пароль берите как есть; пустое поле — пустой пароль этого пользователя, заголовок всё равно нужен. Кириллический логин в кодировке по умолчанию PowerShell даёт ложный 401." }
+        '^401$' { Write-Warning "1c-data-mcp ответил HTTP 401 без Authorization. Для нативных инструментов на Apache публикация должна быть анонимной (default.vrd). Пока её нет, вызов тот же, что у ibsrv: повторите с Basic (UTF-8, IB_USER/IB_PASSWORD из .dev.env). Пароль берите как есть; пустое поле — пустой пароль этого пользователя, заголовок всё равно нужен. Кириллический логин в кодировке по умолчанию PowerShell даёт ложный 401." }
         '^403$' { Write-Warning "1c-data-mcp ответил HTTP 403 — у пользователя публикации нет права Использование на HTTP-сервис mcp." }
-        '^503$' { Write-Warning "1c-data-mcp ответил HTTP 503 без Authorization. Для ibsrv это нормальный анонимный ответ: повторите с Basic. Если с Basic тоже 503, а корень публикации 200 — в config.yml не перечислен HTTP-сервис APA_MCP (root mcp). Connection refused — ibsrv не запущен, start.ps1." }
+        '^503$' { Write-Warning "1c-data-mcp ответил HTTP 503 без Authorization. Для ibsrv это нормальный анонимный ответ: повторите с Basic. Если с Basic тоже 503, а корень публикации 200 — в config.yml не перечислен HTTP-сервис APA_MCP (root mcp). Connection refused — ibsrv не запущен, start.sh." }
         '^(200|201|204|400|405|406)$' { } # endpoint reachable anonymously
         '^404$' { Write-Warning "1c-data-mcp ответил HTTP 404 — HTTP-сервис `mcp` не опубликован на ИБ (либо не указано publishByDefault=`"true`" в default.vrd)." }
     }
@@ -170,10 +170,10 @@ if (-not $infobasePublishUrl) {
 
 For `1c-data-mcp`:
 
-- **`HTTP 401` / `HTTP 403`** = the publication is not anonymous. On IIS / Apache the correct publish is anonymous `default.vrd`, so the native tools can appear. Until that is done, and on `ibsrv` always, retry the same URL with UTF-8 Basic from `.dev.env` (`Invoke-DataMcp.ps1`). Do not call `mcp_auth` and do not use COM. Docker steps below the snippet do **not** apply.
+- **`HTTP 401` / `HTTP 403`** = the publication is not anonymous. On Apache the correct publish is anonymous `default.vrd`, so the native tools can appear. Until that is done, and on `ibsrv` always, retry the same URL with UTF-8 Basic from `.dev.env` (`Invoke-DataMcp.ps1`). Do not call `mcp_auth` and do not use COM. Docker steps below the snippet do **not** apply.
 - **`HTTP 503` without `Authorization`** = on `ibsrv`, retry with Basic. Basic `200` means the endpoint is healthy and native tools will still be absent — use `Invoke-DataMcp.ps1`. Basic `503` with the site root at `200` means `APA_MCP` is not listed under `http-services` in `config.yml`.
 - **`HTTP 404`** = the `mcp` HTTP service is not published on the infobase (Configurator → HTTP-сервисы → Опубликовать, or `publishByDefault="true"` in `default.vrd`, or the `http-services` list in the standalone `config.yml`).
-- **`HTTP_DOWN`** (connection refused) = the web publication is not running. For this project that is `ibsrv`: `tools/dev-standalone/start.ps1`. Stop only with `stop.ps1`.
+- **`HTTP_DOWN`** (connection refused) = the web publication is not running. For this project that is `ibsrv`: `tools/dev-standalone/start.sh`. Stop only with `stop.sh`.
 - **`HTTP 200` / `400` / `405` / `406`** = the endpoint is reachable anonymously; MCP transport-level handshake will continue from the agent on its own.
 
 ### Step 4. Check Docker state
@@ -189,7 +189,7 @@ docker ps --all --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}'
 
 Possible outcomes:
 
-- `docker version` fails on the verified target → **DOCKER_DOWN** or access unverified; distinguish a stopped daemon from permissions/network/context errors. Diagnose native Docker Engine on Linux; suggest starting Docker Desktop only when that selected local deployment actually uses it. Do not infer remote status from local Docker.
+- `docker version` fails on the verified target → **DOCKER_DOWN** or access unverified; distinguish a stopped daemon from permissions/network/context errors. Diagnose native Docker Engine on Linux. Do not infer remote status from local Docker.
 - The container is visible in `docker ps -a`, but its state is `Exited` → **CONTAINER_STOPPED**. Start it:
 
   ```powershell
@@ -210,11 +210,11 @@ First confirm that a service is absent on its owning host, not merely inaccessib
 
 - The license key of each server — every server has its own: `LICENSE_KEY_HELP`, `LICENSE_KEY_CODEMETADATA`, `LICENSE_KEY_GRAPH`, `LICENSE_KEY_SSL`, `LICENSE_KEY_SYNTAX`, `LICENSE_KEY_TEMPLATES`, `LICENSE_KEY_CODECHECKER`, `LICENSE_KEY_QA` in the distribution's `config.env` (or the vibecoding1c.ru account). The container receives it as `LICENSE_KEY`. A key of another server, or one issued before 27.09.2026, gives `Invalid LICENSE_KEY` and the container exits within seconds. Never print key values; name them.
 - Local data paths for servers that need them:
-  - `1C-docs-mcp` — platform `bin` folder path (for example, `C:\Program Files\1cv8\8.3.23.1997\bin`).
+  - `1C-docs-mcp` — platform folder path (for example, `/opt/1cv8/x86_64/8.3.23.1997`).
   - `1c-code-metadata-mcp`, `1c-graph-metadata-mcp` — configuration dump directory (`DumpConfigToFiles`).
   - `1c-ssl-mcp` — BSP/SSL version (`SSL_VERSION`, for example `3.1.11`).
   - `1c-code-check-mcp` — an env file outside the distribution holding `ONEC_AI_TOKEN` (the 1C:Assistant token); never put the token into `config.env`, MCP configs or command lines.
-- Index volume directory — common folder such as `E:\bases\mcp_<id>`, mounted at the path each template below names (Help `/app/index`, SSL `/app/zvec_db`, Code and Templates `/app/chroma_db`). A volume at any other path is not used: the index is written into the container and lost with it.
+- Index volume directory — common folder such as `/srv/mcp/bases/mcp_<id>`, mounted at the path each template below names (Help `/app/index`, SSL `/app/zvec_db`, Code and Templates `/app/chroma_db`). A volume at any other path is not used: the index is written into the container and lost with it.
 
 **Tag.** The templates below pin `:latest`. If the other containers run another variant (`light`, `arm64`) or the distribution's `config.env` sets `IMAGE_TAG`, create the missing container on that variant. Never use a `*-beta` tag: it is no longer published.
 

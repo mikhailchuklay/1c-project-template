@@ -104,20 +104,20 @@ the work, so do not rely on noticing.
 
 > Not an agent workflow since 25.12.2026: steps 2–3 (edit the payload, write it back) are not performed by an agent on project sources — see the note under *What the agent edits itself, what goes as a package*. Step 1 (read) stays.
 
-```powershell
+```text
 # 1. Read it
 unpack_ordinary_form(
-    form_path="C:\src\Catalogs\Товары\Forms\Форма\Ext\Form.bin",
-    workspace_path="C:\work\Форма")
+    form_path="/work/src/Catalogs/Товары/Forms/Форма/Ext/Form.bin",
+    workspace_path="/tmp/Форма")
 
-# 2. Edit C:\work\Форма\payload\module (BSL) or payload\form (the layout tree).
+# 2. Edit /tmp/Форма/payload/module (BSL) or payload/form (the layout tree).
 #    Keep the UTF-8 BOM and the CRLF line endings.
 
 # 3. Write it back, and prove nothing was lost
 build_ordinary_form(
-    workspace_path="C:\work\Форма",
-    output_path="C:\src\Catalogs\Товары\Forms\Форма\Ext\Form.bin",
-    overwrite=$true)
+    workspace_path="/tmp/Форма",
+    output_path="/work/src/Catalogs/Товары/Forms/Форма/Ext/Form.bin",
+    overwrite=true)
 ```
 
 Without the MCP tools the same three steps run locally (in the agent container):
@@ -139,8 +139,7 @@ infobase.
 that the form opens. What the agent may change itself and what goes as a manual
 package, and the thick-client check after it: [the table below](#what-the-agent-edits-itself-what-goes-as-a-package).
 
-Paths with spaces or Cyrillic go in double quotes, always. In PowerShell prefer
-single-quoted literals (`'C:\src\...\Form.bin'`) when the path contains `$`.
+Paths with spaces or Cyrillic go in double quotes, always.
 
 ### What the agent edits itself, what goes as a package
 
@@ -205,7 +204,7 @@ same way.
   (`*.elem.json`) come from high-level CF / CFE / EPF extraction, where the
   surrounding metadata supplies the names — and even there v8unpack 1.2.6 writes a
   populated tree only for **managed** forms (see [Limitations](../SKILL.md#limitations)).
-- **On Windows use `--processes 1`** for the CLI unless parallel processing has
+- **Use `--processes 1`** for the CLI unless parallel processing has
   been validated for the artifact at hand. The MCP tools spawn no processes at all.
 - **Entries are written with `nested=True` semantics, never through
   `Container.build(nested=False)`.** In `v8unpack` the `nested` flag of

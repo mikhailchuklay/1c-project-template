@@ -14,13 +14,13 @@ Two scopes, do not mix them:
 - **Persistent (project-wide, edits `.dev.env`):** `on` / `off` / `auto` write the `CAVEMAN` key and take effect in every chat, including new ones.
 - **Session-only (no file change):** `lite` / `full` / `ultra` switch the verbosity level for this chat; the natural-language phrases "caveman please" (force on) and "stop caveman" / "normal mode" / "обычный режим" (force off) force the state until session end. A negated mention ("не надо caveman", "без caveman") means **off**, never on. A forced session state always overrides the `.dev.env` value.
 
-Parse the argument: `on` (or empty) → set `on`; `off` → set `off`; `auto` → set `auto`; `status` → report without editing; `lite` / `full` / `ultra` → switch the session level only. Matching is case-insensitive and tolerates trailing punctuation (`/caveman Ultra.`); an unrecognised argument is reported back, never guessed. The command edits **only** the `CAVEMAN` line in `.dev.env` — never other keys, never other files. Rewrite the `CAVEMAN=` line in place, or append `CAVEMAN=<value>` at the end; if `.dev.env` is missing, run the installer (`install.ps1 init`) instead of creating a partial file — until then apply the mode for the current session only.
+Parse the argument: `on` (or empty) → set `on`; `off` → set `off`; `auto` → set `auto`; `status` → report without editing; `lite` / `full` / `ultra` → switch the session level only. Matching is case-insensitive and tolerates trailing punctuation (`/caveman Ultra.`); an unrecognised argument is reported back, never guessed. The command edits **only** the `CAVEMAN` line in `.dev.env` — never other keys, never other files. Rewrite the `CAVEMAN=` line in place, or append `CAVEMAN=<value>` at the end; if `.dev.env` is missing, copy `.dev.env.example` instead of creating a partial file — until then apply the mode for the current session only.
 
 ## on (default) / off / auto
 
 1. Read `.dev.env`: the `CAVEMAN` key.
 2. Set `CAVEMAN=<value>` (`on` | `off` | `auto`).
-3. **No re-render needed.** `CAVEMAN` is read directly from `.dev.env` by the skill at task time — editing the file is enough, no `install.ps1 update` and no client restart.
+3. **No re-render needed.** `CAVEMAN` is read directly from `.dev.env` by the skill at task time — editing the file is enough, no rules update and no client restart.
 4. Apply the new mode immediately — from this message on, in this session.
 5. Confirm to the user in 2–3 lines, in Russian:
    - что записано в `.dev.env` (`CAVEMAN=<value>`) и что действует для проекта, включая новые чаты;

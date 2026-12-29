@@ -189,13 +189,13 @@ Use `1c-template-manage/scripts/add-template.ps1 -ObjectName "<object.xml>" -Tem
 scaffold: скалярную регистрацию `<Form>Имя</Form>`, отдельный дескриптор, `Ext/Form.xml`
 и `Module.bsl`.
 
-```powershell
-# Windows
-powershell -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-scaffold/scripts/form-add.ps1 `
+```bash
+# PowerShell 7
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-form-scaffold/scripts/form-add.ps1 \
   -ObjectPath "config-dump/Catalogs/Номенклатура.xml" -FormName "ФормаЭлемента" -Purpose Object -SetDefault
 ```
 ```bash
-# Linux / macOS
+# Python-порт
 python3 skills/1c-metadata-manage/tools/1c-form-scaffold/scripts/form-add.py \
   -ObjectPath "config-dump/Catalogs/Номенклатура.xml" -FormName "ФормаЭлемента" -Purpose Object -SetDefault
 ```

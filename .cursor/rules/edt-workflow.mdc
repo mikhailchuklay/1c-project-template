@@ -33,7 +33,7 @@ EDT and Designer store the same configuration in **two different on-disk formats
 Hard rules for the EDT format:
 
 - **Never hand-edit `*.mdo`, `*.form`, or anything under `DT-INF/`.** They are a generated projection of EDT's model; a hand edit is the same class of defect as hand-editing metadata XML (`AGENTS.md → Skills and Subagents`), with none of the recovery tooling.
-- **Never point the `1c-metadata-manage` XML write/mutation tools at `src/`.** They expect Designer XML; feeding MDO to them produces a broken tree, not an error message you can trust. Read-only `mxl-info` and `1c-mxl-render` are explicit exceptions for spreadsheet templates: EDT `Template.mxlx` uses the same `<document xmlns="http://v8.1c.ru/8.2/data/spreadsheet">` schema, so both read it directly without modifying `src/` (the renderer writes only a PNG outside it).
+- **Never point the `1c-metadata-manage` XML write/mutation tools at `src/`.** They expect Designer XML; feeding MDO to them produces a broken tree, not an error message you can trust. Read-only `mxl-info` is an explicit exception for spreadsheet templates: EDT `Template.mxlx` uses the same `<document xmlns="http://v8.1c.ru/8.2/data/spreadsheet">` schema, so it reads the file directly without modifying `src/`.
 - BSL modules are ordinary `.bsl` files in **both** formats. Reading and editing BSL is unchanged — subject to *Model vs disk* below.
 
 ## Mutating metadata in an EDT-format tree
@@ -98,15 +98,14 @@ What changes:
 
 - **`update_database`** applies configuration changes to an infobase from EDT (full or incremental, targeted by launch configuration or project + application). It is a **destructive** operation in EDT-MCP's own classification and requires consent.
 - **One extension only.** In DSH or another client, verify that the EDT deployment targets just the named extension and excludes the main configuration and all other extensions. Incremental mode alone does not guarantee this. If EDT cannot isolate the target, use `/update1cbase` (`.cursor/commands/update1cbase.md`) with a verified Designer export of that extension as the sole deployment path. Keep the same `-Extension` for load and apply, with the Step 2c applicability check in between. Never fall back to a full snapshot.
-- The infobase hard gate (`AGENTS.md → Skills and Subagents`) is unchanged in intent: **one owner per deployment**. Either the EDT path (`update_database`, launch configurations, `create_infobase` / `set_infobase_credentials`) or the platform path (`/update1cbase`, `/deploy-and-test`, `db-ops`) — never both against the same infobase in one flow, and never an ad-hoc `1cv8.exe` line. State which path ran in the mandatory `IB tooling:` line.
+- The infobase hard gate (`AGENTS.md → Skills and Subagents`) is unchanged in intent: **one owner per deployment**. Either the EDT path (`update_database`, launch configurations, `create_infobase` / `set_infobase_credentials`) or the platform path (`/update1cbase`, `/deploy-and-test`) — never both against the same infobase in one flow, and never an ad-hoc `1cv8` line. State which path ran in the mandatory `IB tooling:` line.
 - The slash commands remain valid for an EDT project **when the tree they load from is a Designer XML dump** (repo-stored dump, or a fresh `export_configuration_to_xml`). They cannot load `src/` MDO directly.
-- **External processors / reports** in an EDT external-object project are built with `build_external_objects` (compiles to `.epf` / `.erf`), not with the `1c-epf-build` tools of `1c-metadata-manage`.
+- **External processors / reports** in an EDT external-object project are built with `build_external_objects` (compiles to `.epf` / `.erf`), not with `vrunner epf compile`.
 
 ## Forms
 
 - **`get_form_layout_snapshot`** returns the calculated layout as text — the default choice for "what does this form look like / did my change land". It is far cheaper than an image and diffable between states.
-- **`get_form_screenshot`** / `get_template_screenshot`: `get_form_screenshot` is disabled by default in EDT-MCP Preferences. On **EDT 2027.1 (Windows)** it works without a JVM flag (and is unsupported on Linux/macOS 2027.1); on **EDT 2026.2 (Windows)** it requires `-DnativeFormBufferedLayoutRender=true` (`/install-edt-mcp`, step 3, which blanks EDT's own form designer for the session; on Linux/macOS the flag has no effect). Use screenshot tools for genuine visual questions only.
-- **Offline spreadsheet template preview (`Template.mxlx`):** when EDT-MCP is unavailable or headless on Windows, `1c-mxl-render` (`.cursor/skills/1c-metadata-manage/docs/mxl-render.md`) previews saved/synced `Template.mxlx` to PNG with `-Area` (`Rows` / `Columns` / `Rectangle` / `Rows|Columns`), `-MaxWidth` / `-MaxHeight` and A4 width estimation. Binary `.mxl` (`MOXCEL`) is not supported by `mxl-render`.
+- **`get_form_screenshot`** / `get_template_screenshot`: form screenshots are not supported on Linux. Check a form visually in the web client or the test client; use `get_template_screenshot` for genuine visual questions only.
 - Layout knowledge itself is format-independent — `standards(name="form-patterns")` applies unchanged.
 
 ## Git and the configuration repository

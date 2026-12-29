@@ -66,7 +66,7 @@ These questions MUST NEVER be asked during `/opsx:apply`, regardless of whether 
 | Value of `COMPANY` / `DEVELOPER` (Advisory) | Emit no modification markers; do not invent placeholder names. |
 | `{TASK}` number for modification comments | Markers are emitted only when `COMPANY` **and** `DEVELOPER` are non-empty; only then, if `{TASK}` alone is missing — ask once for `{TASK}` only, never bundled with Advisory fields. |
 | `INFOBASE_PATH` / `PLATFORM_PATH` when no IB-bound step is in this session's plan; `INFOBASE_PUBLISH_URL` unless the user explicitly requested a UI run that has no other route | Defer the dependent task block (`deferred-to-user` in `tasks.md`), finish all non-IB-bound tasks, state the deferral once in the closing summary. |
-| `IB_USER` / `IB_PASSWORD` / `LOG_PATH` before an IB-bound block (Defaulted) | Apply the defaults silently (empty credentials = no authentication — `/N` / `/P` omitted, valid for dev / test IBs; empty `LOG_PATH` = `$env:TEMP\1cv8.log`). Re-ask credentials only after an authentication error, `LOG_PATH` only if the resolved path is non-writable. |
+| `IB_USER` / `IB_PASSWORD` / `LOG_PATH` before an IB-bound block (Defaulted) | Apply the defaults silently (empty credentials = no authentication — `/N` / `/P` omitted, valid for dev / test IBs; empty `LOG_PATH` = `${TMPDIR:-/tmp}/1cv8.log`). Re-ask credentials only after an authentication error, `LOG_PATH` only if the resolved path is non-writable. |
 
 If an artifact explicitly **requests** a prefix / marker style / developer name (overriding the `.dev.env` default) — follow the artifact: that is a locked decision, not a question.
 

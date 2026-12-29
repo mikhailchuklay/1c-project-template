@@ -38,7 +38,7 @@ Exit codes, read by the release-gate step `thick-client:<scenario>` (`tools/rele
 |---|---|
 | 0 | Every step PASS |
 | 1 | A step FAIL, or the timeout fired |
-| 2 | Refused to start (arguments, missing `.dev.env`, Windows) |
+| 2 | Refused to start (arguments, missing `.dev.env`) |
 | 3 | No Xvfb |
 
 The report is `out/thick-client-check.json` and `.txt`. Evidence to hand over: that JSON plus the PDF/PNG files under `<task-dir>/evidence/`. Fields are listed in `docs/contract.md`.

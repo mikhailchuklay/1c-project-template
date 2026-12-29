@@ -23,7 +23,7 @@ Load when a task depends on platform version behavior (`PLATFORM_VERSION`, 8.3.x
 
 ## Batch Configuration Commands by Version
 
-Every key belongs to one executable. `1cv8.exe DESIGNER` takes `/Command <value> -key value`; the Designer agent and `ibcmd` take `--key=value`. Commands and flags of third-party wrappers (`dump-config --jobs`, `--format plain`, `unpack-cf`, `build-cf`, `load-cf`, `clean-cache`) are not platform syntax — never pass them to `1cv8` or `ibcmd`.
+Every key belongs to one executable. `1cv8 DESIGNER` takes `/Command <value> -key value`; the Designer agent and `ibcmd` take `--key=value`. Commands and flags of third-party wrappers (`dump-config --jobs`, `--format plain`, `unpack-cf`, `build-cf`, `load-cf`, `clean-cache`) are not platform syntax — never pass them to `1cv8` or `ibcmd`.
 
 | Task | Executable and syntax | Platform | Boundary |
 |---|---|---|---|
@@ -37,8 +37,8 @@ Every key belongs to one executable. `1cv8.exe DESIGNER` takes `/Command <value>
 
 - **Never mix a flat tree with 8.5.4.** 8.5.4.2072 was seen to ignore `-Format Plain`, write a hierarchical dump and exit `0`; a flat dump does not load there. Keep a flat project on a platform before 8.5.4, or convert the tree as a separate, confirmed change.
 - **A newer dump does not load into an older platform:** 8.5.1 rejects `2.22` with «Неизвестная версия формата». Dumps `2.20` and `2.21` load into 8.5.4.
-- **Single crash reports, not platform rules.** On Linux, build 8.5.4.2072, `/LoadCfg` of a `.cf` saved by that same build and `ibcmd config checksum` of an `.epf` / `.erf` ended with SIGSEGV. A `.cf` from 8.5.1 loaded there, and the same build loaded its own `.cf` on Windows 11. Do not refuse `/LoadCfg` on Linux or 8.5.4 in advance. If it crashes, transfer the configuration through XML; a `.dt` replaces the whole infobase with its data.
-- **Run `ibcmd` with a timeout.** One Windows 11 run without a license waited silently instead of reporting it.
+- **Single crash reports, not platform rules.** On Linux, build 8.5.4.2072, `/LoadCfg` of a `.cf` saved by that same build and `ibcmd config checksum` of an `.epf` / `.erf` ended with SIGSEGV. A `.cf` from 8.5.1 loaded there. Do not refuse `/LoadCfg` on 8.5.4 in advance. If it crashes, transfer the configuration through XML; a `.dt` replaces the whole infobase with its data.
+- **Run `ibcmd` with a timeout.** A run without a license waited silently instead of reporting it.
 
 Sources: versions — 1C release notes (`V8Update.htm`, <https://dl04.1c.ru/content/Platform/8_5_4_2072/1cv8upd_8_5_4_2072.htm>) and the help shipped with 8.3.27.2130 and 8.5.1.1522. Runtime behaviour on 8.5.4.2072 and the positional order of the `ibcmd` arguments — the author's runs of [onec-ops v1.2.0](https://github.com/guesto/onec-ops/tree/v1.2.0) (MIT; `--threads` without an infobase on Linux only), not reproduced here. Confirm a key in the target build's help before an unattended run.
 

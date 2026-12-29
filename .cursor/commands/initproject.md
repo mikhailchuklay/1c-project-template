@@ -5,7 +5,7 @@ argumentHint: "[from-ib|from-cf <file.cf>|from-dt <file.dt>]"
 
 # /initproject — one-time 1C project initialization
 
-Produce the working layout every other full-cycle command relies on: main-configuration sources in `{EXPORT_PATH}`, extension sources in `{EXTENSIONS_PATH}\<Name>\`, a git repository with the first snapshot commit, and a filled `.dev.env`. Run it once per project; after that use `/loadfrom1cbase`, `/update1cbase`, `/deploy-and-test`, `/restore-testbase`.
+Produce the working layout every other full-cycle command relies on: main-configuration sources in `{EXPORT_PATH}`, extension sources in `{EXTENSIONS_PATH}/<Name>/`, a git repository with the first snapshot commit, and a filled `.dev.env`. Run it once per project; after that use `/loadfrom1cbase`, `/update1cbase`, `/deploy-and-test`, `/restore-testbase`.
 
 Read `.cursor/rules/extension-workspace.mdc`: one project and settings file, separate source roots per target, separate binary output. For a new empty Designer project with no established path choices, persist `EXPORT_PATH=src/cf` and `EXTENSIONS_PATH=src/cfe`; retain existing configured layouts. Do not create a separate project/settings copy per extension. If MCP setup is part of the request, map these roots to the discovered base graph `project_id` and verified extension layers via `.cursor/rules/multi-contour-search.mdc`; a directory layout alone does not establish index coverage.
 
@@ -15,18 +15,18 @@ Read `.cursor/rules/extension-workspace.mdc`: one project and settings file, sep
 
 ## Step 0. Check `.dev.env` parameters
 
-`.dev.env` is the single source of truth (created by the 1c-rules installer). If it is missing, ask the user to run `install.ps1 init` or copy `.dev.env.example` to `.dev.env`.
+`.dev.env` is the single source of truth (at the project root). If it is missing, ask the user to copy `.dev.env.example` to `.dev.env`.
 
 Parameters, classes and defaults — `.cursor/rules/dev-standards-env.mdc §1`; Defaulted keys are never asked for. Keys used: `PLATFORM_PATH` (**blocking**), `INFOBASE_PATH` / `INFOBASE_KIND` (blocking for scenario A; written by scenario B), `IB_USER` / `IB_PASSWORD`, `EXTENSION_NAMES` (asked once in Step 2), `EXPORT_PATH`, `EXTENSIONS_PATH`, `LOG_PATH`, `IBCMD_CONFIG`. Answers to blocking keys are persisted back into `.dev.env`.
 
-**Environment check (mandatory, issue #140).** When `INFOBASE_PATH` is filled, ask the user once for `INFOBASE_ROLE` (`dev` | `test` | `prod`) and write exactly the stated value — never guess it from a path or a name. Ask whether the base has a web publication: if it has, `INFOBASE_PUBLISH_URL` is that publication and `INFOBASE_DATA_MCP_URL` stays empty or lies under it; if it has not, set `TOOL_DATA=off` and leave both empty. The production addresses go only into `INFOBASE_PUBLISH_URL_PROD` / `INFOBASE_DATA_MCP_URL_PROD`. Then run `tools/dev-env-check.sh` (Windows: `tools\dev-env-check.ps1`) and show its output. Exit code `2` stops the initialization until the user fixes `.dev.env` ([`docs/dev-env-guard.md`](../../docs/dev-env-guard.md)); a repository over an http(s) proxy is a warning — recommend a direct `tcp://` address.
+**Environment check (mandatory, issue #140).** When `INFOBASE_PATH` is filled, ask the user once for `INFOBASE_ROLE` (`dev` | `test` | `prod`) and write exactly the stated value — never guess it from a path or a name. Ask whether the base has a web publication: if it has, `INFOBASE_PUBLISH_URL` is that publication and `INFOBASE_DATA_MCP_URL` stays empty or lies under it; if it has not, set `TOOL_DATA=off` and leave both empty. The production addresses go only into `INFOBASE_PUBLISH_URL_PROD` / `INFOBASE_DATA_MCP_URL_PROD`. Then run `tools/dev-env-check.sh` and show its output. Exit code `2` stops the initialization until the user fixes `.dev.env` ([`docs/dev-env-guard.md`](../../docs/dev-env-guard.md)); a repository over an http(s) proxy is a warning — recommend a direct `tcp://` address.
 
 ## Step 1. Choose the source scenario
 
 Resolve from the argument, or ask once when ambiguous:
 
 - **A. `from-ib`** (default when `INFOBASE_PATH` is filled and no argument was given) — an existing infobase is the source of truth. It must be a dev/test base (`.dev.env` `INFOBASE_ROLE=dev|test`) or a base the user explicitly designates as the dump source; with `INFOBASE_ROLE=prod` only the read-only dump touches it; never run initialization against a production base without an explicit statement that only a *dump* (read-only Step 3) will touch it.
-- **B. `from-cf <file>` / `from-dt <file>`** — create a **new** test infobase from the template via the `1c-metadata-manage` skill's `db-ops` script `db-create.ps1 -UseTemplate <file>` (the 1C-infobase-operations hard gate — `AGENTS.md → Skills and Subagents`; do not compose ad-hoc `ibcmd` / `1cv8` lines). Ask for the target base path if not derivable, then persist `INFOBASE_PATH` (and `INFOBASE_KIND=file`) into `.dev.env`. A `.dt` template already contains data + configuration; a `.cf` template produces an empty base with the configuration.
+- **B. `from-cf <file>` / `from-dt <file>`** — create a **new** test infobase from the template by `.cursor/skills/1c-metadata-manage/docs/db-manage.md` (file base — `ibcmd infobase create --restore=<dt>` / `--load=<cf>`; server base — Devbox MCP) (the 1C-infobase-operations hard gate — `AGENTS.md → Skills and Subagents`; do not compose ad-hoc `ibcmd` / `1cv8` lines). Ask for the target base path if not derivable, then persist `INFOBASE_PATH` (and `INFOBASE_KIND=file`) into `.dev.env`. A `.dt` template already contains data + configuration; a `.cf` template produces an empty base with the configuration.
 
 ## Step 2. Extensions inventory (`EXTENSION_NAMES`)
 
@@ -38,7 +38,7 @@ The "effective snapshot" of the project is **main configuration (cf) + all its e
 
 ## Step 3. Dump the snapshot into the repository
 
-Run the `/loadfrom1cbase` procedure (`.cursor/commands/loadfrom1cbase.md` — single source of truth for the dump command lines, tool selection ibcmd-vs-Designer, and the result check) in **full-snapshot mode** (`/loadfrom1cbase all`): main configuration into `{EXPORT_PATH}`, then each extension from `EXTENSION_NAMES` into `{EXTENSIONS_PATH}\<Name>\`. Its dirty-working-tree guard applies unchanged.
+Run the `/loadfrom1cbase` procedure (`.cursor/commands/loadfrom1cbase.md` — single source of truth for the dump command lines, tool selection ibcmd-vs-Designer, and the result check) in **full-snapshot mode** (`/loadfrom1cbase all`): main configuration into `{EXPORT_PATH}`, then each extension from `EXTENSION_NAMES` into `{EXTENSIONS_PATH}/<Name>/`. Its dirty-working-tree guard applies unchanged.
 
 If the inventory explicitly contains no extensions, run a full **main** dump with the extension option omitted, even when a pre-existing `EXTENSION_NAME` names a single-target default. Preflight all destinations for overlap and local changes before the first pass; verify each resulting descriptor against its expected target.
 
@@ -47,9 +47,9 @@ On a dump error, follow that command's result-check step — show the log fragme
 ## Step 4. Git repository and the first commit
 
 1. If the project directory is not a git repository — run `git init`.
-2. Ensure `.gitignore` exists and covers at least `.dev.env`, `.v8-xsd/` (platform XSD schemas, 1C-Soft property — `{V8_XSD_PATH}` when set), `.build/` (isolated infobase snapshots from `db-fetch.ps1`), local `build/` output and the resolved `{RELEASE_PATH}`. Extend an existing `.gitignore`, never overwrite it.
+2. Ensure `.gitignore` exists and covers at least `.dev.env`, `.v8-xsd/` (platform XSD schemas, 1C-Soft property — `{V8_XSD_PATH}` when set), `.build/` (isolated infobase snapshots), local `build/` output and the resolved `{RELEASE_PATH}`. Extend an existing `.gitignore`, never overwrite it.
 3. Create the first snapshot commit (e.g. `init: 1C configuration sources (cf + cfe)`). If the repository **already had commits**, ask the user before committing on top of the existing history.
 
 ## Step 5. Final report
 
-Report: the scenario used (A/B), the infobase (created or existing), the `tools/dev-env-check.sh` verdict (role, data-MCP target, repository transport), the snapshot layout (`{EXPORT_PATH}`, `{EXTENSIONS_PATH}\<Name>` per extension), which `.dev.env` keys were written, the commit created. Suggest the next steps: `/update1cbase all` / `/deploy-and-test` for the develop-deploy cycle, `/restore-testbase` for rebuilding the test base from the snapshot.
+Report: the scenario used (A/B), the infobase (created or existing), the `tools/dev-env-check.sh` verdict (role, data-MCP target, repository transport), the snapshot layout (`{EXPORT_PATH}`, `{EXTENSIONS_PATH}/<Name>` per extension), which `.dev.env` keys were written, the commit created. Suggest the next steps: `/update1cbase all` / `/deploy-and-test` for the develop-deploy cycle, `/restore-testbase` for rebuilding the test base from the snapshot.

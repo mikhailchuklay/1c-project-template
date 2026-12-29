@@ -6,7 +6,7 @@ description: "Install rtk (third-party shell-output compression proxy) and wire 
 
 Installs [rtk](https://github.com/rtk-ai/rtk): a CLI proxy that compresses the output of **shell** commands (git, docker, build / lint, `ls` / `grep` / `cat`) by 60–90 % before it reaches the model. A complementary lever to `/economymode`: economy mode saves orchestrator tokens by delegating, `rtk` saves them on every shell call. It works regardless of the `ORCHESTRATION` value.
 
-`rtk` is a **third-party, user-global** tool: it installs a binary and per-client hooks in the user's home config, **not** in the project, and it is **not** recorded in `.dev.env`. Shell on Windows — `powershell-windows` skill.
+`rtk` is a **third-party, user-global** tool: it installs a binary and per-client hooks in the user's home config, **not** in the project, and it is **not** recorded in `.dev.env`.
 
 **Honest limitation — state it up front.** The rtk hook rewrites only **shell / Bash** tool calls. Built-in `Read` / `Grep` / `Glob` and MCP tools bypass it, so the savings apply to steps that shell out (git, platform / `ibcmd` commands, tests, docker, `/deploy-and-test`), not to pure built-in-tool reads.
 
@@ -20,8 +20,7 @@ Installs [rtk](https://github.com/rtk-ai/rtk): a CLI proxy that compresses the o
 
 ### 2. Install the binary (once per machine)
 
-- **Windows** (this project's default shell): download `rtk-x86_64-pc-windows-msvc.zip` from the releases page (<https://github.com/rtk-ai/rtk/releases>), place `rtk.exe` on `PATH` (e.g. `C:\Users\<user>\.local\bin`), and keep ripgrep on `PATH` (`winget install BurntSushi.ripgrep.MSVC`) — some filters shell out to `rg`. The auto-rewrite hook runs as a native binary (v0.37.2+), no Unix shell needed.
-- **macOS / Linux**: `brew install rtk`, or `curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh`, or `cargo install --git https://github.com/rtk-ai/rtk`.
+- `curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh`, or `cargo install --git https://github.com/rtk-ai/rtk`.
 
 ### 3. Wire it into the active AI client
 
@@ -41,7 +40,7 @@ Then ask the user to **restart** the AI client — hooks / plugins are read at s
 
 ### 5. Uninstall (on request)
 
-`rtk init -g --uninstall` removes the hook / integration; then `brew uninstall rtk` / `cargo uninstall rtk` (or delete `rtk.exe` on Windows) for the binary.
+`rtk init -g --uninstall` removes the hook / integration; then `cargo uninstall rtk` or delete the binary.
 
 ## Notes
 

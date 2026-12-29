@@ -22,13 +22,13 @@ Trim whitespace and compare case-insensitively:
 
 ## Apply
 
-1. Read the current settings and any explicit session override. Edit only the key the argument names in an existing `.dev.env`, replacing its line or appending a missing key; preserve all other content. If the file is absent, apply a session-only override and point to `install.ps1 init` for persistent project setup; do not create a partial file or start installation.
+1. Read the current settings and any explicit session override. Edit only the key the argument names in an existing `.dev.env`, replacing its line or appending a missing key; preserve all other content. If the file is absent, apply a session-only override and point to `.dev.env.example` for persistent project setup; do not create a partial file or start installation.
 2. Apply the selected value immediately, replacing any earlier override of the same key in this session. No re-render or client restart is needed for a value change; a window change applies to the next test-client launch. The command definition itself must first be installed by the normal rules update flow.
 3. Confirm in Russian: effective value, project-persistent or session-only scope, and what triggers a run. For `essential` / `auto`, report any known missing prerequisite without starting a setup questionnaire or claiming readiness.
 
 ## Status and boundaries
 
-Status reports the effective `UI_TESTING` and window values and their source (session override, project setting or default), the available routes — QA MCP (`1c-qa` tools exposed, `TOOL_QA`; on Windows the server does not exist and `auto` reads as `off`) and the web client (publication URL, `TOOL_AGENT_BROWSER` / `TOOL_BROWSER`) — and any already-known environment/tool blocker. Do not connect to an infobase, start a test client or open a browser just to display policy.
+Status reports the effective `UI_TESTING` and window values and their source (session override, project setting or default), the available routes — QA MCP (`1c-qa` tools exposed, `TOOL_QA`; without the server `auto` reads as `off`) and the web client (publication URL, `TOOL_AGENT_BROWSER` / `TOOL_BROWSER`) — and any already-known environment/tool blocker. Do not connect to an infobase, start a test client or open a browser just to display policy.
 
 An explicit natural-language enable/disable request follows this command; mere discussion or quoted examples do not switch policy. A request to run tests once under `manual` does not change the persistent value. Under `off`, a test-run request alone does not enable UI; point to `/uitests essential`, `/uitests on` or `/uitests manual`. An explicit instruction to both enable and run needs no second toggle confirmation, but execution prerequisites still apply.
 
