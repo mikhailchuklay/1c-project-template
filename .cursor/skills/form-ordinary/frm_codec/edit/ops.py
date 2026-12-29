@@ -28,7 +28,7 @@ from .columns import add_column, remove_column, set_column_control, set_column_t
 from .valuesrc import add_columns
 from .font import set_font
 from .pages import add_form_page, add_page, move_form_page, move_page, remove_form_page
-from .module import append_procedure, module_words
+from .module import append_procedure, insert_into_procedure, insert_words, module_words
 from .period import add_period_choice
 from .collapse import add_collapsible_panel
 from .pair import add_pair
@@ -94,7 +94,7 @@ FORM_OPS = {fn.__name__: fn for fn in (
     add_column, add_columns, remove_column, set_column_control, set_column_type, add_page, move_page, remove_page,
     add_attribute, remove_attribute, bind, set_event, set_property, set_type_link, set_view, copy_layer,
     add_form_page, move_form_page, remove_form_page, set_form_event, set_saved_values, set_field_type, set_tab_order)}
-MODULE_OPS = {append_procedure.__name__: append_procedure}
+MODULE_OPS = {fn.__name__: fn for fn in (append_procedure, insert_into_procedure)}
 # Операции, которые правят и форму, и модуль: функция получает документ и байты модуля, возвращает `(слова, новый модуль)`.
 COMBINED_OPS = {add_period_choice.__name__: add_period_choice, add_collapsible_panel.__name__: add_collapsible_panel}
 # Перераскладка: вход выше, расчёт в `frm_codec.layout`.
@@ -180,7 +180,7 @@ def _apply(doc, ops, bsl, siblings, config):
                 before = bsl
                 bsl = _call(MODULE_OPS[name], bsl, kwargs)
                 said = f"{name}: модуль {len(bsl)} байт" + (
-                    module_words(before, kwargs) if name == append_procedure.__name__ else "")
+                    module_words(before, kwargs) if name == append_procedure.__name__ else insert_words(before, bsl, kwargs))
             elif name in COMBINED_OPS:
                 if bsl is None:
                     raise EditError("операция правит и модуль формы, а модуль не назван: дайте --bsl и --bsl-out")

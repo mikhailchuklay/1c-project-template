@@ -89,6 +89,10 @@ steps:
     commands:
       - python3 -B .cursor/skills/form-ordinary/frm_json.py selftest
       - python3 -B tools/tests/form-ordinary-tools-regression.py
+  - name: skill-thick-client-report
+    image: python:3.12-bookworm
+    commands:
+      - python3 -B tools/tests/test_thick_client_host.py
   - name: skill-vendored-drift
     image: mcr.microsoft.com/powershell:7.4-ubuntu-22.04
     commands:

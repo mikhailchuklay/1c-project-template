@@ -906,8 +906,24 @@ def cmd_diff(args):
         # `Scalar(kind='INT', text='5')`.
         d = change_dict(change)
         print(f"{d['path']}{owner}: {dumps_line(d['base'])} → {dumps_line(d['exp'])}")
-    print(f"Изменений: {len(changes)}")
+    print(f"Изменений разметки: {len(changes)}")
+    _say_module_diff(args.a, args.b)
     return 0
+
+
+def _say_module_diff(a, b):
+    """Различия модулей двух форм по процедурам. Сравнение разметки модуль не видит, и без этих строк правка кода не в той
+    процедуре выглядела бы как «изменений 0» (правка шаблона, см. NOTICE.md)."""
+    if not (formsource.is_form_ref(a) and formsource.is_form_ref(b)):
+        print("Модуль: не сравнивался — пути называют не формы")
+        return
+    before, after = formsource.read_module(a), formsource.read_module(b)
+    if before is None or after is None:
+        missing = " и ".join(str(path) for path, module in ((a, before), (b, after)) if module is None)
+        print(f"Модуль: не сравнивался — нет модуля у {missing}")
+        return
+    for line in edit_mod.module_change_lines(before, after):
+        print(line)
 
 
 def _diff_meaning(args):
@@ -923,7 +939,8 @@ def _diff_meaning(args):
     for path, left, right in changes:
         print(f"{'/'.join(str(part) for part in path)}: "
               f"{meaning.show(left)} → {meaning.show(right)}")
-    print(f"Смысловых изменений: {len(changes)}")
+    print(f"Смысловых изменений разметки: {len(changes)}")
+    _say_module_diff(args.a, args.b)
     return 0
 
 
@@ -1650,7 +1667,7 @@ def main(argv=None):
     p.add_argument("--conditional", choices=("plain", "hatch"), help="то, что код скрывает или показывает по условию: plain (умолчание) — как в файле; hatch — со штриховкой, как скрытое")
     p.add_argument("--no-frame", action="store_true", help="картинка без внешней рамки окна формы (без ключа одиночная картинка клиентской области лежит в рамке окна в 4 px, у формы «Не изменять размер» в 3 px, без заголовка)")
     p.add_argument("--code-notes", metavar="FILE", help="записи разбора кода (code-notes.json): безусловное применяется, условное помечается; нужен form.bsl рядом с формой")
-    p = sub.add_parser("diff", help="различия двух form.frm по адресам")
+    p = sub.add_parser("diff", help="различия двух форм: разметка по адресам, модуль по процедурам")
     p.add_argument("a"); p.add_argument("b"); p.add_argument("--names", action="store_true",
                    help="назвать элемент, в чьём поддереве лежит адрес")
     p.add_argument("--meaning", action="store_true",

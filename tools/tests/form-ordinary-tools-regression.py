@@ -2,6 +2,7 @@
 """Offline regression tests for form-ordinary companion tools:
   - .cursor/skills/form-ordinary/tools/bindings_lint.py
   - .cursor/skills/form-ordinary/tools/browser_preview.py
+and for this template's changes of the form module: insert_into_procedure, module comparison in `diff`.
 
 Runs with Python 3.12+ standard library only (no 1C platform or external forms required).
 """
@@ -21,6 +22,7 @@ SKILL_ROOT = REPO_ROOT / ".cursor" / "skills" / "form-ordinary"
 TOOLS_DIR = SKILL_ROOT / "tools"
 BINDINGS_LINT = TOOLS_DIR / "bindings_lint.py"
 BROWSER_PREVIEW = TOOLS_DIR / "browser_preview.py"
+FRM_JSON = SKILL_ROOT / "frm_json.py"
 
 sys.path.insert(0, str(SKILL_ROOT))
 sys.path.insert(0, str(TOOLS_DIR))
@@ -329,10 +331,96 @@ def test_browser_preview_html_diff_and_xss_safety(work: pathlib.Path) -> None:
     assert any(e["tab_order"] is not None for e in payload["elements"]), "tab order must be extracted"
 
 
+MODULE = (
+    "Перем мФлаг;\r\n\r\n"
+    "Процедура ПриОткрытии()\r\n\r\n\tмФлаг = Истина;\r\n\r\nКонецПроцедуры // ПриОткрытии()\r\n\r\n"
+    "Процедура ОбновлениеОтображения()\r\n\r\n\tмФлаг = Ложь;\r\n\r\nКонецПроцедуры\r\n\r\n"
+    "Функция Имя()\r\n\tВозврат 1;\r\nКонецФункции\r\n"
+).encode("utf-8-sig")
+CALL = "АТОЛ_ОбщегоНазначенияКлиент.ФормаПриОткрытии(ЭтаФорма);"
+
+
+def _names(before: bytes, after: bytes) -> list[tuple[str, str]]:
+    return [(change["change"], change["name"]) for change in edit.module_changes(before, after)]
+
+
+def test_insert_into_procedure(work: pathlib.Path) -> None:
+    line = "\tмФлаг = Истина;\r\n".encode("utf-8")
+    result = edit.insert_into_procedure(MODULE, "приоткрытии", [CALL])
+    assert result == MODULE.replace(line, line + f"\t{CALL}\r\n".encode("utf-8")), result.decode("utf-8")
+    assert _names(MODULE, result) == [("изменена", "ПриОткрытии")]
+
+    unix = MODULE.replace(b"\r\n", b"\n")
+    assert b"\r" not in edit.insert_into_procedure(unix, "ПриОткрытии", [CALL])
+
+    empty = "Процедура А(Б,\r\n\tВ) Экспорт\r\n\r\nКонецПроцедуры;\r\n".encode("utf-8")
+    assert edit.insert_into_procedure(empty, "А", ["Г();"]).decode("utf-8") == \
+        "Процедура А(Б,\r\n\tВ) Экспорт\r\n\tГ();\r\n\r\nКонецПроцедуры;\r\n"
+
+    twice = MODULE + "Процедура ПриОткрытии()\r\nКонецПроцедуры\r\n".encode("utf-8")
+    returns = MODULE.replace("мФлаг = Ложь;".encode("utf-8"), "Возврат;".encode("utf-8"))
+    bare = MODULE.replace("мФлаг = Ложь;".encode("utf-8"), "мФлаг = Ложь".encode("utf-8"))
+    refused = [
+        (MODULE, "НетТакой", [CALL], "нет процедуры"),
+        (twice, "ПриОткрытии", [CALL], "объявлена в модуле"),
+        (MODULE, "Имя", [CALL], "функция"),
+        (returns, "ОбновлениеОтображения", [CALL], "Возврат"),
+        (bare, "ОбновлениеОтображения", [CALL], "«;»"),
+        (MODULE, "ПриОткрытии", CALL, "список строк"),
+        (MODULE, "ПриОткрытии", ["А = \"без пары;"], "не только эту процедуру"),
+        (MODULE, "ПриОткрытии", ["КонецПроцедуры", "Процедура Лишняя()"], "не только эту процедуру"),
+    ]
+    for module, name, body, words in refused:
+        try:
+            edit.insert_into_procedure(module, name, body)
+        except edit.EditError as error:
+            assert words in str(error), f"{name}: {error}"
+        else:
+            raise AssertionError(f"нет отказа: {name} {body!r} ({words})")
+
+
+def test_module_changes(work: pathlib.Path) -> None:
+    # Ошибка, ради которой сравнение добавлено: код для ПриОткрытии попал в следующую процедуру.
+    wrong = MODULE.replace("\tмФлаг = Ложь;\r\n".encode("utf-8"), f"\tмФлаг = Ложь;\r\n\t{CALL}\r\n".encode("utf-8"))
+    assert _names(MODULE, wrong) == [("изменена", "ОбновлениеОтображения")]
+    lines = edit.module_change_lines(MODULE, wrong)
+    assert any("ОбновлениеОтображения" in line for line in lines) and any(CALL in line for line in lines), lines
+
+    assert edit.module_changes(MODULE, MODULE.replace(b"\r\n", b"\n")) == []
+    assert edit.module_change_lines(MODULE, MODULE) == ["Модуль: без изменений"]
+    added = edit.append_procedure(MODULE, "Новая", body=["А();"])
+    assert _names(MODULE, added) == [("добавлена", "Новая")]
+    assert _names(added, MODULE) == [("удалена", "Новая")]
+    assert _names(MODULE, MODULE.replace("Перем мФлаг;".encode("utf-8"), "Перем мДругой;".encode("utf-8"))) == \
+        [("вне процедур", "")]
+
+
+def test_module_commands(work: pathlib.Path) -> None:
+    doc = typed.decode(parse(blank.build("processing", type_id=TYPE_ID_OBJ).frm_bytes().decode("utf-8")))
+    old, new = work / "old" / "form.frm", work / "new" / "form.frm"
+    _save_doc(doc, old, MODULE)
+    new.parent.mkdir()
+    ops = work / "ops.json"
+    ops.write_text(json.dumps([{"op": "insert_into_procedure", "name": "ПриОткрытии", "body": [CALL]}],
+                              ensure_ascii=False), encoding="utf-8")
+    result = _run_cli(FRM_JSON, ["edit", str(old), "--ops", str(ops), "-o", str(new),
+                                 "--bsl", str(old.with_name("form.bsl")), "--bsl-out", str(new.with_name("form.bsl"))])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "конец процедуры" in result.stdout and "КонецПроцедуры // ПриОткрытии()" in result.stdout, result.stdout
+    for keys in ([], ["--meaning"]):
+        result = _run_cli(FRM_JSON, ["diff", str(old), str(new), *keys])
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert "изменений разметки: 0" in result.stdout.casefold(), result.stdout
+        assert "изменена процедура ПриОткрытии" in result.stdout and CALL in result.stdout, result.stdout
+
+
 def main() -> int:
     tests = [
         ("bindings_lint: clean, broken rules and --strict", test_bindings_lint_clean_and_broken_cases),
         ("browser_preview: standalone HTML, resize presets, diff and XSS safety", test_browser_preview_html_diff_and_xss_safety),
+        ("insert_into_procedure: place, line breaks and refusals", test_insert_into_procedure),
+        ("module comparison: changed, added, removed procedures", test_module_changes),
+        ("edit and diff commands: the form module", test_module_commands),
     ]
     failed = 0
     with tempfile.TemporaryDirectory(prefix="form-ordinary-tools-reg-") as tmp:

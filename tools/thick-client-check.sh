@@ -404,6 +404,7 @@ printf 'startup\n' >"${RUN_DIR}/phase"
 rm -f "${RUN_DIR}/finished" "${RUN_DIR}/timeout.txt" "${RUN_DIR}/blocked-modal.txt" \
 	"${RUN_DIR}/processor-result.json" "${RUN_DIR}/snap-request.json" \
 	"${RUN_DIR}/dismissed.tsv" "${RUN_DIR}/expected-titles.txt" \
+	"${RUN_DIR}/event-log.xml" "${RUN_DIR}/event-log-error.txt" \
 	"${RUN_DIR}"/snap-done-* "${RUN_DIR}"/snap-seen-* "${RUN_DIR}"/startup-*.png "${RUN_DIR}"/blocked-*.png
 
 XVFB_PID=""

@@ -279,6 +279,25 @@ def read_bsl(path):
     return p.read_bytes()
 
 
+def read_module(path):
+    """Байты модуля той формы, которую читает `read_text`, и из того же места, либо `None` — модуля нет. Файлы рядом с
+    контейнером устарели — модуль берётся из контейнера, как и описание формы (правка шаблона, см. NOTICE.md)."""
+    ref = locate(path)
+    if ref.plain:
+        return None
+    bsl, stale = ref.dir / "form.bsl", False
+    if ref.bin is not None and not under_mirror(ref.dir):
+        try:
+            stale = divergence(ref.bin).kind in ("bin", "mixed")
+        except (formbin.FormBinError, OSError):
+            stale = False
+    if bsl.is_file() and not stale:
+        return bsl.read_bytes()
+    if ref.bin is None:
+        return None
+    return formbin.unpack(ref.bin.read_bytes()).get(formbin.SECTION_MODULE)
+
+
 def source_for_write(path, notes):
     """Исходная форма для команды правки: `(байты form.frm, FormRef)`. Читается в памяти, на диск ничего не пишется.
     Файлы рядом устарели (контейнер новее) или расходятся по-разному — отказ словами."""
