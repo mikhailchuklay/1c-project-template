@@ -1,6 +1,6 @@
 # Журнал изменений шаблона 1c-project-template
 
-Журнал для проектов, которые берут правила, навыки и скрипты из шаблона через `/updaterules` (`tools/update-from-template.sh` / `.ps1`). Проект забирает обновления сам; шаблон отвечает за совместимость и за то, чтобы здесь было написано, что проекту делать.
+Журнал для проектов, которые берут правила, навыки и скрипты из шаблона через `/updaterules` (`tools/update-from-template.sh`). Проект забирает обновления сам; шаблон отвечает за совместимость и за то, чтобы здесь было написано, что проекту делать.
 
 Как вести журнал:
 
@@ -10,6 +10,10 @@
 4. Мажорная версия протокола метаданных синхронизации (`template-sync/<мажор>.<минор>` в `.rules-template-sync.json`) повышается только при несовместимой смене формата; скрипт синхронизации предупреждает о несовпадении.
 
 `tools/update-from-template.sh --check` показывает отставание проекта и строки этого журнала с пометками, появившиеся после версии проекта. Регламент — `docs/headless-agent.md`, раздел «Обновление правил из шаблона».
+
+## 2026-12-29
+
+- `[несовместимо]` Windows не поддерживается: удалены скрипты и рецепты только для Windows — `db-*`, `epf-build`, `epf-dump`, `mxl-render`, `cfe-update-from-bin`, `web-*.ps1`, `repo-ops.ps1`, `qa-testclient.ps1`, `tools/dev-standalone/*.ps1` (кроме `Invoke-DataMcp.ps1` и `Test-FormModuleStatic.ps1`), `tools/dev-env-check.ps1`, `tools/update-from-template.ps1`, навык `powershell-windows`, команда `/installfilesupdatescript`; из `.dev.env.example` убраны `PLATFORM_ARGS` и `IBCMD_ARGS`. Базы, хранилища и публикации ведёт Devbox MCP, загрузку и выгрузку — `ibcmd`, `vrunner` и `tools/designer-batch.sh` (таблица замен — `docs/linux-compat.md`). Проекту: обновляйтесь только через `tools/update-from-template.sh`, он сам удалит эти файлы; если ваши скрипты их вызывают, замените вызовы до обновления; в `.cursor/mcp.json` и `.vscode/launch.json` исправьте пути Windows по образцу шаблона или запустите `tools/dev-env/linux/apply.sh` (#206).
 
 ## 2026-12-28
 

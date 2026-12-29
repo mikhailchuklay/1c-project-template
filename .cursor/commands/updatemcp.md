@@ -8,7 +8,7 @@ This command updates already installed 1C MCP servers. It re-downloads the lates
 
 Use `/installmcp` for the very first installation (no existing containers, fresh `config.env`). Use `/checkmcp` to inspect the current state at any point.
 
-Load `.cursor/rules/mcp-deployment.mdc` before locating the installation. Reuse the recorded local or shared host/context, bind address, allocated host ports, full client URLs and daemon-host paths. Run Docker commands against that target explicitly; a remote Debian/Ubuntu Engine needs no local Docker Desktop. Without access to its host, report update work as blocked instead of creating a local replacement. An update never automatically reallocates existing shared ports.
+Load `.cursor/rules/mcp-deployment.mdc` before locating the installation. Reuse the recorded local or shared host/context, bind address, allocated host ports, full client URLs and daemon-host paths. Run Docker commands against that target explicitly. Without access to its host, report update work as blocked instead of creating a local replacement. An update never automatically reallocates existing shared ports.
 
 ## Image variant and outdated tags
 
@@ -22,11 +22,11 @@ Since 27.09.2026 there is one channel — stable. An installation still on a `*-
 
 Reuse the known installation root on the selected host. Only if missing, ask **one** question (adapt the path example to that host's OS):
 
-> Где лежит текущий распакованный дистрибутив (`INSTALL.md` + `config.env` + папка `servers/`)? По умолчанию — `C:\Work\MCP_Distr`. Введите путь или нажмите Enter.
+> Где лежит текущий распакованный дистрибутив (`INSTALL.md` + `config.env` + папка `servers/`)? По умолчанию — `/srv/mcp/MCP_Distr`. Введите путь или нажмите Enter.
 
-Verify that `<EXISTING>\INSTALL.md` and `<EXISTING>\config.env` exist. If not — stop and tell the user that this looks like a fresh install (run `/installmcp` instead).
+Verify that `<EXISTING>/INSTALL.md` and `<EXISTING>/config.env` exist. If not — stop and tell the user that this looks like a fresh install (run `/installmcp` instead).
 
-Read `<EXISTING>\config.env` into memory (parsed key=value); these are the **current** values that will be merged with the new archive in Step 3.
+Read `<EXISTING>/config.env` into memory (parsed key=value); these are the **current** values that will be merged with the new archive in Step 3.
 
 ### 2. Download the fresh distribution
 
@@ -34,7 +34,7 @@ Download and unpack — `/installmcp` → *1.1. Distribution download flow* (`.c
 
 #### 2.1. Change check before the download
 
-After the archive metadata is resolved (`$meta` from the Yandex Disk Public API), compare `$meta.modified` against the modification time of `<EXISTING>\INSTALL.md` (or any record kept from the previous installation). If the archive on Yandex Disk is older or equal, ask the user:
+After the archive metadata is resolved (`$meta` from the Yandex Disk Public API), compare `$meta.modified` against the modification time of `<EXISTING>/INSTALL.md` (or any record kept from the previous installation). If the archive on Yandex Disk is older or equal, ask the user:
 
 > На Яндекс.Диске лежит архив `<NAME>` от `<MODIFIED>`, размер `<SIZE>`. Текущая установка в `<EXISTING>` уже использует эту же или более свежую версию. `/updatemcp` может ничего не дать. Продолжать обновление (полезно если нужен `docker pull` под двигающимися тегами типа `latest`) или прервать команду?
 
@@ -43,7 +43,7 @@ Download only if the user proceeds (name + size are shown and confirmed before `
 #### 2.2. Unpack into a staging directory (never over the user's `config.env`)
 
 ```powershell
-$existing = '<EXISTING_DIR>'                                                   # e.g. C:\Work\MCP_Distr
+$existing = '<EXISTING_DIR>'                                                   # e.g. /srv/mcp/MCP_Distr
 $staging  = "$existing.new_$(Get-Date -Format 'yyyyMMdd_HHmmss')"
 $archive  = '<PATH_TO_DOWNLOADED_ZIP>'                                         # from the download step
 New-Item -ItemType Directory -Force -Path $staging | Out-Null
@@ -51,28 +51,28 @@ Expand-Archive -LiteralPath $archive -DestinationPath $staging -Force
 Get-ChildItem -LiteralPath $staging -Force | Select-Object Mode, Name, Length | Format-Table -AutoSize
 ```
 
-Verify that `$staging\INSTALL.md`, `$staging\config.env`, `$staging\servers\` and `$staging\Graph_metadata_search\` exist. If not — the archive layout changed; stop and ask the user to recheck the source.
+Verify that `$staging/INSTALL.md`, `$staging/config.env`, `$staging/servers/` and `$staging/Graph_metadata_search/` exist. If not — the archive layout changed; stop and ask the user to recheck the source.
 
 ### 3. Merge `config.env` (keys-only update, do not lose user data)
 
-Open `$staging\config.env` and `<EXISTING>\config.env` and merge them with the following rules:
+Open `$staging/config.env` and `<EXISTING>/config.env` and merge them with the following rules:
 
 | Field class | Source of truth | Action |
 |---|---|---|
-| `LICENSE_KEY_*` | new archive | **always overwrite** existing values with values from `$staging\config.env` (these are the new license keys included in the release) |
+| `LICENSE_KEY_*` | new archive | **always overwrite** existing values with values from `$staging/config.env` (these are the new license keys included in the release) |
 | `IMAGE_VARIANT` / `IMAGE_TAG` | **the existing file** | Keep the installed variant — an archive default must not silently switch `light` to `latest` or the reverse. A `*-beta` value becomes the same variant without the suffix (`## Image variant and outdated tags`). An older file with only `IMAGE_TAG` keeps that key. Show old vs new only when a value actually changes. |
 | `USE_GPU`, `SSL_VERSION` and other release-version-coupled parameters | new archive default + user confirmation | show old vs new, ask explicitly whether to keep the user's existing value or switch to the new default |
 | `PATH_1C_BIN`, `PATH_METADATA`, `PATH_CODE`, `PATH_BASES`, `EMBEDDING_API_KEY`, `EMBEDDING_API_BASE`, `EMBEDDING_MODEL`, `CHAT_API_KEY`, `ONEC_AI_TOKEN` and any other user-supplied data | existing file | **keep** the user's values; never overwrite from the archive (archive ships them empty) |
-| any new variable present in `$staging\config.env` but missing in `<EXISTING>\config.env` | new archive | **add** it to the existing file; if it is empty and looks user-required, ask the user (one consolidated message), then save |
+| any new variable present in `$staging/config.env` but missing in `<EXISTING>/config.env` | new archive | **add** it to the existing file; if it is empty and looks user-required, ask the user (one consolidated message), then save |
 
-After merging, write the result back to `<EXISTING>\config.env`. **Never print license keys or tokens to the user**; refer to them by name (`LICENSE_KEY_HELP updated`, etc.).
+After merging, write the result back to `<EXISTING>/config.env`. **Never print license keys or tokens to the user**; refer to them by name (`LICENSE_KEY_HELP updated`, etc.).
 
-Before replacing supporting files, save the current Compose file and its deployment overrides alongside the pre-update settings; the new staging copy is not a rollback copy. Once `<EXISTING>\config.env` is updated, refresh supporting files from staging while retaining recorded host paths, bind addresses and port assignments:
+Before replacing supporting files, save the current Compose file and its deployment overrides alongside the pre-update settings; the new staging copy is not a rollback copy. Once `<EXISTING>/config.env` is updated, refresh supporting files from staging while retaining recorded host paths, bind addresses and port assignments:
 
-- `<EXISTING>\INSTALL.md` ← `$staging\INSTALL.md`
-- `<EXISTING>\servers\*.md` ← `$staging\servers\*.md`
-- `<EXISTING>\Graph_metadata_search\docker-compose.yml` ← `$staging\Graph_metadata_search\docker-compose.yml`
-- `<EXISTING>\Graph_metadata_search\.env` — re-render from the merged `<EXISTING>\config.env` per `servers\02_GraphMetadataSearch.md` (do **not** blindly copy `.env` from staging — it ships with empty values).
+- `<EXISTING>/INSTALL.md` ← `$staging/INSTALL.md`
+- `<EXISTING>/servers/*.md` ← `$staging/servers/*.md`
+- `<EXISTING>/Graph_metadata_search/docker-compose.yml` ← `$staging/Graph_metadata_search/docker-compose.yml`
+- `<EXISTING>/Graph_metadata_search/.env` — re-render from the merged `<EXISTING>/config.env` per `servers\02_GraphMetadataSearch.md` (do **not** blindly copy `.env` from staging — it ships with empty values).
 
 Reapply supported deployment settings/overrides to the refreshed Compose configuration and inspect its effective publications before recreation. Do not accidentally keep both default and custom port publications or copy staging's localhost/default ports over the existing mapping.
 
@@ -102,7 +102,7 @@ Briefly summarize for the user (3-7 lines):
 
 - which servers will be updated (only those present in `docker ps -a`);
 - the image tag per server: `<current tag>` → `<target tag>` (a `*-beta` migration is named explicitly), or "тег не меняется";
-- which images will be pulled (image:tag from per-server `servers\NN_*.md`, with the effective tag from `config.env`);
+- which images will be pulled (image:tag from per-server `servers/NN_*.md`, with the effective tag from `config.env`);
 - whether reindexing is needed and roughly how long;
 - which `LICENSE_KEY_*` changed (by name only, never the value);
 - explicitly: volumes are reused by default (no reindexing, indexes preserved).
@@ -140,13 +140,13 @@ Default to option 1 unless the user explicitly chooses 2 or the release notes re
 docker pull <image>:<IMAGE_TAG_from_config_env>
 ```
 
-Pull is **mandatory** on update — this is the whole point of the command. Pull also the GraphMetadata stack via `docker-compose pull` in `<EXISTING>\Graph_metadata_search\` (it has multiple images: app + Neo4j) after writing the merged effective tag into that folder's `.env`, so the stack follows the same variant.
+Pull is **mandatory** on update — this is the whole point of the command. Pull also the GraphMetadata stack via `docker-compose pull` in `<EXISTING>/Graph_metadata_search/` (it has multiple images: app + Neo4j) after writing the merged effective tag into that folder's `.env`, so the stack follows the same variant.
 
 If the pull fails with `manifest unknown`, **stop for that server**, leave the previous state in place (the old container was only stopped and renamed in 6.1 — start the backup again), and report it. Never fall back to another tag silently, and never to a `*-beta` tag.
 
 #### 6.4. Start the new container
 
-Use the `docker run` block from `<EXISTING>\servers\NN_*.md`, substituting `{{...}}` placeholders from the merged `<EXISTING>\config.env` and preserving the recorded host bind address, host/container port mappings and daemon-host mounts. Show the target and command with secrets masked (`-e LICENSE_KEY="***"`) and wait for confirmation. For GraphMetadata use the selected host's Compose command with its verified deployment overrides. A conflict on an existing shared port blocks that restart; do not pick a new port as recovery.
+Use the `docker run` block from `<EXISTING>/servers/NN_*.md`, substituting `{{...}}` placeholders from the merged `<EXISTING>/config.env` and preserving the recorded host bind address, host/container port mappings and daemon-host mounts. Show the target and command with secrets masked (`-e LICENSE_KEY="***"`) and wait for confirmation. For GraphMetadata use the selected host's Compose command with its verified deployment overrides. A conflict on an existing shared port blocks that restart; do not pick a new port as recovery.
 
 If `USE_GPU=true`, add `--gpus all` right after `docker run -d` per the per-server file note.
 
@@ -160,7 +160,7 @@ After a migration off an outdated image, also read the log for index / schema mi
 
 If the log shows `LICENSE` / `license key` errors:
 
-- Tell the user: "Лицензионный ключ для `<server>` не принят. Возможно, в `<EXISTING>\config.env` нужно обновить значение `LICENSE_KEY_*` из свежего архива — повторите Шаг 3, либо скачайте актуальный ключ в личном кабинете https://vibecoding1c.ru/."
+- Tell the user: "Лицензионный ключ для `<server>` не принят. Возможно, в `<EXISTING>/config.env` нужно обновить значение `LICENSE_KEY_*` из свежего архива — повторите Шаг 3, либо скачайте актуальный ключ в личном кабинете https://vibecoding1c.ru/."
 - Re-merge and re-run the container.
 
 Report per server: image → new image+tag (digest if shown), container status (`Up X seconds`), volumes touched.
@@ -175,7 +175,7 @@ After all containers restart:
 
 ### 8. Final check
 
-After the client restart, run `/checkmcp`. All updated servers should reach **TOOLS_OK** (or **HTTP_OK** while reindexing is still running). If anything remains **TOOLS_MISSING** / **HTTP_DOWN**, return to Step 6 for the failing container and compare the executed steps with `<EXISTING>\servers\NN_*.md`.
+After the client restart, run `/checkmcp`. All updated servers should reach **TOOLS_OK** (or **HTTP_OK** while reindexing is still running). If anything remains **TOOLS_MISSING** / **HTTP_DOWN**, return to Step 6 for the failing container and compare the executed steps with `<EXISTING>/servers/NN_*.md`.
 
 ## Rollback
 
@@ -197,7 +197,7 @@ If the update broke the working state:
 
 3. **New image unusable**: start the backup containers from Step 6.1 — they keep the previous image and volumes — and report the failure with the log; do not move the set to a `*-beta` or another unpublished tag.
 4. For GraphMetadata restore the saved **pre-update** Compose file, `.env` and deployment overrides on the recorded host, then recreate the previous stack without deleting data volumes. The freshly downloaded staging copy is not the previous deployment.
-5. Restore the previous `<EXISTING>\config.env` if you saved a backup before Step 3 (recommended — copy it to `<EXISTING>\config.env.bak.<YYYYMMDD>` before merging) — this is also what restores the previous `IMAGE_VARIANT` / `IMAGE_TAG`.
+5. Restore the previous `<EXISTING>/config.env` if you saved a backup before Step 3 (recommended — copy it to `<EXISTING>/config.env.bak.<YYYYMMDD>` before merging) — this is also what restores the previous `IMAGE_VARIANT` / `IMAGE_TAG`.
 6. Tell the user that rollback is complete and run `/checkmcp` again.
 
 ## Final report
@@ -216,8 +216,8 @@ Short user summary:
 
 ## Limits
 
-- The command **does not invent** update steps that are not in `<EXISTING>\INSTALL.md` and `<EXISTING>\servers\*.md`. If the bundled instruction lacks something, ask the user instead of filling gaps from memory.
-- The command **does not echo or persist license keys / API tokens** in chat, in the repo, or in any committed file. Keys live only in `<EXISTING>\config.env` and in container environment variables.
+- The command **does not invent** update steps that are not in `<EXISTING>/INSTALL.md` and `<EXISTING>/servers/*.md`. If the bundled instruction lacks something, ask the user instead of filling gaps from memory.
+- The command **does not echo or persist license keys / API tokens** in chat, in the repo, or in any committed file. Keys live only in `<EXISTING>/config.env` and in container environment variables.
 - Tilda member-area credentials (`tilda_login`, `tilda_password`) are reused from `memory.md` or asked once; the storage / consent policy is owned by `/installmcp` → *Limits* and *1.1. Distribution download flow*.
 - The command **does not install** servers that are not already in `docker ps -a` — use `/installmcp` for that.
 - The command **does not change the image variant** without the user's explicit request, whatever the fresh archive's `config.env` defaults to, and never installs a `*-beta` tag.

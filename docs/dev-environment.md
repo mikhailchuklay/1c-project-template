@@ -5,7 +5,7 @@
 | | DEV (локально) | PROD (сервер) |
 |---|----------------|---------------|
 | ИБ | `build/ib` (файловая) | `{SERVER}:{PORT}/{PROJECT_SLUG}` |
-| Публикация | Автономный сервер `ibsrv` | IIS на `{PROD_HOST}` |
+| Публикация | Автономный сервер `ibsrv` | Веб-сервер на `{PROD_HOST}` |
 | URL веб-клиента | `http://localhost:8314/{PROJECT_SLUG}-dev/` | `http://{PROD_HOST}/{PROJECT_SLUG}/` |
 | MCP data (если настроен) | `http://localhost:8314/{PROJECT_SLUG}-dev/hs/mcp` | `http://{PROD_HOST}/{PROJECT_SLUG}-mcp/hs/mcp` |
 
@@ -36,10 +36,6 @@ PROD-адреса хранятся в `INFOBASE_PUBLISH_URL_PROD` и `INFOBASE_D
 bash tools/dev-env-check.sh
 ```
 
-```powershell
-.\tools\dev-env-check.ps1
-```
-
 Команда печатает роль, базу, публикацию, адрес data-MCP и на какую базу он указывает, хранилище и итог. Её вызывает `/initproject`. Отказ исправляет человек в `.dev.env`; агент останавливается и сообщает текст отказа, а не обходит его.
 
 Правильная настройка dev-базы без публикации:
@@ -53,9 +49,9 @@ TOOL_DATA=off
 
 Отдельная MCP-публикация той же серверной базы (`http://srv-1c/app/` и `http://srv-1c/app-mcp/`) допускается, только если человек проверил её и записал `INFOBASE_DATA_MCP_SAME_BASE=1`.
 
-## Linux-профиль IDE (Cursor Remote)
+## Профиль IDE (Cursor Remote)
 
-На Linux-хосте после clone:
+После clone:
 
 ```bash
 bash tools/dev-env/linux/apply.sh
@@ -95,20 +91,8 @@ python3 tools/dsh-setup.py --apply
 Каталог данных: `build/standalone/data` (или `STANDALONE_DATA_PATH`)  
 Порт: `STANDALONE_PORT` (по умолчанию **8314**)
 
-```powershell
-# Первичная инициализация config.yml (если ещё нет)
-.\tools\dev-standalone\init-config.ps1
-
-# Запуск / остановка / перезапуск
-.\tools\dev-standalone\start.ps1
-.\tools\dev-standalone\stop.ps1
-.\tools\dev-standalone\restart.ps1
-```
-
-На Linux:
-
 ```bash
-bash tools/dev-standalone/init-config.sh
+bash tools/dev-standalone/init-config.sh   # первый раз, если config.yml ещё нет
 bash tools/dev-standalone/start.sh
 bash tools/dev-standalone/stop.sh
 bash tools/dev-standalone/restart.sh   # после ibcmd config apply
@@ -118,7 +102,7 @@ bash tools/dev-standalone/restart.sh   # после ibcmd config apply
 
 `config apply --dynamic=force --session-terminate=force` перезапускает рабочие процессы ibsrv. Если сразу после apply CF идёт import/apply расширения через `--pid`, соединение с ibcmd может оборваться.
 
-**Правило:** после каждого `config apply` — **`restart.sh` / `restart.ps1`**, затем MCP/тесты.
+**Правило:** после каждого `config apply` — **`restart.sh`**, затем MCP/тесты.
 
 Вторая частая ошибка MCP: *«Попробуйте перезапустить сеанс»* — пул HTTP-сессий держит старый код расширения. **Лечится полным перезапуском ibsrv.**
 
@@ -131,7 +115,7 @@ bash tools/dev-standalone/restart.sh   # после ibcmd config apply
 1. `ibcmd … config import` (CF или CFE)
 2. `ibcmd … config apply --dynamic=force --session-terminate=force`
 3. `bash tools/dev-standalone/restart.sh`
-4. smoke: `tools/dev-standalone/Invoke-DataMcp.ps1 code -Text 'Результат = Строка(ТекущаяДатаСеанса());'`
+4. smoke: `pwsh -NoLogo -NonInteractive -File tools/dev-standalone/Invoke-DataMcp.ps1 code -Text 'Результат = Строка(ТекущаяДатаСеанса());'`
 
 ### Загрузка расширения (CFE)
 
@@ -145,15 +129,15 @@ bash tools/dev-standalone/restart.sh   # после ibcmd config apply
 
 Проверка публикации:
 
-```powershell
-Invoke-WebRequest "http://localhost:8314/{PROJECT_SLUG}-dev/" -UseBasicParsing
-# Ожидается StatusCode 200
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' "http://localhost:8314/{PROJECT_SLUG}-dev/"
+# Ожидается 200
 
 # /hs/mcp без Authorization на ibsrv отвечает 503. Это не «сервис не опубликован».
 # С Basic (IB_USER / IB_PASSWORD из .dev.env, логин в UTF-8) ожидается 200.
 # Пароль — пароль пользователя ИБ, не предполагайте, что он пустой.
-# IIS без анонимного доступа вызывается так же: Basic из .dev.env.
-.\tools\dev-standalone\Invoke-DataMcp.ps1 tools
+# Веб-сервер без анонимного доступа вызывается так же: Basic из .dev.env.
+pwsh -NoLogo -NonInteractive -File tools/dev-standalone/Invoke-DataMcp.ps1 tools
 ```
 
 Нативные инструменты `1c-data-mcp` в Cursor при этом не появляются: клиент не передаёт `Authorization`. Не вызывайте `mcp_auth` и не открывайте файловую базу через COM. Если с Basic тоже 503, а корень публикации 200 — в `config.yml` нет `http-services` → `APA_MCP` / `root: mcp`.

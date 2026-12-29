@@ -44,11 +44,11 @@ Creates a managed form (metadata XML + Form.xml + Module.bsl) and registers it i
 
 **Command:**
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-scaffold/scripts/form-add.ps1 -ObjectPath "<ObjectPath>" -FormName "<FormName>" [-Purpose "<Purpose>"] [-Synonym "<Synonym>"] [-SetDefault]
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-scaffold/scripts/form-add.ps1 -ObjectPath "<ObjectPath>" -FormName "<FormName>" -RegisterExisting
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-form-scaffold/scripts/form-add.ps1 -ObjectPath "<ObjectPath>" -FormName "<FormName>" [-Purpose "<Purpose>"] [-Synonym "<Synonym>"] [-SetDefault]
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-form-scaffold/scripts/form-add.ps1 -ObjectPath "<ObjectPath>" -FormName "<FormName>" -RegisterExisting
 ```
 
-Linux / macOS: the same command with `pwsh -NoLogo -NonInteractive -File` instead of `powershell.exe -NoProfile -ExecutionPolicy Bypass -File`, identical parameters. Python ports exist for `form-add`, `remove-form` and `form-compile` (`python3 <script>.py`, same switches); `form-edit`, `form-info` and `form-validate` are PowerShell only — [runtime-selection.md](runtime-selection.md).
+Linux / macOS: the same command with `pwsh -NoLogo -NonInteractive -File` instead of `pwsh -NoLogo -NonInteractive -File`, identical parameters. Python ports exist for `form-add`, `remove-form` and `form-compile` (`python3 <script>.py`, same switches); `form-edit`, `form-info` and `form-validate` are PowerShell only — [runtime-selection.md](runtime-selection.md).
 
 The format version of `Form.xml` comes from the object's own root XML (or the nearest `Configuration.xml` / external-processor root); `xmlns:dcssch` in the form header follows the configuration's compatibility mode (declared always from 8.3.19, otherwise only when used).
 
@@ -138,8 +138,8 @@ Unified across configuration objects and EPF/ERF — pass the object name (or al
 
 **Commands (preview first, then execute):**
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-scaffold/scripts/remove-form.ps1 -ObjectName "<ObjectName>" -FormName "<FormName>" [-SrcDir "<SrcDir>"] -DryRun
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-scaffold/scripts/remove-form.ps1 -ObjectName "<ObjectName>" -FormName "<FormName>" [-SrcDir "<SrcDir>"] -Force
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-form-scaffold/scripts/remove-form.ps1 -ObjectName "<ObjectName>" -FormName "<FormName>" [-SrcDir "<SrcDir>"] -DryRun
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-form-scaffold/scripts/remove-form.ps1 -ObjectName "<ObjectName>" -FormName "<FormName>" [-SrcDir "<SrcDir>"] -Force
 ```
 
 The script refuses a real deletion without `-Force`. It parses and serializes every XML it will change before mutating the source tree; the deletion and all rewrites are one transaction (renames into `.remove-form-quarantine`, rolled back as a whole on any failure). After execution, run the form / metadata validator required by the main workflow.
@@ -222,10 +222,10 @@ Two modes:
 
 ```powershell
 # JSON DSL
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-compile/scripts/form-compile.ps1 -JsonPath "<json>" -OutputPath "<xml>"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-form-compile/scripts/form-compile.ps1 -JsonPath "<json>" -OutputPath "<xml>"
 
 # From-object (Catalog / Document / Register / ChartOf* / ExchangePlan)
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-compile/scripts/form-compile.ps1 -FromObject -OutputPath "<.../TypePlural/ObjectName/Forms/FormName/Ext/Form.xml>"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-form-compile/scripts/form-compile.ps1 -FromObject -OutputPath "<.../TypePlural/ObjectName/Forms/FormName/Ext/Form.xml>"
 ```
 
 ### JSON DSL — reference
@@ -264,7 +264,7 @@ Saving uses Configurator-style compact empty tags (`<Tag/>`) and keeps the file'
 ### Command
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-edit/scripts/form-edit.ps1 -FormPath "<path>" -JsonPath "<path>"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-form-edit/scripts/form-edit.ps1 -FormPath "<path>" -JsonPath "<path>"
 ```
 
 ### What can be edited
@@ -385,23 +385,23 @@ Reads a Form.xml of a managed form and outputs a compact summary: element tree, 
 
 ```powershell
 # Default — pages collapsed, main command bar shown as a separate section
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-info/scripts/form-info.ps1 -Path "<path to Form.xml>"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-form-info/scripts/form-info.ps1 -Path "<path to Form.xml>"
 
 # Expand a specific page
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-info/scripts/form-info.ps1 -Path "<path>" -Expand "Goods"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-form-info/scripts/form-info.ps1 -Path "<path>" -Expand "Goods"
 
 # Expand all pages
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-info/scripts/form-info.ps1 -Path "<path>" -Expand "*"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-form-info/scripts/form-info.ps1 -Path "<path>" -Expand "*"
 ```
 
 Handlers with their module lines (before editing the module):
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-info/scripts/form-info.ps1 -Path "<path>" -Handlers
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-form-info/scripts/form-info.ps1 -Path "<path>" -Handlers
 ```
 
 With pagination:
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-info/scripts/form-info.ps1 -Path "<path>" -Offset 150
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-form-info/scripts/form-info.ps1 -Path "<path>" -Offset 150
 ```
 
 ### Reading the Output
@@ -571,7 +571,7 @@ Checks Form.xml of a managed form for structural errors: ID uniqueness, companio
 ### Command
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-validate/scripts/form-validate.ps1 -FormPath "<path>"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-form-validate/scripts/form-validate.ps1 -FormPath "<path>"
 ```
 
 ### Checks Performed
@@ -634,7 +634,7 @@ Return code: 0 = no errors (warnings allowed), 1 = errors found.
 Reads an existing managed form (`Ext/Form.xml`) and generates a compact JSON draft in `form-compile` DSL format (`form-dsl-spec.md`) for building a **new** form by analogy or studying a complex layout.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-form-decompile/scripts/form-decompile.ps1 -FormPath "Documents/Заказ/Forms/ФормаДокумента/Ext/Form.xml" -OutputPath "draft.form.json"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-form-decompile/scripts/form-decompile.ps1 -FormPath "Documents/Заказ/Forms/ФормаДокумента/Ext/Form.xml" -OutputPath "draft.form.json"
 ```
 
 | Parameter | Required | Default | Description |

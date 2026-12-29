@@ -6,7 +6,7 @@ description: "Install agent-browser (token-efficient headless browser CLI + MCP)
 
 Installs [agent-browser](https://github.com/vercel-labs/agent-browser) (Vercel Labs): a headless Chromium CLI with accessibility-tree snapshots. Preferred tool for 1C **web** UI testing — snapshots cost far fewer tokens than screenshot / vision loops (`cursor-ide-browser`, Playwright MCP, custom screenshot+OCR).
 
-Policy and fallback order — `.cursor/rules/ui-testing-tools.mdc`. Shell on Windows — `powershell-windows` skill.
+Policy and fallback order — `.cursor/rules/ui-testing-tools.mdc`.
 
 This command does **not** install 1C MCP servers (use `/installmcp`) and does **not** enable UI testing by itself (`UI_TESTING` / `INFOBASE_PUBLISH_URL` stay as in `.dev.env`).
 
@@ -16,7 +16,7 @@ This command does **not** install 1C MCP servers (use `/installmcp`) and does **
 
 1. Confirm Node.js / npm are on `PATH`:
 
-   ```powershell
+   ```bash
    node --version
    npm --version
    ```
@@ -27,16 +27,15 @@ This command does **not** install 1C MCP servers (use `/installmcp`) and does **
 
 ### 2. Install the CLI and Chrome for Testing
 
-```powershell
+```bash
+set -e
 npm install -g agent-browser
-if ($LASTEXITCODE -ne 0) { throw "npm install -g agent-browser failed" }
 agent-browser install
-if ($LASTEXITCODE -ne 0) { throw "agent-browser install (Chrome for Testing) failed" }
 agent-browser --version
 agent-browser doctor
 ```
 
-On Linux only, if `doctor` reports missing system libraries:
+If `doctor` reports missing system libraries:
 
 ```bash
 agent-browser install --with-deps
@@ -46,7 +45,7 @@ agent-browser install --with-deps
 
 Offer once (default = yes if the user does not care):
 
-```powershell
+```bash
 npx skills add vercel-labs/agent-browser
 ```
 
@@ -58,7 +57,7 @@ Merge an `agent-browser` stdio entry into the active tool's MCP config. **Do not
 
 | Client | Config path | Shape |
 |---|---|---|
-| Cursor | `.cursor/mcp.json` (prefer project) or `%USERPROFILE%\.cursor\mcp.json` | `mcpServers` |
+| Cursor | `.cursor/mcp.json` (prefer project) or `~/.cursor/mcp.json` | `mcpServers` |
 | Claude Code | `.mcp.json` (project) or `~/.claude/mcp.json` | `mcpServers` |
 | Command Code | `.mcp.json` (project) | `mcpServers` |
 | Codex CLI | `.codex/config.toml` or `~/.codex/config.toml` | `[mcp_servers.<id>]` |
@@ -110,10 +109,10 @@ OpenCode (`opencode.json` — merge only `mcp.agent-browser`; key must start wit
 }
 ```
 
-If `agent-browser` is not on the client's `PATH` after install (common on Windows when the IDE was started before `npm`), resolve the absolute path and use it as `command`:
+If `agent-browser` is not on the client's `PATH` after install (the IDE was started before `npm`), resolve the absolute path and use it as `command`:
 
-```powershell
-(Get-Command agent-browser).Source
+```bash
+command -v agent-browser
 ```
 
 ### 5. Verify
@@ -121,7 +120,7 @@ If `agent-browser` is not on the client's `PATH` after install (common on Window
 1. CLI: `agent-browser --version` succeeds; `agent-browser doctor` reports a usable Chrome.
 2. Smoke (optional, ~5 s):
 
-   ```powershell
+   ```bash
    agent-browser open about:blank
    agent-browser snapshot
    agent-browser close

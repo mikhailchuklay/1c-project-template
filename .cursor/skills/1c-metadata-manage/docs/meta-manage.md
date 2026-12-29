@@ -16,10 +16,10 @@ Takes a JSON definition of a metadata object and generates XML + modules in the 
 | `Force` | Replace an object whose XML already exists (see below). Without it such an object is refused |
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-meta-compile/scripts/meta-compile.ps1 -JsonPath "<json>" -OutputDir "<ConfigDir>"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-meta-compile/scripts/meta-compile.ps1 -JsonPath "<json>" -OutputDir "<ConfigDir>"
 ```
 
-Linux / macOS: the same command with `pwsh -NoLogo -NonInteractive -File` instead of `powershell.exe -NoProfile -ExecutionPolicy Bypass -File`, identical parameters. Python ports exist for `meta-edit` and `meta-validate` (`python3 <script>.py`, same switches); `meta-compile`, `meta-info` and `meta-remove` are PowerShell only — [runtime-selection.md](runtime-selection.md).
+Linux / macOS: the same command with `pwsh -NoLogo -NonInteractive -File` instead of `pwsh -NoLogo -NonInteractive -File`, identical parameters. Python ports exist for `meta-edit` and `meta-validate` (`python3 <script>.py`, same switches); `meta-compile`, `meta-info` and `meta-remove` are PowerShell only — [runtime-selection.md](runtime-selection.md).
 
 `OutputDir` — directory containing type subfolders (`Catalogs/`, `Documents/`, ...) and `Configuration.xml`.
 
@@ -233,13 +233,13 @@ Atomic modification operations on existing metadata object XML files.
 ### Inline Mode (simple operations)
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-meta-edit/scripts/meta-edit.ps1 -ObjectPath "<path>" -Operation <op> -Value "<val>"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-meta-edit/scripts/meta-edit.ps1 -ObjectPath "<path>" -Operation <op> -Value "<val>"
 ```
 
 ### JSON Mode (complex/combined operations)
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-meta-edit/scripts/meta-edit.ps1 -DefinitionFile "<json>" -ObjectPath "<path>"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-meta-edit/scripts/meta-edit.ps1 -DefinitionFile "<json>" -ObjectPath "<path>"
 ```
 
 | Parameter | Description |
@@ -255,7 +255,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manag
 
 - **A failed operation is exit 1 with nothing written** (upstream 1.73): editing or removing an element that does not exist, an invalid enum value, a property the object kind does not have, a list property on a borrowed object of an extension. The whole definition is refused, not applied partly. `[WARN]` with exit 0 remains only for no-op cases — already added, nothing to delete, `>> after` / `before` anchor not found.
 - `add-form` / `add-template` are refused (exit 2) before any write; removing a form or template through `meta-edit` is refused too (exit 1) — use `form-add` / `remove-form` and `add-template` / `remove-template`.
-- After a successful edit the validator runs automatically and **its exit code is the run's result**: `meta-validate` from `1c-meta-validate` for configuration objects, `epf-validate` from `1c-epf-validate` for an external data processor / report. A missing validator is a refusal raised before the edit is written, never a silent skip. The Python runtime has no `epf-validate.py`: for an EPF / ERF it runs `epf-validate.ps1` through `pwsh` (or Windows PowerShell) and refuses before the write when no PowerShell host exists.
+- After a successful edit the validator runs automatically and **its exit code is the run's result**: `meta-validate` from `1c-meta-validate` for configuration objects, `epf-validate` from `1c-epf-validate` for an external data processor / report. A missing validator is a refusal raised before the edit is written, never a silent skip. The Python runtime has no `epf-validate.py`: for an EPF / ERF it runs `epf-validate.ps1` through `pwsh` and refuses before the write when no PowerShell host exists.
 - `modify-property` writes canonical XML: enum values are normalized (synonyms, case) and unknown ones rejected, the key is matched case-insensitively and written in its canonical case, an empty multilingual property is written as XML, `CodeLength` / `NumberLength` `0` also drops `Code` / `Number` from `InputByString`. In an extension a missing `RegisterRecords` is created on a borrowed document.
 - **External data sources**: on a source file `meta-edit` adds fields, tables (`add.tables` creates `<Source>/Tables/<Table>.xml` and registers it) and functions with the `meta-compile` syntax; removing a table is `meta-remove ExternalDataSource.<Source>.Table.<Table>`. Re-running `meta-compile` over an existing source is refused without `-Force` (it would give the source a new uuid).
 - **Carrying an attribute onto a new dump** (local, PowerShell only): `-Operation import-attribute -SourceFile <previous XML of the same object> -Value <Name>` copies the native `<Attribute>` element with its **original uuid** and every property — `add-attribute` would give it a new uuid. A different owner (kind or name), the same file, a missing attribute or invalid uuid, a target attribute of that name with other content, a uuid already used in the target file — exit 1, nothing written. An identical attribute already in the target is a no-op (the file is not rewritten). If `meta-validate` fails, the original bytes of the target are restored. The uuid is checked inside the target file only; check the whole dump with `uuid-check` ([uuid-check.md](uuid-check.md)). Details: [child-operations.md](../tools/1c-meta-edit/child-operations.md#import-attribute).
@@ -368,7 +368,7 @@ Reads a metadata object XML from a 1C configuration export and outputs a compact
 | `OutFile` | Write result to file (UTF-8 BOM) |
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-meta-info/scripts/meta-info.ps1 -ObjectPath "<path>"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-meta-info/scripts/meta-info.ps1 -ObjectPath "<path>"
 ```
 
 ## Three Modes
@@ -429,7 +429,7 @@ Safely removes an object from a 1C configuration XML export. Before deletion, ch
 ## Usage
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-meta-remove/scripts/meta-remove.ps1 -ConfigDir "<path>" -Object "Catalog.Товары"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-meta-remove/scripts/meta-remove.ps1 -ConfigDir "<path>" -Object "Catalog.Товары"
 ```
 
 ## Parameters
@@ -512,7 +512,7 @@ Checks a metadata object XML from a configuration export for structural errors: 
 `ObjectPath` auto-resolve: if a directory is given — looks for `<dirName>/<dirName>.xml`.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-meta-validate/scripts/meta-validate.ps1 -ObjectPath "<path>"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-meta-validate/scripts/meta-validate.ps1 -ObjectPath "<path>"
 ```
 
 ## Supported Types
@@ -597,7 +597,7 @@ Exit code: 0 = all checks passed, 1 = errors found.
 Reads an existing metadata object XML (`Catalogs/X.xml`, etc.) and emits a compact JSON draft in `meta-compile` DSL format so you can build a **new** object by analogy (`decompile → rename & adapt → meta-compile → meta-validate`).
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-meta-decompile/scripts/meta-decompile.ps1 -ObjectPath "Catalogs/Образец.xml" -OutputPath "draft.json"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-meta-decompile/scripts/meta-decompile.ps1 -ObjectPath "Catalogs/Образец.xml" -OutputPath "draft.json"
 ```
 
 | Parameter | Description |
@@ -616,10 +616,10 @@ Clones an existing metadata object (catalog, document, or any other configuratio
 
 ```powershell
 # By ConfigDir + Object (English or Russian kind name)
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-meta-copy/scripts/meta-copy.ps1 -ConfigDir "<ConfigDir>" -Object "Document.ЗаказПокупателя" -NewName "ЗаказПоставщику"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-meta-copy/scripts/meta-copy.ps1 -ConfigDir "<ConfigDir>" -Object "Document.ЗаказПокупателя" -NewName "ЗаказПоставщику"
 
 # By ObjectPath (also works via tools/_common/Invoke-1CEdit.ps1 -Tool meta-copy)
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-meta-copy/scripts/meta-copy.ps1 -ObjectPath "<ConfigDir>/Catalogs/Товары.xml" -NewName "Услуги" -Synonym "Услуги"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-meta-copy/scripts/meta-copy.ps1 -ObjectPath "<ConfigDir>/Catalogs/Товары.xml" -NewName "Услуги" -Synonym "Услуги"
 ```
 
 ### Parameters
@@ -651,10 +651,10 @@ Renames a root metadata object (`<TypePlural>/<OldName>.xml` and `<TypePlural>/<
 
 ```powershell
 # Preview every file and reference to be updated
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-meta-rename/scripts/meta-rename.ps1 -ConfigDir "<ConfigDir>" -Object "Catalog.Товары" -NewName "Номенклатура" -DryRun
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-meta-rename/scripts/meta-rename.ps1 -ConfigDir "<ConfigDir>" -Object "Catalog.Товары" -NewName "Номенклатура" -DryRun
 
 # Execute rename (preserves UUIDs, updates XML/BSL/Subsystems/Roles/Configuration.xml)
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manage/tools/1c-meta-rename/scripts/meta-rename.ps1 -ConfigDir "<ConfigDir>" -Object "Catalog.Товары" -NewName "Номенклатура"
+pwsh -NoLogo -NonInteractive -File skills/1c-metadata-manage/tools/1c-meta-rename/scripts/meta-rename.ps1 -ConfigDir "<ConfigDir>" -Object "Catalog.Товары" -NewName "Номенклатура"
 ```
 
 ### Parameters
@@ -664,7 +664,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manag
 | `ConfigDir` | with `-Object` | Root directory of the XML dump (where `Configuration.xml` is); auto-inferred when `-ObjectPath` is given |
 | `Object` | alt. to `-ObjectPath` | Object to rename `Type.OldName` (English or Russian kind) |
 | `ObjectPath` (`Path`) | alt. to `-Object` | Path to the object XML or directory |
-| `NewName` | yes | New 1C identifier (validated; case-only renames use a safe two-step move on Windows) |
+| `NewName` | yes | New 1C identifier (validated; case-only renames use a safe two-step move) |
 | `Synonym` | no | Explicit new synonym; if omitted, existing `<Synonym>` is kept verbatim |
 | `SkipReferences` | no | Rename only the object, `Configuration.xml` `<ChildObjects>`, `Subsystems/`, and `ConfigDumpInfo.xml` without rewriting external XML/BSL references |
 | `DryRun` | no | Scan and print all matching references and planned renames without writing anything |
@@ -672,7 +672,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File skills/1c-metadata-manag
 
 ### What Gets Updated
 
-1. **Files & lock safety:** renames XML and object directory via `tools/_common/WindowsFs.ps1` (retry + locking process/PID diagnostics on Windows; safe two-step rename for case-only changes; automatic rollback of XML move if directory move fails).
+1. **Files & lock safety:** renames XML and object directory via `tools/_common/WindowsFs.ps1` (retry + locking process/PID diagnostics; safe two-step rename for case-only changes; automatic rollback of XML move if directory move fails).
 2. **UUID invariance:** never modifies any `uuid`, `xr:TypeId`, `xr:ValueId`, `xr:ObjectId`, or `Ext/Predefined.xml` `Item/@id`; verifies before and after that the complete UUID set of the object and its forms/templates is identical.
 3. **Own XML & subfiles:** updates `<Properties>/<Name>`, `<xr:GeneratedType name="...">` (root and tabular sections), `Default*Form` / `Auxiliary*Form`, `InputByString`, `DataLockFields`, `MainDataCompositionSchema`, `CommandParameterType`, own `Forms/*/Ext/Form.xml`, `Ext/CommandInterface.xml`, `Templates/*/Ext/Template.xml`, and own `.bsl` modules.
 4. **Configuration & wiring:** updates `<ChildObjects>` in place and `<Properties>` assignments (`DefaultRoles`, `DefaultLanguage`, form slots, `*SettingsStorage`, `DefaultReportAppearanceTemplate`, …) in `Configuration.xml`; updates `Subsystems/**/*.xml` (including `Subsystems/*/Ext/CommandInterface.xml`), `Roles/*/Ext/Rights.xml`, root `Ext/CommandInterface.xml`, `Ext/HomePageWorkArea.xml`, and `ConfigDumpInfo.xml` (preserving `id` UUIDs).

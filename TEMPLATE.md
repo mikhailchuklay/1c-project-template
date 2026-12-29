@@ -26,7 +26,7 @@
 
 Поиск незакрытых плейсхолдеров:
 
-```powershell
+```bash
 cd {PROJECT_ROOT}
 Select-String -Path . -Pattern '\{PROJECT_SLUG\}|\{PROJECT_NAME\}|\{INFOBASE_PUBLISH_URL\}' -Recurse -Exclude @('.git')
 ```
@@ -43,7 +43,7 @@ Platform Tools/RLM должны быть запущены, а URL data MCP — �
 
 При начальной настройке агент обязан также пройти [настройку персонального RLM](docs/rlm-setup.md): спросить, подключать ли его, предложить зарегистрировать проект и отдельно согласовать построение индекса. Не пропускать эти вопросы из-за доступности graph/code-metadata.
 
-```powershell
+```bash
 Copy-Item .dev.env.example .dev.env
 # Заполните: PLATFORM_VERSION, PLATFORM_PATH, INFOBASE_PATH, PREFIX, COMPANY, DEVELOPER
 # Для DEV standalone: STANDALONE_PORT, STANDALONE_HTTP_BASE, INFOBASE_PUBLISH_URL
@@ -76,7 +76,7 @@ Copy-Item tools\vrunner.init.json.example tools\vrunner.init.json
 3. Если контуров больше одного (основная конфигурация + расширения, отдельные индексы) — опишите их в `project-contours.json` в корне проекта (формат и пример — `.cursor/rules/multi-contour-search.mdc`) и сошлитесь на файл из `USER-RULES.md`. Один контур — файл не нужен.
 4. Перезагрузите окно Cursor после правки MCP.
 
-Shared-сервисы (syntax, docs, templates, ssl, codecheck) уже указывают на `https://mcp.1commerce.ru/...`. Блок `1c-qa` (QA MCP) в Windows-профиле `.cursor/mcp.json` выключен: сервер QA MCP есть только в Linux-рабочем месте `dev-<логин>` на dev-workplaces (парный контейнер `qa-<логин>`, `http://qa:8020/mcp`), где его включает Linux-профиль `tools/dev-env/linux/cursor-mcp.json`; публичного стенда на mcp.1commerce.ru нет с 08.11.2026. В `.dev.env.example` стоит `TOOL_QA=auto`: в Linux-рабочем месте QA MCP — основной маршрут UI-проверок (`ui-testing-tools.mdc`), на Windows `auto` равносилен `off`, и UI-проверки идут веб-клиентом. Токен — переменная окружения `QA_MCP_TOKEN` (выдаёт владелец инфраструктуры; в репозиторий не кладётся). `TOOL_QA=off` отключает QA MCP везде.
+Shared-сервисы (syntax, docs, templates, ssl, codecheck) уже указывают на `https://mcp.1commerce.ru/...`. Блок `1c-qa` (QA MCP) в `.cursor/mcp.json` выключен: сервер QA MCP есть только в рабочем месте `dev-<логин>` на dev-workplaces (парный контейнер `qa-<логин>`, `http://qa:8020/mcp`), где его включает профиль `tools/dev-env/linux/cursor-mcp.json`; публичного стенда на mcp.1commerce.ru нет с 08.11.2026. В `.dev.env.example` стоит `TOOL_QA=auto`: в рабочем месте QA MCP — основной маршрут UI-проверок (`ui-testing-tools.mdc`), без сервера `auto` равносилен `off`, и UI-проверки идут веб-клиентом. Токен — переменная окружения `QA_MCP_TOKEN` (выдаёт владелец инфраструктуры; в репозиторий не кладётся). `TOOL_QA=off` отключает QA MCP везде.
 
 ### OneMCP в информационной базе (если ещё не установлено)
 
@@ -99,26 +99,19 @@ Skills `1c-platform-tools*` появятся из расширения, не и�
 
 ## 5. Структура каталогов и исходники
 
-```powershell
-.\tools\init-project-structure.ps1   # идempotent
+```bash
+pwsh -NoLogo -NonInteractive -File tools/init-project-structure.ps1   # повторный запуск безопасен
 ```
 
 Выгрузите конфигурацию в `src/cf` (Platform Tools или `/getconfigfiles`).
 
 ## 6. DEV standalone (опционально)
 
-```powershell
-.\tools\dev-standalone\init-config.ps1
-.\tools\dev-standalone\start.ps1
-.\tools\dev-standalone\restart.ps1   # после config apply
-```
-
-На Linux (Cursor Remote):
-
 ```bash
 bash tools/dev-env/linux/apply.sh      # MCP + launch/settings
 bash tools/dev-standalone/init-config.sh
 bash tools/dev-standalone/start.sh
+bash tools/dev-standalone/restart.sh   # после config apply
 ```
 
 Проверка: `INFOBASE_PUBLISH_URL` из `.dev.env` отвечает HTTP 200.
@@ -128,12 +121,12 @@ bash tools/dev-standalone/start.sh
 ## 7. OpenSpec и правила агента
 
 - OpenSpec: `openspec/specs/`, `openspec/changes/` — пустой skeleton готов.
-- **Обновление правил из шаблона:** `/updaterules` → `tools/update-from-template.ps1` (источник: [1c-project-template](https://github.com/mikhailchuklay/1c-project-template)). Опционально в `.dev.env`: `RULES_TEMPLATE_URL`, `RULES_TEMPLATE_REF` (закрепление версии). Отставание: `tools/update-from-template.sh --check` (0 — актуально, 1 — отстаёт, 2 — ошибка); что изменилось и что делать проекту — [CHANGELOG-TEMPLATE.md](CHANGELOG-TEMPLATE.md); подписка на автосинхронизацию — `consumers.json`.
+- **Обновление правил из шаблона:** `/updaterules` → `tools/update-from-template.sh` (источник: [1c-project-template](https://github.com/mikhailchuklay/1c-project-template)). Опционально в `.dev.env`: `RULES_TEMPLATE_URL`, `RULES_TEMPLATE_REF` (закрепление версии). Отставание: `tools/update-from-template.sh --check` (0 — актуально, 1 — отстаёт, 2 — ошибка); что изменилось и что делать проекту — [CHANGELOG-TEMPLATE.md](CHANGELOG-TEMPLATE.md); подписка на автосинхронизацию — `consumers.json`.
 - Первичная установка «голого» `comol/ai_rules_1c` через `install.ps1` — только если проект **не** из этого шаблона; для шаблонных проектов не нужна.
 
 ## 8. Git
 
-```powershell
+```bash
 git init
 git add .
 git commit -m "Initial project from 1c-project-template"
@@ -141,9 +134,9 @@ git commit -m "Initial project from 1c-project-template"
 
 `.gitignore` исключает `.dev.env`, `env.json`, `memory.md`, `build/`.
 
-## 9. Публикация MCP на IIS (PROD, опционально)
+## 9. Отдельная публикация MCP (опционально)
 
-См. [deploy/mcp-publish/README.md](deploy/mcp-publish/README.md). Замените `{PUBLISH_BASE}`, `{MCP_PUBLISH_BASE}`, строку подключения к ИБ в `default.vrd`.
+См. [deploy/mcp-publish/README.md](deploy/mcp-publish/README.md). Публикацию создаёт Devbox MCP; `default.vrd` — образец состава HTTP-сервисов.
 
 ## Проверка готовности
 

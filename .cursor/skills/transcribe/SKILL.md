@@ -57,14 +57,11 @@ Output files:
 
 2. Run the script:
 
-```powershell
-$env:PYTHONUNBUFFERED = "1"
-python <skill-dir>/scripts/transcribe.py "<FilePath>" [--output-dir "<OutputDir>"] [--analyze-ui] [--with-summary] [--format md|txt]
+```bash
+PYTHONUNBUFFERED=1 python3 <skill-dir>/scripts/transcribe.py "<FilePath>" [--output-dir "<OutputDir>"] [--analyze-ui] [--with-summary] [--format md|txt]
 ```
 
 **IMPORTANT:** `PYTHONUNBUFFERED=1` is mandatory; otherwise stdout is buffered and progress is not displayed.
-
-On macOS / Linux use `PYTHONUNBUFFERED=1 python ...` instead.
 
 3. The script runs long (5–15 minutes depending on length). Files > 1 hour are split automatically.
 

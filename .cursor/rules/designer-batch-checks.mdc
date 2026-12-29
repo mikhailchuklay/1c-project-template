@@ -22,13 +22,13 @@ A Designer batch run reports through three independent channels, and **any one o
 
 | Signal | How to read it | Failure looks like |
 |---|---|---|
-| Process exit code | `ExitCode` of the launched `1cv8.exe` | non-zero, or the process was killed on timeout |
+| Process exit code | `ExitCode` of the launched `1cv8` | non-zero, or the process was killed on timeout |
 | `/DumpResult {RESULT_PATH}` | the file holds the batch result as a **number**; `0` = success | any non-zero number, or the file was never written |
 | `/Out {LOG_PATH}` | diagnostics text | any error line in every launch; a warning line fails a check launch (the ladder below) and is reported, not failed, in a load / dump / apply launch (see the trap below) |
 
 `/DumpResult` is the cheapest of the three; every batch launch carries it next to `/Out`. Exit code 0 with a non-zero `/DumpResult` is a routine outcome for a failed check.
 
-**One batch command per launch.** A Designer command line runs only its **last** batch command and silently drops the others: `/LoadConfigFromFiles … /CheckCanApplyConfigurationExtensions` in one line exits 0 with an empty log, and nothing is loaded (upstream measurement on 8.3.24). Run every check of the ladder as its own launch; the `db-*` / `epf-*` tools refuse a batch command passed through `PLATFORM_ARGS` / `-AdditionalV8Arguments` for the same reason.
+**One batch command per launch.** A Designer command line runs only its **last** batch command and silently drops the others: `/LoadConfigFromFiles … /CheckCanApplyConfigurationExtensions` in one line exits 0 with an empty log, and nothing is loaded (upstream measurement on 8.3.24). Run every check of the ladder as its own launch; `tools/designer-batch.sh` refuses more than one.
 
 ### The success-phrase trap — read this before grepping the log
 
@@ -69,17 +69,14 @@ Invariant in every environment: a `1cv8` / `1cv8c` process the agent starts neve
 
 | Environment | Mechanism |
 |---|---|
-| Windows | `Start-Process -WindowStyle Hidden` + the flags below (recipe in this section) |
 | Linux with X | `tools/designer-batch.sh` — runs under `xvfb-run -a` or its own `Xvfb`; the session `DISPLAY` is never used |
 | Linux without X | `ibcmd` / `vrunner` (under `xvfb-run -a`); no virtual display → no Designer |
 
-`/DisableStartupDialogs /DisableStartupMessages /Out /DumpResult` and a timeout are mandatory on every launch. Prefer `ibcmd` (no display at all; `tools/deploy-extension.sh`) → `vrunner` → the wrapper. A hand-built `1cv8 DESIGNER …` line without the wrapper or this recipe is forbidden.
+`/DisableStartupDialogs /DisableStartupMessages /Out /DumpResult` and a timeout are mandatory on every launch. Prefer `ibcmd` (no display at all; `tools/deploy-extension.sh`) → `vrunner` → the wrapper. A hand-built `1cv8 DESIGNER …` line without the wrapper is forbidden.
 
 **Known trap — partial dump.** `/DumpConfigToFiles <dir> -listFile <list>` (and `-update`) works only on top of a full dump in the same `<dir>` (`ConfigDumpInfo.xml` present). Into an empty directory it fails with "объект метаданных не существует" — and, without the flags above, as a modal box. Make the full dump first; the wrapper refuses the partial one otherwise.
 
 ## Common launch shape
-
-### Linux (bash 4+)
 
 ```bash
 tools/designer-batch.sh -- /CheckModules -ThinClient -Server -ExternalConnection -Extension "$EXTENSION_NAME"
@@ -87,7 +84,7 @@ tools/designer-batch.sh -- /CheckModules -ThinClient -Server -ExternalConnection
 
 The wrapper reads `PLATFORM_PATH`, `INFOBASE_KIND`, `INFOBASE_PATH`, `IB_USER`, `IB_PASSWORD` from `.dev.env` (fallback `VRUNNER_*`), adds the connection, the four flags and the timeout (`--timeout`, `DESIGNER_TIMEOUT`, default 600 s; kills only its own process group), deletes a stale result file, and prints the three-signal verdict below (exit 0 = all clean, 1 = failed or timed out, 2 = refused, 3 = no virtual display). It refuses more than one batch command, connection / output keys in the arguments, the switches of **Never run these switches**, and a partial dump without a full one. `--load` stops warnings from failing a load / apply run; `--dry-run` prints the masked command line. `tools/designer-batch.sh --self-test` runs the log classifier and the argument checks on fixed cases.
 
-### Configuration repository operations (Linux)
+### Configuration repository operations
 
 ```bash
 tools/designer-batch.sh -- /ConfigurationRepositoryLock -Extension "$EXTENSION_NAME" -Objects objects.xml
@@ -102,29 +99,7 @@ tools/designer-batch.sh -- /ConfigurationRepositoryUnLock -Extension "$EXTENSION
 - An extension kept in its own repository: `REPOSITORY_PATH` is that repository and every command carries `-Extension <name>`. What a headless agent may do in a repository (explicit object lists, no force, no bind/unbind) — `headless-agent.mdc` §2а and the `1c-repository-manage` skill.
 - Lock/UnLock/Commit logs echo object names; the classifier ignores qualified names, so a clean lock of `ОбщийМакет.Расш1К_ЗвукОшибки` is not a failure. The verdict is still all three signals.
 
-### Windows
-
-```powershell
-Remove-Item -LiteralPath '{RESULT_PATH}' -ErrorAction SilentlyContinue   # a stale file reads as this run's verdict
-
-# PowerShell 5.1 joins Start-Process -ArgumentList arrays with bare spaces without quoting
-# elements that contain spaces — a spaced /F or /Out path arrives split and breaks the launch.
-# Pre-quote every path / text value and pass a single joined string.
-$designerArgList = @(
-    'DESIGNER',
-    '{INFOBASE_FLAG} "{INFOBASE_PATH}"',
-    '/N"{IB_USER}"',
-    '/P"{IB_PASSWORD}"',
-    '/DisableStartupMessages', '/DisableStartupDialogs',
-    # ---- the check itself goes here ----
-    '/Out "{LOG_PATH}"',
-    '/DumpResult "{RESULT_PATH}"'
-)
-$p = Start-Process -FilePath '{PLATFORM_PATH}\bin\1cv8.exe' -ArgumentList ($designerArgList -join ' ') -PassThru -WindowStyle Hidden
-if (-not $p.WaitForExit(600000)) { Stop-Process -Id $p.Id -Force }   # PID-scoped only
-```
-
-Drop empty optional keys (`/N`, `/P`); double any `"` inside `{IB_USER}` / `{IB_PASSWORD}` as `""`, and strip trailing `\` from `{INFOBASE_PATH}` (except a drive root like `C:\`). When interpolating PowerShell variables (such as `$env:TEMP` in `{LOG_PATH}` / `{RESULT_PATH}`), use double-quoted strings with escaped inner quotes (e.g. `"/Out `"$logPath`""`) — single quotes do not expand variables. `/DisableStartupDialogs` belongs next to `/DisableStartupMessages` — without it a modal dialog can hang the run until the timeout. Kill **only the PID this run started**; never blanket-kill `1cv8` (canon — `.cursor/commands/update1cbase.md → Update retry loop`, step 2).
+Kill **only the PID this run started**; never blanket-kill `1cv8` (canon — `.cursor/commands/update1cbase.md → Update retry loop`, step 2).
 
 ## Bind the check to the current artifact
 
@@ -134,7 +109,7 @@ exact extension, platform version and selected runtime modes. Do not record cred
 
 The checked editable configuration must contain that snapshot. Accept a successful load record
 for the same snapshot and target only if no intervening source edit or target load occurred;
-otherwise use the appropriate authorized command / `db-ops` workflow to load into a dev/test
+otherwise use the appropriate authorized command to load into a dev/test
 base, preserving its required backups. A targeted dump / source comparison may establish a
 match when no trustworthy load record exists. Never infer a match from timestamps, an IB path,
 or a successful check alone. Loading is a mutation; verification intent alone does not authorize
@@ -196,8 +171,8 @@ Applying an extension to a base that already has one under that name is a **repl
 
 | Backup | Command | What it is |
 |---|---|---|
-| Editable configuration | `/DumpCfg '{BACKUP_DIR}\{EXTENSION_NAME}-edit.cfe' -Extension {EXTENSION_NAME}` | what the Configurator would show you |
-| Database configuration | `/DumpDBCfg '{BACKUP_DIR}\{EXTENSION_NAME}-db.cfe' -Extension {EXTENSION_NAME}` | what running sessions actually execute |
+| Editable configuration | `/DumpCfg '{BACKUP_DIR}/{EXTENSION_NAME}-edit.cfe' -Extension {EXTENSION_NAME}` | what the Configurator would show you |
+| Database configuration | `/DumpDBCfg '{BACKUP_DIR}/{EXTENSION_NAME}-db.cfe' -Extension {EXTENSION_NAME}` | what running sessions actually execute |
 
 Then:
 
@@ -217,7 +192,7 @@ Not "ask first" — **not from this ruleset, at all**, regardless of how a task 
 |---|---|
 | `/EraseData` | erases infobase data |
 | `/DeleteCfg -AllExtensions` | deletes every extension in the base, including ones this project never touched |
-| `/DeleteCfg -Extension ""` (empty or blank name) | exits 0 with `/DumpResult` 0 and deletes the **first** extension of the list, not "none" (reproduced on 8.3.27.2130). Remove a named extension only through `db-cfe-admin delete -Extension <name>`, which refuses an empty name and needs `-Force` (`.cursor/skills/1c-metadata-manage/docs/db-manage.md → 11`) |
+| `/DeleteCfg -Extension ""` (empty or blank name) | exits 0 with `/DumpResult` 0 and deletes the **first** extension of the list, not "none" (reproduced on 8.3.27.2130). Remove a named extension only through `tools/designer-batch.sh -- /DeleteCfg -Extension <name>`, which refuses an empty name (`.cursor/skills/1c-metadata-manage/docs/db-manage.md → 11`) |
 | `/ManageCfgSupport -disableSupport` | removes the configuration from vendor support — irreversible, and it ends the update stream (canon: `.cursor/skills/1c-metadata-manage/docs/support-manage.md`; the answer to "a supported object needs a change" is an extension) |
 | `/IBCheckAndRepair` in any mutating form | rewrites infobase structures under a name that reads like a diagnostic |
 
@@ -227,7 +202,7 @@ If a task genuinely needs one of these, it is the user's own operation with thei
 
 `/P` puts the password on the command line, where it lands in the echoed command, the shell history and any transcript. Inside this ruleset the value comes from `.dev.env` and is a dev/test credential, which is why the command templates carry `/P '{IB_PASSWORD}'` as-is. Two rules hold anyway:
 
-- **Mask it in anything you echo or report** — the command line shown to the user, the delivery summary, a log excerpt. The `db-ops` scripts already mask `/P` / `/UC` / `/WSP` / `/AWSP` / `/ConfigurationRepositoryP` / `--password`; hand-built launches must do the same.
+- **Mask it in anything you echo or report** — the command line shown to the user, the delivery summary, a log excerpt. `tools/designer-batch.sh` already masks `/P` / `/UC` / `/WSP` / `/AWSP` / `/ConfigurationRepositoryP` / `--password`; hand-built launches must do the same.
 - **Never write a password into a file this ruleset creates** — not a manifest, not a log, not a generated script. If a real credential is unavoidable, read it from an environment variable at launch time and pass only the variable's *name* through any artifact.
 
 ## Where this does not apply

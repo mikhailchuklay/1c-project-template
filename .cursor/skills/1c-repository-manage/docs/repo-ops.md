@@ -1,60 +1,67 @@
 # repo-ops — Operation Reference
 
-One script drives every repository operation:
+Every repository operation runs through the Designer wrapper, one batch command per launch:
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "skills/1c-repository-manage/tools/1c-repo-ops/scripts/repo-ops.ps1" -Operation <op> [parameters]
+```bash
+tools/designer-batch.sh -- /ConfigurationRepository<Команда> [-Extension "<Имя>"] …
 ```
 
-Connection defaults come from `.dev.env` (`PLATFORM_PATH`, `INFOBASE_KIND`, `INFOBASE_PATH`, `IB_USER`, `IB_PASSWORD`, `REPOSITORY_PATH`, `REPOSITORY_USER`, `REPOSITORY_PASSWORD`); explicit script parameters override them. A relative infobase path is anchored at the `.dev.env` directory. Repository operations always run through the Designer (`1cv8.exe`) — `ibcmd` has no repository mode, and the script refuses it.
+The wrapper takes the platform, the infobase and the repository connection from `.dev.env` (`PLATFORM_PATH`, `INFOBASE_*`, `REPOSITORY_PATH`, `REPOSITORY_USER`; the password — `~/.secrets/storage-password` or `REPOSITORY_PASSWORD`), hides passwords, runs on its own display, limits the time and gives the verdict. Never pass `/ConfigurationRepositoryF|N|P` in the arguments: the wrapper refuses them. A second repository — `--repository-path` / `--repository-user`, not an edit of `.dev.env`. `ibcmd` has no repository mode. Fallback — `xvfb-run -a vrunner …` (`.cursor/rules/headless-agent.mdc` §2а).
 
-`-Objects` accepts a comma-separated string of exact metadata full names (Russian or English type names both work; the platform always answers in Russian): `"Справочник.Номенклатура,Документ.ЗаказКлиента"`. The script builds the temporary `-Objects` XML itself and deletes it afterwards. What to name:
+An **extension repository** needs `-Extension "<Имя>"` in every command.
 
-| You change | Name in `-Objects` |
+## Object list
+
+`lock`, `update`, `commit` and `unlock` take `-Objects <file>`: a UTF-8 XML file with exact full names in Russian. Without `-Objects` the platform applies the command to the **whole configuration** — never run it that way.
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<Objects xmlns="http://v8.1c.ru/8.3/config/objects" version="1.0">
+  <Object fullName="Справочник.Номенклатура" includeChildObjects="false"/>
+  <Object fullName="Документ.ЗаказКлиента.Форма.ФормаДокумента" includeChildObjects="false"/>
+</Objects>
+```
+
+The root is its own element, `<Configuration includeChildObjects="false"/>`, and is listed alone when a top-level object is added. The root with `includeChildObjects="true"` is the whole configuration: forbidden. Write the file into the task directory. What to name:
+
+| You change | Name in the object list |
 |---|---|
-| An attribute, tabular section, dimension, resource or module of an object | the object itself: `Справочник.Контрагенты` — a part is substituted with its owner automatically (with a `[note]`) |
+| An attribute, tabular section, dimension, resource or module of an object | the object itself: `Справочник.Контрагенты` — a part of an object is not a repository object |
 | An existing form, template or command | that object: `Справочник.Контрагенты.Форма.ФормаЭлемента` |
 | A new form, template or command | its owner; at commit name the new object too |
 | A new top-level object | the root alone: `Конфигурация` (the object does not exist yet, so it cannot be locked); at commit name the root and the new object |
 
-`-IncludeChildObjects` extends an entry to its forms, templates and commands; with the root it would be the whole configuration and is refused.
+`includeChildObjects="true"` extends an entry to its forms, templates and commands.
 
-`.dev.env` `INFOBASE_ROLE=prod` — `lock` / `update` / `commit` / `unlock` through the project infobase are refused before the platform starts ([repo-sdlc.md → Boundaries](repo-sdlc.md#boundaries)); `status` / `history` / `diff` / `dump` run.
-
-For an **extension repository** add `-Extension "<Name>"` (its own `REPOSITORY_PATH` — pass `-RepositoryPath` if it differs from the main one). Not applicable to `diff`.
+`INFOBASE_ROLE=prod`: only the reading commands (report, dump) run, the wrapper refuses the rest ([repo-sdlc.md → Boundaries](repo-sdlc.md#boundaries)).
 
 ## Operations
 
 ### status — connectivity check and latest version
 
-```powershell
-... -Operation status
+```bash
+tools/designer-batch.sh -- /ConfigurationRepositoryReport "$TASK/head.txt" -NBegin -1 -ReportFormat txt
 ```
 
-Latest-version report (`/ConfigurationRepositoryReport -NBegin -1`). The cheapest full check of the chain platform → infobase → repository → credentials. Run it first in a session before planning repository work, and after any failure before retrying.
+The cheapest full check of the chain platform → infobase → repository → credentials. Run it first in a session and after any failure before retrying.
 
 ### history — version report
 
-```powershell
-... -Operation history -BeginVersion 120 -EndVersion 140 -GroupBy object
-... -Operation history -BeginVersion 120 -Audit -TicketPattern "COM-\d+" -MarkdownOut "audit.md"
+```bash
+tools/designer-batch.sh -- /ConfigurationRepositoryReport "$TASK/history.txt" -NBegin 120 -NEnd 140 [-GroupByObject | -GroupByComment] -ReportFormat txt
 ```
 
-`-BeginVersion` / `-EndVersion` bound the range (omit for full history — on a long-lived repository prefer explicit bounds), `-GroupBy version|object|comment` selects the grouping (`/ConfigurationRepositoryReport [-NBegin] [-NEnd] [-GroupByObject|-GroupByComment]`).
+Without bounds it reports the full history; on a long-lived repository prefer explicit bounds. Read the report file for targeted analysis instead of pulling it into the context.
 
-Adding `-Audit` runs `repo-history-audit.ps1` automatically on the generated report right after the platform finishes (requires default version grouping — `-GroupBy object` / `-GroupBy comment` is refused before launching 1C).
+### audit — history quality audit (offline)
 
-### audit — history quality audit (offline or combined)
-
-```powershell
-# Offline audit of an existing /ConfigurationRepositoryReport file (no 1cv8.exe or .dev.env needed):
-... -Operation audit -ReportFile "C:\Temp\history.txt" [-TicketPattern "[A-Z][A-Z0-9]+-\d+"] [-ApprovedTasksFile "approved.txt"] [-Since "01.12.2026"] [-BeginVersion 10] [-EndVersion 50] [-MassThreshold 100] [-MarkdownOut "audit.md"] [-Json] [-FailOnFindings]
-
-# Or invoke the standalone script directly:
-powershell -NoProfile -ExecutionPolicy Bypass -File "skills/1c-repository-manage/tools/1c-repo-ops/scripts/repo-history-audit.ps1" -ReportFile "C:\Temp\history.txt"
+```bash
+pwsh -NoLogo -NonInteractive -File skills/1c-repository-manage/tools/1c-repo-ops/scripts/repo-history-audit.ps1 -ReportFile "$TASK/history.txt" [-TicketPattern "[A-Z][A-Z0-9]+-\d+"] [-ApprovedTasksFile "approved.txt"] [-Since "01.12.2026"] [-BeginVersion 10] [-EndVersion 50] [-MassThreshold 100] [-MarkdownOut "audit.md"] [-Json] [-FailOnFindings]
 ```
 
-Parses **both** Russian `/ConfigurationRepositoryReport` formats — plain text (`-ReportFormat txt`, produced by `repo-ops.ps1 -Operation history`) and internal MXL spreadsheet text (`{"#","..."}`, produced when `-ReportFormat txt` is omitted). Unrecognized or truncated reports fail with exit `1` instead of silently reporting zero findings. When `-Since "dd.MM.yyyy"` is passed, versions whose `Дата создания` is missing or cannot be parsed stay in the audited set (fail-open) so unparseable entries are not silently dropped.
+Needs neither the platform nor a repository connection, only a report with the default version grouping.
+
+Parses **both** Russian `/ConfigurationRepositoryReport` formats — plain text (`-ReportFormat txt`, the `history` command above) and internal MXL spreadsheet text (`{"#","..."}`, produced when `-ReportFormat txt` is omitted). Unrecognized or truncated reports fail with exit `1` instead of silently reporting zero findings. When `-Since "dd.MM.yyyy"` is passed, versions whose `Дата создания` is missing or cannot be parsed stay in the audited set (fail-open) so unparseable entries are not silently dropped.
 
 Checks:
 
@@ -64,144 +71,101 @@ Checks:
 - `different_authors_consecutive` — same object touched by different authors in consecutive versions touching that object (e.g. `v4 Автор Б -> v6 Автор В`), flagging potential silent overwrites. Versions touching `>= -MassThreshold` objects (default `100`, e.g. initial repository creation or vendor update; `0` disables) are recorded as informational `mass_version` notices and excluded from author-collision checks.
 - `unapproved_ticket` / `missing_approved_ticket` (optional, `-ApprovedTasksFile`) — compares committed ticket keys against a UTF-8 list of approved tasks (one per line, `#` comments ignored).
 
-Exit codes: `0` = parsed and audited (or zero findings under `-FailOnFindings`); `1` = argument / file / parse error; `2` = findings detected (only with `-FailOnFindings`). For pure machine-readable JSON on stdout, use `-Operation audit -ReportFile <path> -Json` or `repo-history-audit.ps1 -Json` (`-Operation history -Audit -MarkdownOut <file>` writes a clean Markdown report file directly). Adapted from `vgtitov/bsl-ai-toolkit v2.10.0` (MIT; [NOTICE.md](../NOTICE.md)).
+Exit codes: `0` = parsed and audited (or zero findings under `-FailOnFindings`); `1` = argument / file / parse error; `2` = findings detected (only with `-FailOnFindings`). `-Json` prints pure machine-readable JSON, `-MarkdownOut <file>` writes a Markdown report. Adapted from `vgtitov/bsl-ai-toolkit v2.10.0` (MIT; [NOTICE.md](../NOTICE.md)).
 
 ### diff — local main configuration vs repository version
 
-```powershell
-... -Operation diff                       # against the latest version
-... -Operation diff -Version 135          # against version 135
-... -Operation diff -Objects "Справочник.Номенклатура"   # narrowed to objects
+```bash
+tools/designer-batch.sh --repository -- /CompareCfg -FirstConfigurationType MainConfiguration -SecondConfigurationType ConfigurationRepository -SecondVersion <N> -ReportType Brief -IncludeChangedObjects -IncludeDeletedObjects -IncludeAddedObjects -ReportFormat txt -ReportFile "$TASK/diff.txt" [-Objects "$TASK/objects.xml"]
 ```
 
-`/CompareCfg -FirstConfigurationType MainConfiguration -SecondConfigurationType ConfigurationRepository`, Brief report with changed/added/deleted objects. Use before `commit` to verify the change set matches the plan, and before `lock` to see whether local copies are stale.
-
-The platform has no "latest" for the repository side: without `-SecondVersion` it answers «Не указана версия хранилища». Without `-Version` the script therefore reads the head number first (the same one-version report as `status`) and prints `Comparing with the repository head: version N`. The comparison needs an infobase bound to this repository — on an unbound one the platform answers «Конфигурация 'Конфигурация хранилища' недоступна»; `status`, `history` and `dump` work from any infobase.
+Use before `commit` to verify the change set matches the plan, and before `lock` to see whether local copies are stale. `-SecondVersion` is mandatory («Не указана версия хранилища»): take the head number from `status`. The infobase must be bound to this repository, otherwise the platform answers «Конфигурация 'Конфигурация хранилища' недоступна»; `status`, `history` and `dump` work from any infobase.
 
 ### lock — take objects for editing
 
-```powershell
-... -Operation lock -Objects "Справочник.Номенклатура" [-IncludeChildObjects] [-Revised]
+```bash
+tools/designer-batch.sh -- /ConfigurationRepositoryLock -Objects "$TASK/objects.xml" -revised
 ```
 
-`/ConfigurationRepositoryLock`. `-Revised` pre-updates the objects to the repository head before locking (recommended: locking a stale copy invites a merge at commit). `-IncludeChildObjects` extends the lock to subordinate objects — use when the plan touches forms/templates/commands of the object.
+`-revised` updates the objects to the repository head before locking (recommended: a stale copy invites a merge at commit). The lock is **not atomic** — read the log per object:
 
-The lock is **not atomic**, and the script reports per object:
-
-- `Locked by you now` — taken by this call.
-- `Locked by another user — NOT taken` with the holder — a conflict (Safety invariant 3): exit `1`. A `[partial]` line says the objects of the first list (and requested ones the platform did not mention) are held by you anyway.
-- `Already locked by you` — the platform prints nothing for objects you hold; exit `0`, no change.
-- `objects received from the repository` (with `-Revised`) — see [Received objects](#received-objects).
+- «Объект захвачен для редактирования другим пользователем: …» — a conflict (Safety invariant 3). The other objects of the list **are** held by you.
+- Nothing is printed for objects you already hold.
+- Objects received from the repository — [Received objects](#received-objects).
 
 ### update — refresh local copies from the repository
 
-```powershell
-... -Operation update -Objects "Справочник.Номенклатура" [-Version 135] [-Revised] [-Background]
-... -Operation update -FullConfig -ConfirmFullUpdate [-Version 135] [-Revised]
+```bash
+tools/designer-batch.sh -- /ConfigurationRepositoryUpdateCfg -Objects "$TASK/objects.xml" [-v 135] [-revised]
 ```
 
-`/ConfigurationRepositoryUpdateCfg -Objects …`. Omitted `-Version` = repository head. After an update that changed objects, the DB structure may need `/UpdateDBCfg` (`/update1cbase`, see [repo-sdlc.md](repo-sdlc.md)). `Nothing to receive` means the objects are current. A success without the repository operation block in the log is refused (exit `1`): it means the infobase is probably not bound, and on an unbound infobase this command replaces the whole configuration.
+Without `-v` — the head. After an update that changed objects the database structure may need `/update1cbase`. A log without the repository operation block means the infobase is probably not bound; on an unbound infobase this command **replaces the whole configuration**, so check the binding with `diff` first.
 
-**Background full update (`-FullConfig -ConfirmFullUpdate`):** fetching the entire configuration from the repository can take tens of minutes and would exceed interactive timeouts if run synchronously. `-FullConfig` therefore **always** launches `1cv8.exe` detached in the background (and requires explicit `-ConfirmFullUpdate` in the same call; `-Objects` and `-TimeoutSeconds` are refused with it, and `INFOBASE_ROLE=prod` still refuses it). `-Background` can also be added to a large `-Objects` update. On launch the script creates a persistent job directory under `%TEMP%\1c-repo-reports\bg-update-<stamp>-<rand>\` with `/Out`, `/DumpResult`, and `meta.json` (PID, paths, and masked command line — never passwords) and prints the ready `-Operation job-status` command.
-
-### job-status — check a background update and collect its verdict
-
-```powershell
-... -Operation job-status -JobDir "C:\Temp\1c-repo-reports\bg-update-..."
-```
-
-Offline check (no `1cv8.exe` launch or `.dev.env` required): inspects `meta.json` and verifies whether the recorded PID (matched by start time / process name) is still alive.
-
-- Exit `2` — still running (prints PID, start time, and the tail of `/Out`). Do not treat exit `2` as completion or failure.
-- Exit `0` — finished cleanly under the same triple-signal contract as synchronous `update` (`/DumpResult` `0`, no fatal log lines, repository operation block present); prints received objects, the ready `db-dump-xml` command, and post-update reminders (`/UpdateDBCfg`, source refresh, git diff excluding `ConfigDumpInfo.xml`, baseline commit).
-- Exit `1` — failed (missing/non-zero `/DumpResult`, fatal log lines, unbound infobase without operation block, or invalid `-JobDir`).
+A full configuration refresh (no `-Objects`) runs only at the user's explicit request: in the background, with `--timeout` sized for tens of minutes and the exit code written to a file.
 
 ### commit — put changes into the repository
 
-```powershell
-... -Operation commit -Objects "Справочник.Номенклатура" -Comment "TASK-123: добавлен реквизит Артикул" [-KeepLocked] [-IncludeChildObjects]
+```bash
+tools/designer-batch.sh -- /ConfigurationRepositoryCommit -Objects "$TASK/objects.xml" -comment "TASK-123: добавлен реквизит Артикул" [-keepLocked]
 ```
 
-`/ConfigurationRepositoryCommit`. `-Comment` is mandatory (task reference + what changed; multi-line comments allowed — each line is passed separately). A comment with quotes or several lines goes through `-CommentFile "<path>"` (UTF-8) instead: Windows PowerShell 5.1 silently drops the quotes of a `-Comment` value passed through `powershell -File`, and the tail of a multi-line value lands in the next parameter. `-KeepLocked` keeps the lock after commit for continued work. Commit only objects that are verified (`verification-gates.md`) — a commit is visible to the whole team immediately.
+The comment is mandatory: task reference plus what changed. A multi-line comment is a repeated `-comment` key, one per line. `-keepLocked` keeps the lock for continued work. Commit only verified objects (`verification-gates.md`) — a commit is visible to the whole team at once, and only the ones that changed since the previous commit.
 
-The output lists `Committed to the repository` and `Unchanged — not committed`; when nothing was committed it says that **no new version was created**. A failed commit gets a bare «Ошибка помещения изменений объектов в хранилище» from the platform, the same for every cause — the script prints the checklist (locked by you? held by someone else? commit right? repository moved?).
+Check with `status` that a new version appeared: unchanged objects create none. A failed commit gets a bare «Ошибка помещения изменений объектов в хранилище», the same for every cause. Check: locked by you? held by someone else? commit right? repository moved?
 
 ### unlock — release locks
 
-```powershell
-... -Operation unlock -Objects "Справочник.Номенклатура" [-IncludeChildObjects]
-... -Operation unlock -Objects "Справочник.Номенклатура" -Force -ConfirmDiscardChanges [-SkipDbUpdate]
+```bash
+tools/designer-batch.sh -- /ConfigurationRepositoryUnLock -Objects "$TASK/objects.xml"
 ```
 
-`/ConfigurationRepositoryUnLock` without force releases **own** locks on unchanged objects. «Объект не захвачен для редактирования» is reported as `Not locked by you — nothing to release (no-op)` with exit `0`. Objects with local changes refuse the whole call («Объект '…' был изменен», exit `1`, the objects are named): commit them, or discard them with `-Force -ConfirmDiscardChanges` — the forced unlock receives the repository version back and the local changes are gone.
+Releases **own** locks on unchanged objects. «Объект не захвачен для редактирования» is a no-op. Objects with local changes refuse the whole call («Объект '…' был изменен»): commit them, or discard them with `-force` under the gate below. Another user's lock is not released in batch mode, not even with `-force` by a repository administrator, although the platform reports success.
 
-**Follow-up `/UpdateDBCfg` on forced unlock:** when `unlock -Force -ConfirmDiscardChanges` actually releases/reverts objects, the main configuration in the infobase is rolled back while the **database configuration** would still retain discarded changes unless `/UpdateDBCfg` runs in a **separate** Designer launch (combining `/UpdateDBCfg` in the same command as `/ConfigurationRepositoryUnLock` skips it on 1C 8.3.27). By default `repo-ops.ps1` runs that separate `/UpdateDBCfg` (verified by `/DumpResult` and `/Out` scan; pass `-SkipDbUpdate` to opt out). If the follow-up `/UpdateDBCfg` fails (e.g., open sessions), the script reports clearly that the repository unlock **already succeeded** — close sessions and run `db-update.ps1` / `/update1cbase` instead of repeating `unlock -Force`. For git working-tree hygiene when discarding edits (do **not** commit the discarded objects' files; restore files by re-exporting from the infobase), see [repo-sdlc.md → Git checkpoints around repository operations](repo-sdlc.md#git-checkpoints-around-repository-operations).
-
-An object locked by another user is named by the platform («Объект захвачен для редактирования другим пользователем: … (<holder>)»), the lock stays, and the platform still reports success. Without `-Force` the script lists it as `Locked by another user — not yours, nothing to release` with exit `0`. With `-Force` the lock is still not released — in batch mode, even for a repository administrator — so the script lists it as `NOT released` and exits `1` (and does not run `/UpdateDBCfg`).
+After a forced unlock the main configuration is rolled back but the **database configuration** still holds the discarded changes: run `/UpdateDBCfg` in a **separate** launch (combined with the unlock it is skipped on 8.3.27). If that update fails, the unlock has already succeeded — do not repeat it. Source files — [repo-sdlc.md → Git checkpoints around repository operations](repo-sdlc.md#git-checkpoints-around-repository-operations).
 
 ### dump — export a repository version to CF/CFE
 
-```powershell
-... -Operation dump -OutputFile "C:\Release\1.2.3.cf" [-Version 135]
+```bash
+tools/designer-batch.sh --timeout 1800 -- /ConfigurationRepositoryDumpCfg "$TASK/1.2.3.cf" [-v 135]
 ```
 
-`/ConfigurationRepositoryDumpCfg`. Extension `.cf` (main) / `.cfe` (extension repository with `-Extension`). Use for release builds from a fixed repository version instead of the local working copy.
+`.cf` for the main configuration, `.cfe` with `-Extension`. Use for release builds from a fixed repository version instead of the local working copy.
 
-Unbind (`/ConfigurationRepositoryUnbindCfg`) is **not** an operation of this script and must not be composed ad-hoc while `REPOSITORY_PATH` is set — canon [SKILL.md → Safety invariant 5](../SKILL.md).
+Binding and unbinding are **not** operations of this skill — canon [SKILL.md → Safety invariants](../SKILL.md).
 
 ### Received objects
 
-`lock -Revised`, `update` and `unlock -Force` silently bring newer versions into the infobase. The script then prints `[warning] … objects received from the repository`, saves the owner objects one per line to `%TEMP%\1c-repo-reports\received-<stamp>.txt` and prints the ready export command:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "<skills>/1c-metadata-manage/tools/1c-db-ops/scripts/db-dump-xml.ps1" -InfoBasePath "<ib>" -ConfigDir "<EXPORT_PATH>" -Mode Partial -ObjectsFile "<list>"
-```
-
-Run it (or the `/getconfigfiles` selected-object export with that list) **before** editing those files, and stop first if a file to refresh carries local edits ([repo-sdlc.md → Source files follow the infobase](repo-sdlc.md#source-files-follow-the-infobase)). A received root is not exportable by name — use the incremental `/loadfrom1cbase changes`.
+`lock -revised`, `update` and a forced `unlock` bring newer versions into the infobase; the log names the received objects. Export them into the source tree **before** editing those files — `/getconfigfiles` with that list — and stop first if a file to refresh carries local edits ([repo-sdlc.md → Source files follow the infobase](repo-sdlc.md#source-files-follow-the-infobase)). A received root is not exportable by name: use the incremental `/loadfrom1cbase changes`.
 
 ## Force variants — user-approved maintenance only
 
-| Call | Effect | Gate |
-|---|---|---|
-| `update -Force -ConfirmForce` | Overwrites locally changed objects with the repository version | `REPOSITORY_ALLOW_FORCE=true` + switch |
-| `commit -Force -ConfirmForce` | Commits despite warnings the platform would otherwise stop on | `REPOSITORY_ALLOW_FORCE=true` + switch |
-| `unlock -Force -ConfirmDiscardChanges [-SkipDbUpdate]` | Releases **own** locks **discarding uncommitted changes**, then runs a separate `/UpdateDBCfg` so the DB configuration matches the rollback (pass `-SkipDbUpdate` to skip DB update). Another user's lock is not released in batch mode, even with repository admin rights (exit `1`, see [unlock](#unlock--release-locks)) | `REPOSITORY_ALLOW_FORCE=true` + switch |
+| Key | Effect |
+|---|---|
+| `/ConfigurationRepositoryUpdateCfg … -force` | Overwrites locally changed objects with the repository version |
+| `/ConfigurationRepositoryCommit … -force` | Commits despite warnings the platform would otherwise stop on |
+| `/ConfigurationRepositoryUnLock … -force` | Releases **own** locks **discarding uncommitted changes** |
 
-Both halves of each gate are the user's decision: never edit `REPOSITORY_ALLOW_FORCE` and never add the confirmation switch without the user's explicit approval of that specific operation in that specific call.
+Both conditions are the user's decision: `REPOSITORY_ALLOW_FORCE=true` in `.dev.env` (never edit it yourself) **and** explicit approval of that specific operation. The wrapper does not check this gate — you do.
 
-## Output contract
+## Verdict
 
-- Success = exit `0` **and** `/DumpResult` `0` (a missing result file fails the run) **and** no fatal line in the `/Out` log **and**, for `lock` / `update` / `commit` / `unlock`, the per-object verdict above. The log scan elevates hidden failures («Ошибка работы с хранилищем конфигурации», «Соединение с хранилищем конфигурации не установлено», «Загруженный список объектов пуст», auth errors, …) to exit `1` even when the platform exits `0`; the per-object lines are read line by line instead of by substring, so an unlock no-op is not a failure and a partial lock is visible.
-- `Error: objects not found in the configuration` (the platform's «Объекты, отсутствующие в обеих конфигурациях») — a typo, an infobase behind the repository (`update` first), or a part of an object instead of its owner.
-- Reports (`status`/`history`/`diff`) go to `%TEMP%\1c-repo-reports\<op>-<stamp>.txt` (override with `-ReportFile`); the console shows the first 16000 chars (`-MaxReportChars`) plus the file path — read the file for anything beyond the excerpt. Object lists longer than 20 names are cut in the console and saved beside the reports.
-- Passwords never appear in the printed command line.
-- `-TimeoutSeconds N` kills a hung Designer after N seconds. Default: 600 for `status` / `history` / `lock` / `unlock`, which are short and safe to repeat; no timeout for `diff` / `update` / `commit` / `dump`. `0` = no timeout. After a killed `commit` check `history` before repeating it.
+Success = wrapper exit code `0` **and** the log confirms the requested objects one by one. Hidden failures arrive with a clean platform exit: «Ошибка работы с хранилищем конфигурации», «Соединение с хранилищем конфигурации не установлено», «Загруженный список объектов пуст», authentication errors. «Объекты, отсутствующие в обеих конфигурациях» — a typo, an infobase behind the repository (`update` first), or a part of an object instead of its owner.
+
+After a timeout of `commit` check `history` before repeating it.
 
 ## Failure handling — retry discipline
 
-Same iterative discipline as DB updates (`.cursor/skills/1c-metadata-manage/docs/db-manage.md → Update retry discipline`): read the log lines the script surfaced → classify → fix the cause → re-run. Typical classes:
+Same iterative discipline as DB updates (`.cursor/skills/1c-metadata-manage/docs/db-manage.md → Update retry discipline`): read the log → classify → fix the cause → re-run. Typical classes:
 
 | Log evidence | Cause | Action |
 |---|---|---|
-| `Locked by another user — NOT taken … held by <X>` («Объект захвачен для редактирования другим пользователем») | Lock conflict | Report to the user; do **not** force-unlock. Objects listed as locked by you stay yours |
-| `Not locked by you — lock them first` on commit, or the bare commit failure | Committing objects that were never locked | `lock` the missing objects, re-commit |
-| `Locked by another user — NOT released` on `unlock -Force` | A batch forced unlock does not release another user's lock | Report the holder to the user; the holder releases it |
-| `Конфигурация 'Конфигурация хранилища' недоступна` on `diff` | The infobase is not bound to this repository | Compare from a bound infobase, or `dump` the version and compare the files |
-| `[connection] credentials rejected` (`Неправильное имя или пароль…`) | Wrong `REPOSITORY_USER`/`REPOSITORY_PASSWORD` or IB credentials | Re-ask the user once, per the `dev-standards-env.md` credential policy |
-| `[connection] repository credentials missing` («Соединение с хранилищем конфигурации не установлено», `REPOSITORY_USER` empty) | The platform gives this message for missing credentials too | Ask the user for the repository user / password |
-| `[connection] repository server unreachable at <host>:<port>` (same message, `tcp://` address, user set) | Repository server down, wrong port (default 1542), server version ≠ platform | Verify the server and address with the user |
-| `Не удалось подключиться к хранилищу`, path not reachable | Wrong `REPOSITORY_PATH` / share unavailable | Verify the address with the user |
-| `/DumpResult was not written` / `reports <N>` | The batch run failed without saying so in the exit code | Read the log; see `.cursor/rules/designer-batch-checks.mdc` |
-| Designer exits non-zero, empty log | Startup problem (license, another Configurator session holding the IB) | Close competing sessions; see `db-manage.md` session handling |
-| Timeout kill | Hung dialog / dead network | `status` first, then retry once with a larger `-TimeoutSeconds` |
+| «Объект захвачен для редактирования другим пользователем» | Lock conflict | Report the holder to the user; do **not** force-unlock. Objects of the list locked by you stay yours |
+| Bare commit failure | Usually objects that were never locked | `lock` the missing objects, re-commit |
+| «Конфигурация 'Конфигурация хранилища' недоступна» on `diff` | The infobase is not bound to this repository | Compare from a bound infobase, or `dump` the version and compare the files |
+| «Неправильное имя или пароль…» | Wrong repository or infobase credentials | Re-ask the user once, per the `dev-standards-env.md` credential policy |
+| «Соединение с хранилищем конфигурации не установлено» | Missing credentials, server down, wrong port (default 1542), server version ≠ platform | Check `REPOSITORY_USER`, then the server and address |
+| «Не удалось подключиться к хранилищу» | Wrong `REPOSITORY_PATH` or the path is unavailable | Verify the address with the user |
+| Non-zero exit, empty log | License, or another Configurator session holds the infobase | Close your own competing sessions |
+| Timeout | Dead network or a stuck run | `status` first, then retry once with a larger `--timeout` |
 
 Two identical failures in a row = stop and report; never loop the same failing call.
-
-## Changes
-
-- **2026-12-07 — repo-ops v1.6.** Three workflow hardening additions: (1) `unlock -Force -ConfirmDiscardChanges` now follows up with a separate `/UpdateDBCfg` launch whenever objects were released/reverted (`-SkipDbUpdate` opts out), keeping DB configuration aligned with the rolled-back main configuration; (2) gated background full configuration update (`-Operation update -FullConfig -ConfirmFullUpdate`, always detached; `-Background` also available for large `-Objects` updates) plus offline `-Operation job-status -JobDir` with triple-signal verdict (`0`/`2`/`1`) and shared-read log access; (3) documented git checkpoint discipline before/after repository operations in [repo-sdlc.md](repo-sdlc.md) (no pre-commit of discarded objects on `unlock -Force`, diff excluding `ConfigDumpInfo.xml`, re-export rather than `git checkout`). Offline regression tests extended in `tools/tests/repo-ops-regression.ps1`.
-- **2026-12-07 — repo-ops v1.5 + repo-history-audit v1.0.** Added configuration-repository history audit (`-Operation history -Audit`, offline `-Operation audit -ReportFile`, and standalone `repo-history-audit.ps1`), adapted from `vgtitov/bsl-ai-toolkit v2.10.0` (MIT; [NOTICE.md](../NOTICE.md)): parses both `-ReportFormat txt` and raw MXL (`{"#","..."}`) `/ConfigurationRepositoryReport` files; flags empty comments, missing ticket numbers, deleted objects, consecutive edits of the same object by different authors (excluding mass versions), and optional approved-task mismatches; supports Markdown and JSON output. Verified against live 1C 8.3.27.2130 TXT and MXL reports plus offline regression cases in `tools/tests/repo-ops-regression.ps1`.
-- **2026-11-29 — repo-ops v1.4.** The `db-dump-xml` command that `update` prints after receiving objects, and the run examples here and in `SKILL.md`, carry `-ExecutionPolicy Bypass`: Windows PowerShell 5.1 with the default Restricted policy refuses a plain `-File` run ("running scripts is disabled on this system"), as in `1c-metadata-manage` since 2026-11-25.
-- **2026-11-25 — repo-ops v1.3.** `-CommentFile` (UTF-8 comment for `commit`); a 600 s default `-TimeoutSeconds` for `status` / `history` / `lock` / `unlock`; a password key value is masked in the printed command line at any length, and a short password no longer masks matching digits of the comment and paths. Read operations no longer need `REPOSITORY_PATH` in `.dev.env` (`SKILL.md → Activation`).
-- **2026-11-12 — repo-ops v1.2.** Checked against a live file repository on 8.3.27.2342 (two repository users, three infobases). Fixed: `diff` without `-Version` reads the head number first — it used to fail with «Не указана версия хранилища»; `unlock -Force` that leaves another user's lock in place exits `1` instead of `0` («Nothing was released»), and the plain unlock names the holder. Docs: unlock with local changes is refused, not "loses nothing"; a batch forced unlock does not release another user's lock even for an administrator; `diff` needs a bound infobase. Confirmed on the live repository as documented: `status` (`-NBegin -1` is exactly the head), `history` grouping, partial lock, "already yours", missing objects, empty list, `dump` / `update` with `-Version`, `status` / `history` / `dump` from an unbound infobase, and the doubled quote in a `commit` comment (`""` is stored as one quote; the former `\"` cut the comment at the quote). Regression cases added for the two fixes.
-- **2026-11-01 — repo-ops v1.1.** Ported from upstream `db-repo` (cc-1c-skills 478e7489, 33633aaf, 3e816d3e, 1eb565b1, 1c74843c, 4a49eea4; the skill itself is not vendored — it binds / unbinds infobases and administers repositories, which Safety invariants 5–6 forbid): line-by-line verdict per object for `lock` / `update` / `commit` / `unlock` (partial lock, silent "already yours", unlock no-op, "no new version", unbound-infobase check on `update`); root-only lock; owner substitution; received objects saved with a ready `db-dump-xml -ObjectsFile` command; connection hints that tell an unreachable `tcp://` server from missing or rejected credentials. Local additions: `/DumpResult` and `/DisableStartupMessages` on every launch, the `INFOBASE_ROLE=prod` refusal enforced by the script, a relative infobase path anchored at `.dev.env`, `PositionalBinding=$false`, a `trap` against a false exit `0`, a bounded output drain (no hang when a child keeps the pipes open). `-Objects` on `status` / `history` / `dump` is now refused instead of ignored. Kept as before: the double `-Force` gate, no whole-configuration operations, `diff`, `-TimeoutSeconds`, the freshness check of [repo-sdlc.md](repo-sdlc.md). Offline tests: `tools/tests/repo-ops-regression.ps1` (fake platform, sample logs from the platform's message texts); not yet verified against a live repository.

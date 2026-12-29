@@ -23,11 +23,11 @@ A client key sees **only its own** tickets: the service filters them by `SUPPORT
 | `<id>` | one ticket in full: text, `context`, answer |
 | `close <id>` | close your own ticket (the problem went away / resolved itself) |
 
-The status may be written in Latin letters — the service accepts `new` / `closed` alongside the Cyrillic values. That is more reliable: Cyrillic in a query string from PowerShell regularly arrives in the wrong encoding.
+The status may be written in Latin letters — the service accepts `new` / `closed` alongside the Cyrillic values. That is more reliable: no URL encoding is needed.
 
 ## Execution
 
-Keep the script in **pure ASCII**: Windows PowerShell 5.1 reads a BOM-less `.ps1` as ANSI and mangles any Cyrillic in literals — hence the English output labels. If you need Cyrillic inside the script, save the file as UTF-8 **with BOM**. Switch the output to UTF-8, otherwise Cyrillic coming from the server turns into garbage in the console.
+The scripts below run in PowerShell 7 (`pwsh`), UTF-8 output.
 
 ### List
 

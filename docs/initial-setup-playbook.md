@@ -23,15 +23,16 @@
 | [Cursor](https://cursor.com/) или VS Code | IDE |
 | Расширение [1C: Platform Tools](https://marketplace.visualstudio.com/items?itemName=yellow-hammer.1c-platform-tools) | Команды 1С, vrunner, отладка |
 | Расширение [1C: Platform Tools MCP](https://marketplace.visualstudio.com/items?itemName=yellow-hammer.mcp-1c-platform-tools) | MCP для агента |
-| Платформа 1С **{PLATFORM_VERSION}** | `C:\Program Files\1cv8\{PLATFORM_VERSION}` |
+| Платформа 1С **{PLATFORM_VERSION}** | `/opt/1cv8/x86_64/{PLATFORM_VERSION}` |
 | [.NET 8](https://dotnet.microsoft.com/download/dotnet/8.0) | Отладка 1С |
+| PowerShell 7 (`pwsh`) | Скрипты навыка `1c-metadata-manage` |
 | Git | Версионирование |
 | Node.js | MCP `mcp-1c-platform-tools` |
 | Доступ к серверу `{SERVER}:{PORT}` | Клиент-серверная ИБ |
 
 ## 1. Открыть проект
 
-```powershell
+```bash
 cd {PROJECT_ROOT}
 ```
 
@@ -55,9 +56,9 @@ cd {PROJECT_ROOT}
 
 Для новой машины, CI или без UI расширения:
 
-```powershell
+```bash
 cd {PROJECT_ROOT}
-.\tools\init-project-structure.ps1
+pwsh -NoLogo -NonInteractive -File tools/init-project-structure.ps1
 ```
 
 Скрипт читает манифест `tools/project-structure.json` (тот же набор каталогов, что у расширения).
@@ -69,11 +70,11 @@ cd {PROJECT_ROOT}
 
 ### 2.4. Проверка
 
-```powershell
-Test-Path src/cf, features, tests, tools
+```bash
+ls -d src/cf features tests tools
 ```
 
-Все пути должны вернуть `True`.
+Команда должна перечислить все четыре каталога без ошибок.
 
 > В этом репозитории структура уже создана. Шаг нужен при **новом** проекте или после `git clone`, если каталоги отсутствуют.
 
@@ -86,57 +87,21 @@ Test-Path src/cf, features, tests, tools
 1. **Установить OneScript** (через OVM)
 2. **Установить пакетный менеджер OneScript** (OPM)
 
-Либо вручную в PowerShell:
-
-```powershell
-$ovm = "$env:TEMP\ovm.exe"
-Invoke-WebRequest -Uri "https://github.com/oscript-library/ovm/releases/latest/download/ovm.exe" -OutFile $ovm
-& $ovm install stable
-& $ovm use stable
-```
+Либо вручную: установите [OVM](https://github.com/oscript-library/ovm) по инструкции проекта, затем `ovm install stable` и `ovm use stable`.
 
 ### 3.2. PATH — частая проблема
 
-OVM кладёт бинарники в:
-
-```text
-%LOCALAPPDATA%\ovm\current\bin
-```
-
-После установки OVM иногда прописывает в PATH пользователя `%OVM_OSCRIPTBIN%`,
-но переменная **не всегда раскрывается** — расширение не находит `oscript`/`opm`
-и снова предлагает установку.
+Если расширение не находит `oscript`/`opm` и снова предлагает установку, каталог OVM не попал в PATH.
 
 **Проверка:**
 
-```powershell
-where.exe oscript
-where.exe opm
+```bash
+command -v oscript opm
 oscript -version
 opm --version
 ```
 
-**Исправление** — явный путь в PATH пользователя:
-
-```powershell
-$ovmBin = "$env:LOCALAPPDATA\ovm\current\bin"
-[Environment]::SetEnvironmentVariable('OVM_OSCRIPTBIN', $ovmBin, 'User')
-
-$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-$segments = $userPath -split ';' | Where-Object { $_ -and $_ -ne '%OVM_OSCRIPTBIN%' }
-if ($segments -notcontains $ovmBin) { $segments = @($ovmBin) + $segments }
-[Environment]::SetEnvironmentVariable('Path', ($segments -join ';'), 'User')
-```
-
-В `.vscode/settings.json` при необходимости добавьте OVM в PATH терминала:
-
-```json
-"terminal.integrated.env.windows": {
-    "PATH": "%LOCALAPPDATA%\\ovm\\current\\bin;${env:PATH}"
-}
-```
-
-Подставьте свой путь к `%LOCALAPPDATA%\ovm\current\bin`, если профиль Windows другой.
+**Исправление** — добавьте каталог с `oscript` в PATH в `~/.profile`. Где он лежит, покажет `find ~ -name oscript -type f 2>/dev/null`.
 
 **После правки PATH полностью перезапустите Cursor** (все окна).
 
@@ -194,7 +159,7 @@ INFOBASE_PUBLISH_URL=http://{PROD_HOST}/{PROJECT_SLUG}/
 
 После того как `oscript` и `opm` доступны в PATH:
 
-```powershell
+```bash
 cd {PROJECT_ROOT}
 opm install -l
 ```
@@ -203,8 +168,8 @@ opm install -l
 
 Проверка:
 
-```powershell
-.\oscript_modules\bin\vrunner.bat version
+```bash
+xvfb-run -a oscript_modules/bin/vrunner version
 ```
 
 Ожидается версия **2.6.1** (из `packagedef`).
@@ -218,32 +183,22 @@ opm install -l
 
 ### 6.1. Первая установка (только если проект без правил)
 
-Если клонировали шаблон — этот шаг **пропустите**. Если репозиторий пустой и нет `.cursor/rules`:
-
-```powershell
-cd {PROJECT_ROOT}
-$src = Join-Path $env:TEMP '1c-rules'
-if (-not (Test-Path (Join-Path $src 'install.ps1'))) {
-    git clone --depth 1 https://github.com/comol/ai_rules_1c.git $src
-}
-& "$src\install.ps1" init -Source $src
-```
-
-Установщик создаёт `.dev.env` (если нет), рендерит `.cursor/mcp.json`, копирует правила и навыки, генерирует `openspec/project.md` при наличии `Configuration.xml`.
+Если клонировали шаблон — этот шаг **пропустите**. Если в репозитории нет `.cursor/rules`, возьмите правила из шаблона: клонируйте [1c-project-template](https://github.com/mikhailchuklay/1c-project-template) в отдельный каталог и запустите его скрипт синхронизации из корня проекта (раздел 6.2). `.dev.env` создайте из `.dev.env.example`. Установщик вендора (`install.ps1`) не используйте.
 
 ### 6.2. Обновление правил (проект из шаблона) — основной путь
 
 Слэш-команда **`/updaterules`** или скрипт:
 
-```powershell
+```bash
 cd {PROJECT_ROOT}
 # При необходимости задайте в .dev.env:
 # RULES_TEMPLATE_URL=https://github.com/mikhailchuklay/1c-project-template.git
 # RULES_TEMPLATE_REF=master
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\update-from-template.ps1
+bash tools/update-from-template.sh
 ```
 
-Скрипт клонирует/обновляет кэш шаблона и копирует `.cursor/rules`, skills (кроме Platform Tools), agents, commands, `AGENTS.md`, `.dev.env.example`, `docs/headless-agent.md` сам `tools/update-from-template.ps1`, `tools/deploy-extension.sh` и `tools/dev-standalone/`; `.gitattributes` — только если в проекте его нет (существующий не перезаписывается, расхождение выводится предупреждением).  
+Скрипт клонирует/обновляет кэш шаблона и копирует `.cursor/rules`, skills (кроме Platform Tools), agents, commands, `AGENTS.md`, `.dev.env.example`, `docs/headless-agent.md` сам `tools/update-from-template.sh`, `tools/deploy-extension.sh` и `tools/dev-standalone/`; `.gitattributes` — только если в проекте его нет (существующий не перезаписывается, расхождение выводится предупреждением).  
+Файлы, убранные из шаблона, скрипт удаляет и в проекте.  
 **Не трогает:** `.dev.env`, `memory.md`, `USER-RULES.md`, `.cursor/mcp.json`, `src/`, `openspec/specs|changes`.
 
 После обновления: сравните diff `AGENTS.md`; новые ключи из `.dev.env.example` (скрипт перечисляет их; например `TOOL_*`, `USE_EDT`, `REPOSITORY_*`) перенесите в `.dev.env`; старые `CONFIG_STORAGE_*` замените на `REPOSITORY_*`.
@@ -261,11 +216,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\update-from-template
 
 ### 6.4. Проверка
 
-```powershell
-Test-Path AGENTS.md, .ai-rules.json, USER-RULES.md, memory.md
-(Get-ChildItem .cursor\rules\*.mdc).Count    # ожидается ~29
-(Get-ChildItem .cursor\skills\*\SKILL.md).Count # ожидается ~26
-(Get-ChildItem .cursor\agents\*.md).Count      # ожидается ~13
+```bash
+ls AGENTS.md .ai-rules.json USER-RULES.md memory.md
+ls .cursor/rules/*.mdc .cursor/skills/*/SKILL.md .cursor/agents/*.md | wc -l
 ```
 
 Диагностика готовности: слэш-команда **`/doctor`**.
@@ -306,13 +259,13 @@ URL берётся из `INFOBASE_PUBLISH_URL` в `.dev.env`:
 http://{PROD_HOST}/{PROJECT_SLUG}/hs/mcp
 ```
 
-Для публикации на IIS эндпоинт должен быть доступен **без пароля** (анонимный доступ в `default.vrd`) — тогда нативные инструменты Cursor появляются сами. Скрипты публикации: `deploy/mcp-publish/`.
+Чтобы нативные инструменты Cursor появились сами, эндпоинт должен быть доступен **без пароля** (отдельная публикация со встроенным пользователем). Публикации создаёт Devbox MCP; образец состава — `deploy/mcp-publish/`.
 
-Если публикация не анонимная, канал один и тот же — и для автономного сервера, и для IIS, которую так не опубликовали. У `ibsrv` нет `default.vrd`: анонимный `GET /hs/mcp` отвечает **503**, на IIS без анонимного доступа обычно **401**. Тот же запрос с Basic (`IB_USER` / `IB_PASSWORD` из `.dev.env`, логин в UTF-8) отвечает **200**. Пароль — пароль пользователя информационной базы; его читают из `.dev.env` и не считают пустым по умолчанию. Cursor заголовок `Authorization` не шлёт, нативные инструменты не появляются. Агент вызывает `tools/dev-standalone/Invoke-DataMcp.ps1`. Не подключаться через COM и не вызывать `mcp_auth`. Автономный сервер поднимают и останавливают только `start.ps1` / `stop.ps1`.
+Если публикация не анонимная, канал один и тот же — и для автономного сервера, и для веб-сервера с паролем. У `ibsrv` нет `default.vrd`: анонимный `GET /hs/mcp` отвечает **503**, на веб-сервере обычно **401**. Тот же запрос с Basic (`IB_USER` / `IB_PASSWORD` из `.dev.env`, логин в UTF-8) отвечает **200**. Пароль — пароль пользователя информационной базы; его читают из `.dev.env` и не считают пустым по умолчанию. Cursor заголовок `Authorization` не шлёт, нативные инструменты не появляются. Агент вызывает `tools/dev-standalone/Invoke-DataMcp.ps1`. Не подключаться через COM и не вызывать `mcp_auth`. Автономный сервер поднимают и останавливают только `start.sh` / `stop.sh`.
 
 ### 7.2. Devbox MCP: личный токен
 
-Через Devbox агент узнаёт базы, кластеры, хранилища и публикации, поэтому подключите его до раздела 4. Сервер прописывается не в проекте, а в личных настройках Cursor — `~/.cursor/mcp.json` (Windows: `%USERPROFILE%\.cursor\mcp.json`).
+Через Devbox агент узнаёт базы, кластеры, хранилища и публикации, поэтому подключите его до раздела 4. Сервер прописывается не в проекте, а в личных настройках Cursor — `~/.cursor/mcp.json`.
 
 Devbox принимает только личный токен, входа через OAuth у него нет: кнопка «Sign In» не поможет.
 
@@ -372,8 +325,8 @@ Devbox принимает только личный токен, входа че�
 
 ### 8.3. Проверка
 
-```powershell
-Get-ChildItem .cursor\skills\1c-platform-tools*\SKILL.md | Measure-Object
+```bash
+ls .cursor/skills/1c-platform-tools*/SKILL.md | wc -l
 ```
 
 Ожидается **12** файлов `SKILL.md` с префиксом `1c-platform-tools`.
@@ -384,14 +337,14 @@ Get-ChildItem .cursor\skills\1c-platform-tools*\SKILL.md | Measure-Object
 
 Создайте приватный репозиторий у вашего Git-провайдера и свяжите с локальным каталогом:
 
-```powershell
+```bash
 git init
 git remote add origin https://github.com/{ORG}/{PROJECT_SLUG}.git
 ```
 
 Локально настроить автора (один раз):
 
-```powershell
+```bash
 git config --global user.name "ваше_имя"
 git config --global user.email "ваш_email@example.com"
 ```
@@ -411,17 +364,16 @@ git config --global user.email "ваш_email@example.com"
 
 | Проверка | Команда / действие | Ожидание |
 |----------|-------------------|----------|
-| Структура | `Test-Path src/cf, features, tests` | все `True` |
+| Структура | `ls -d src/cf features tests` | каталоги есть |
 | OneScript | `oscript -version` | `2.0.x` |
 | OPM | `opm --version` | `1.x.x` |
-| vrunner | `.\oscript_modules\bin\vrunner.bat version` | `2.6.1` |
-| Платформа | `Test-Path "{PLATFORM_PATH}\bin\1cv8.exe"` | `True` |
+| vrunner | `xvfb-run -a oscript_modules/bin/vrunner version` | `2.6.1` |
+| Платформа | `ls "{PLATFORM_PATH}/1cv8" "{PLATFORM_PATH}/ibcmd"` | файлы есть |
 | MCP IPC | Reload Window, Settings → MCP | `mcp-1c-platform-tools` connected |
 | Devbox MCP | Settings → MCP; попросить агента показать список баз | `devbox` connected, список получен (токен — [раздел 7.2](#72-devbox-mcp-личный-токен)) |
-| 1c-rules | `Test-Path .ai-rules.json, memory.md` | оба `True` |
-| Rules | `(Get-ChildItem .cursor\rules\*.mdc).Count` | ~29 |
-| Skills 1c-rules | `(Get-ChildItem .cursor\skills\*\SKILL.md).Count` | ~26 |
-| Skills PT | `Get-ChildItem .cursor\skills\1c-platform-tools*\SKILL.md` | 12 файлов |
+| 1c-rules | `ls .ai-rules.json memory.md` | файлы есть |
+| Rules и skills | `ls .cursor/rules/*.mdc .cursor/skills/*/SKILL.md` | список не пуст |
+| Skills PT | `ls .cursor/skills/1c-platform-tools*/SKILL.md` | 12 файлов |
 | Выгрузка | «Выгрузить в src/cf» | каталог `src/cf/` заполнен |
 
 ## 12. Типичные проблемы
@@ -440,8 +392,8 @@ OneScript установлен, но не в PATH. См. [раздел 3.2](#32-
 
 ### MCP `1c-data-mcp` не подключается
 
-- **IIS, HTTP 401.** Правильная публикация — анонимный доступ, см. `deploy/mcp-publish/README.md`. Пока его нет, запрос с Basic (`IB_USER` / `IB_PASSWORD` из `.dev.env`) работает так же, как к автономному серверу: `tools/dev-standalone/Invoke-DataMcp.ps1`.
-- **Автономный сервер, HTTP 503 без Authorization.** Это обычный анонимный ответ `ibsrv`, а не «сервер лежит». Повторите запрос с Basic (`IB_USER` / `IB_PASSWORD`). Если с Basic тоже 503, а корень публикации отвечает 200 — в `config.yml` не перечислен HTTP-сервис `APA_MCP` (`root: mcp`). Если соединение отклонено — сервер не запущен: `tools/dev-standalone/start.ps1`. Не останавливайте `ibsrv` через диспетчер задач: `stop.ps1` снимает `lock.pid`.
+- **Веб-сервер, HTTP 401.** Нужна отдельная публикация без пароля, см. `deploy/mcp-publish/README.md`. Пока её нет, запрос с Basic (`IB_USER` / `IB_PASSWORD` из `.dev.env`) работает так же, как к автономному серверу: `tools/dev-standalone/Invoke-DataMcp.ps1`.
+- **Автономный сервер, HTTP 503 без Authorization.** Это обычный анонимный ответ `ibsrv`, а не «сервер лежит». Повторите запрос с Basic (`IB_USER` / `IB_PASSWORD`). Если с Basic тоже 503, а корень публикации отвечает 200 — в `config.yml` не перечислен HTTP-сервис `APA_MCP` (`root: mcp`). Если соединение отклонено — сервер не запущен: `tools/dev-standalone/start.sh`. Не останавливайте `ibsrv` через `kill`: `stop.sh` снимает `lock.pid`.
 
 ### MCP `devbox`: «HTTP 404: Invalid OAuth error response … {"detail":"Not Found"}»
 

@@ -25,7 +25,7 @@ If `SUPPORT_KEY` **or** `SUPPORT_EMAIL` is empty — **send nothing**. Answer wi
 
 > Обращение не отправлено: в `.dev.env` не заполнен `<SUPPORT_KEY|SUPPORT_EMAIL|оба>`.
 > `SUPPORT_KEY` и `SUPPORT_API_URL` лежат в `config.env` дистрибутива MCP (по умолчанию
-> `C:\Work\MCP_Distr\config.env`, раздел 6), перенос описан в `INSTALL.md` → ШАГ 6.
+> `/srv/mcp/MCP_Distr/config.env`, раздел 6), перенос описан в `INSTALL.md` → ШАГ 6.
 > `SUPPORT_EMAIL` — ваш рабочий e-mail, укажите его сами. Свежий дистрибутив с ключом —
 > личный кабинет https://vibecoding1c.ru/.
 
@@ -102,9 +102,9 @@ On «поправить» — edit the text and show it again. Nothing is sent w
 
 ## Step 5. Send
 
-The body is built as a **separate UTF-8 JSON file**, and the script itself stays pure ASCII: Windows PowerShell 5.1 reads a BOM-less `.ps1` as ANSI and mangles Cyrillic in literals. Write the file with your file-writing tool, not via `Set-Content` with Cyrillic inside.
+The body is built as a **separate UTF-8 JSON file**, and the script itself stays pure ASCII: this keeps quoting and encoding out of the shell. Write the file with your file-writing tool, not via `Set-Content` with Cyrillic inside.
 
-`<TEMP>\support-ticket.json`:
+`<TEMP>/support-ticket.json`:
 
 ```json
 {
@@ -137,7 +137,7 @@ $api = $devEnv['SUPPORT_API_URL']
 if (-not $api) { $api = 'http://104.249.10.238:18082' }
 if (-not $key -or -not $devEnv['SUPPORT_EMAIL']) { throw 'SUPPORT_KEY / SUPPORT_EMAIL are empty in .dev.env' }
 
-$file = Join-Path $env:TEMP 'support-ticket.json'
+$file = Join-Path ([IO.Path]::GetTempPath()) 'support-ticket.json'
 $resp = Invoke-RestMethod -Uri "$api/api/tickets" -Method Post `
     -Headers @{ 'X-Support-Key' = $key } `
     -ContentType 'application/json; charset=utf-8' -InFile $file

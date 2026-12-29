@@ -159,7 +159,7 @@ class Commands(HookCase):
             "tools/designer-batch.sh --repository -- /ConfigurationRepositoryUpdateCfg -Extension Расш1 -force",
             "tools/release-gate.sh --load --force", "tools/release-gate.sh --delta",
             # /restore-testbase и /update1cbase
-            "pwsh -NoProfile -File .cursor/skills/1c-metadata-manage/tools/1c-db-ops/scripts/db-load-dt.ps1 -InputFile ~/scratch/base.dt",
+            "tools/designer-batch.sh -- /DumpIB ~/scratch/base.dt",
             "& 'C:\\Program Files\\1cv8\\bin\\ibcmd.exe' infobase config import --db-path=C:\\base src/cf",
             "ibcmd infobase config apply --db-path=/base --force --dynamic=force --session-terminate=force",
             "& 'C:\\1cv8\\bin\\1cv8.exe' DESIGNER /F 'C:\\base' /LoadConfigFromFiles src/cf -updateConfigDumpInfo /UpdateDBCfg",

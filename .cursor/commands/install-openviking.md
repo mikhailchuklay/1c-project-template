@@ -23,7 +23,7 @@ Inspect the active client's MCP entries, exposed OpenViking tools, any existing 
 
 Reuse an existing healthy endpoint. Preserve existing config, credentials, workspace and unrelated MCP entries. A stopped server is not evidence that its data can be replaced; inspect it before repair or update. Do not start another process against an existing workspace or occupied port.
 
-For a new installation, prefer the published Python package in an isolated environment, including on Windows. Use an existing remote endpoint when supplied; use the official Docker image when Docker deployment is selected. Ask only for missing deployment and model settings, reusing the user's existing choice from `/installtools`.
+For a new installation, prefer the published Python package in an isolated environment. Use an existing remote endpoint when supplied; use the official Docker image when Docker deployment is selected. Ask only for missing deployment and model settings, reusing the user's existing choice from `/installtools`.
 
 Collect the configuration path, durable absolute `storage.workspace`, and the provider/model/endpoint/auth settings for both `embedding.dense` and `vlm`. Do not guess model names, dimensions or credentials. Use the official configuration guide for the chosen providers; an LLM account alone does not confirm embedding support. For local models, the official `openviking-server init` wizard can configure supported providers.
 
@@ -33,45 +33,37 @@ Default local root: `~/.openviking` (resolved to an absolute path on the host), 
 
 Check the current release's supported Python version and available wheel for this OS/architecture. Prefer prebuilt artifacts; do not add native build toolchains automatically if a wheel is unavailable. Offer a compatible Python environment or the Docker option instead.
 
-For a fresh Windows installation, use the confirmed Python executable and root; the following assumes `python` resolves to that executable:
+For a fresh installation, use the confirmed Python executable and root:
 
-```powershell
-$ovRoot = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.openviking'
-$ovVenv = Join-Path $ovRoot '.venv'
-New-Item -ItemType Directory -Path $ovRoot -Force | Out-Null
-python -m venv "$ovVenv"
-if ($LASTEXITCODE -ne 0) { throw 'Failed to create the OpenViking environment' }
-$ovPython = Join-Path $ovVenv 'Scripts/python.exe'
-& $ovPython -m pip install --upgrade --only-binary=openviking openviking
-if ($LASTEXITCODE -ne 0) { throw 'Failed to install OpenViking' }
-$ovServer = Join-Path $ovVenv 'Scripts/openviking-server.exe'
-$env:OPENVIKING_CONFIG_FILE = Join-Path $ovRoot 'ov.conf'
+```bash
+set -e
+ov_root="$HOME/.openviking"
+mkdir -p "$ov_root"
+python3 -m venv "$ov_root/.venv"
+"$ov_root/.venv/bin/python" -m pip install --upgrade --only-binary=openviking openviking
+export OPENVIKING_CONFIG_FILE="$ov_root/ov.conf"
 ```
 
-On Linux/macOS, use the equivalent native shell, `.venv/bin/python` and `.venv/bin/openviking-server` paths. Do not recreate an existing environment during detection.
+Do not recreate an existing environment during detection.
 
 Create UTF-8 JSON `ov.conf` from the confirmed settings or use `openviking-server init` interactively in the selected environment. Include the absolute `storage.workspace` and provider-specific `embedding.dense` / `vlm` settings. Add optional settings only when required by that provider or requested by the user. Preserve any existing configuration through a targeted merge and retain a protected backup before editing it.
 
 Validate using the selected executable and config environment:
 
-```powershell
-& $ovServer doctor
-if ($LASTEXITCODE -ne 0) { throw 'OpenViking configuration or model checks failed' }
+```bash
+"$ov_root/.venv/bin/openviking-server" doctor
 ```
 
 Do not claim readiness after installation alone. Resolve missing configuration, authentication or model access before starting the service; report a blocker when a required setting is unavailable.
 
 ## 3. Start and check the server
 
-Bind a local package installation explicitly to loopback. Allocate an available port before launch per the deployment rule; `1933` is only the preferred candidate. Substitute the selected bind address, port and actual health URL in the example. For a background helper on Windows, keep its window hidden and capture logs:
+Bind a local package installation explicitly to loopback. Allocate an available port before launch per the deployment rule; `1933` is only the preferred candidate. Substitute the selected bind address, port and actual health URL in the example. Run it in the background and capture logs:
 
-```powershell
-$ovProcess = Start-Process -FilePath $ovServer `
-  -ArgumentList @('--host', '127.0.0.1', '--port', '1933') `
-  -WorkingDirectory $ovRoot -WindowStyle Hidden -PassThru `
-  -RedirectStandardOutput (Join-Path $ovRoot 'server.stdout.log') `
-  -RedirectStandardError (Join-Path $ovRoot 'server.stderr.log')
-Invoke-RestMethod -Uri 'http://127.0.0.1:1933/health' -TimeoutSec 10
+```bash
+nohup "$ov_root/.venv/bin/openviking-server" --host 127.0.0.1 --port 1933 \
+  >"$ov_root/server.stdout.log" 2>"$ov_root/server.stderr.log" &
+curl -fsS --max-time 10 --retry 5 --retry-connrefused http://127.0.0.1:1933/health
 ```
 
 The child inherits `OPENVIKING_CONFIG_FILE`. Adapt the port consistently if the selected port is occupied; never terminate an unrelated listener. Poll health for at most two minutes during startup, checking the process and redacted logs on failure. `/health` confirms that the process runs; `doctor` and the memory smoke check below cover configuration and operations.

@@ -70,7 +70,7 @@ The backend is chosen automatically and always named in the output.
 
 - It is **not** a plan produced before execution. The tool runs for real; a preview differs from an apply only in what happens afterwards. Do not preview against a production dump under the assumption that nothing is written — something is written, then reverted.
 - It does **not** replace validation. `meta-edit` still runs `meta-validate` and still exits non-zero on a bad object; the preview shows the diff *and* the validator verdict, and both belong in the report.
-- It does **not** cover the `db-*` infobase family in any useful way. Those talk to an infobase, not to files, and an infobase change is not restored by putting files back. Preview them with their own switches where they have them (`db-load-git -DryRun`) and treat the rest as the destructive operations they are.
+- It does **not** cover infobase operations: an infobase change is not restored by putting files back. Treat them as the destructive operations they are.
 - The Python entry points (`form-add.py`, `remove-form.py`, `form-compile.py`, `meta-edit.py`, `meta-validate.py`) are **not** wrapped: the wrapper is PowerShell. On Linux / macOS use the tools' own `-DryRun` where it exists, and `git diff` after the run otherwise.
 
 ## Reporting

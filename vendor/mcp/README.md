@@ -24,6 +24,6 @@
 
 - Пользователю ИБ для MCP назначьте роль с правом **Использование** HTTP-сервиса `APA_MCP`.
 - Для DEV standalone — достаточно публикации из `INFOBASE_PUBLISH_URL` + `hs/mcp` (см. `tools/dev-standalone/`).
-- Для IIS — [deploy/mcp-publish/README.md](../../deploy/mcp-publish/README.md).
+- Для отдельной публикации — [deploy/mcp-publish/README.md](../../deploy/mcp-publish/README.md).
 
 Подробнее о функциональном тестировании: `.cursor/rules/1commerce-functional-testing.mdc`.

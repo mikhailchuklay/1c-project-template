@@ -39,7 +39,7 @@ Read the corresponding doc file(s) of the skill: step-by-step procedures, PowerS
 
 ### Step 4 — Execute the task
 
-Use the PowerShell scripts referenced in the domain docs — on Windows `powershell -NoProfile -ExecutionPolicy Bypass -File <script.ps1> …`, on Linux / macOS `pwsh -NoLogo -NonInteractive -File <script.ps1> …` with the same parameters (runtimes, Python ports and Windows-only tools: `.cursor/skills/1c-metadata-manage/docs/runtime-selection.md`); validate after each mutation step; fix validation errors before proceeding. Apply immediately unless `METADATA_PREVIEW` selects a preview for this write (`.cursor/skills/1c-metadata-manage/docs/edit-preview.md → When preview runs`). One logical metadata operation per step; do not modify BSL business logic unless it is part of the metadata task (e.g. module scaffolding).
+Use the PowerShell scripts referenced in the domain docs — `pwsh -NoLogo -NonInteractive -File <script.ps1> …` (runtimes and Python ports: `.cursor/skills/1c-metadata-manage/docs/runtime-selection.md`); validate after each mutation step; fix validation errors before proceeding. Apply immediately unless `METADATA_PREVIEW` selects a preview for this write (`.cursor/skills/1c-metadata-manage/docs/edit-preview.md → When preview runs`). One logical metadata operation per step; do not modify BSL business logic unless it is part of the metadata task (e.g. module scaffolding).
 
 ### Step 5 — Report results
 

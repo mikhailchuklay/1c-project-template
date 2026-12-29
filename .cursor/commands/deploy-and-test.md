@@ -20,17 +20,17 @@ Before loading, check whether the infobase is ahead of the source export — it 
 
 A full `/CheckConfig` is not required for every routine edit: Step 3c keeps it for extensions and the existing large-change triggers. For this completion requirement, a verification-only pass ends after the clean load and Step 3c checks; Step 3 database apply and Step 4 UI tests run for their own task triggers, not as extra conditions of this gate. If loading or `/CheckModules` fails after the retry loop, deliver partial work, not «готово», and name every affected file as `Не проверено: <file> (не загружен в тестовую базу)` with the actual error.
 
-*Project overlay.* On Linux run the load and checks through `tools/deploy-extension.sh` / `tools/designer-batch.sh` (`.cursor/rules/designer-batch-checks.mdc → Common launch shape`). In a project with `tools/release-gate.sh` the load and module check come from the gate: `--quick --load` is intermediate evidence during the work, the full gate on the final head is the delivery evidence — `docs/headless-agent.md`, «Сначала ревью кода, потом полный гейт».
+*Project overlay.* Run the load and checks through `tools/deploy-extension.sh` / `tools/designer-batch.sh` (`.cursor/rules/designer-batch-checks.mdc → Common launch shape`). In a project with `tools/release-gate.sh` the load and module check come from the gate: `--quick --load` is intermediate evidence during the work, the full gate on the final head is the delivery evidence — `docs/headless-agent.md`, «Сначала ревью кода, потом полный гейт».
 
 ## Step 0. Check `.dev.env` parameters
 
-`.dev.env` is the single source of truth for all parameters (created by the 1c-rules installer at the project root). If it is missing, ask the user to run `install.ps1 init` or copy `.dev.env.example` to `.dev.env`.
+`.dev.env` is the single source of truth for all parameters (at the project root). If it is missing, ask the user to copy `.dev.env.example` to `.dev.env`.
 
 If the project still has legacy `infobasesettings.md`, migrate values to `.dev.env`, preserving already-filled `.dev.env` keys, and delete the legacy file after successful migration. The ruleset has no other location for connection settings or the web publication URL.
 
 Parameters, classes and defaults — `.cursor/rules/dev-standards-env.mdc §1`; Defaulted keys are never asked for. Keys read: `PLATFORM_PATH`, `INFOBASE_PATH` (**blocking** — if either is empty, ask once and write the value to `.dev.env`), `INFOBASE_KIND`, `IB_USER` / `IB_PASSWORD`, `EXTENSION_NAME`, `EXTENSION_NAMES` (full-snapshot deploy), `EXPORT_PATH`, `EXTENSIONS_PATH`, `LOG_PATH`, `RESULT_PATH`, `INFOBASE_PUBLISH_URL`, `UI_TESTING`, `MCP_QA_CLIENT_VISIBLE` and `TOOL_QA` (Step 4), `IBCMD_CONFIG`.
 
-When substituting `.dev.env` values into the templates below, resolve `{INFOBASE_FLAG}` once from the effective `INFOBASE_KIND` (`/F` for `file`, `/S` for `server`; reject any other value), and substitute resolved `{LOG_PATH}` / `{RESULT_PATH}` values that contain `$env:` double-quoted — single quotes do not expand it. Delete a stale `{RESULT_PATH}` file before every Designer launch.
+When substituting `.dev.env` values into the templates below, expand `{…}` placeholders to the resolved values and quote every path and name.
 
 Before running, inherit `/update1cbase`'s source-identity, completeness and selection preflight for every chosen target. A `Configuration.xml` somewhere under `EXPORT_PATH` alone is insufficient, and a partial dump cannot feed a full deployment.
 
@@ -40,7 +40,7 @@ This command uses forced session termination while applying the DB configuration
 
 ## Step 1. Choose tool: `ibcmd` or Designer
 
-1. Check whether the utility exists: `Test-Path '{PLATFORM_PATH}\bin\ibcmd.exe'`.
+1. Check whether the utility exists: `test -x "{PLATFORM_PATH}/ibcmd"`.
 2. Check whether `IBCMD_CONFIG` is filled in `.dev.env`.
 3. If **both conditions are true**, use **Steps 2a and 3a (`ibcmd`)**.
 4. Otherwise use **Steps 2b and 3b (Designer)**.
@@ -49,28 +49,28 @@ This command uses forced session termination while applying the DB configuration
 
 ## Step 2a. Load configuration through `ibcmd` (preferred)
 
-```powershell
-& '{PLATFORM_PATH}\bin\ibcmd.exe' infobase config import `
-    --config='{IBCMD_CONFIG}' `
-    --user='{IB_USER}' `
-    --password='{IB_PASSWORD}' `
-    --extension={EXTENSION_NAME} `
-    '{EXPORT_PATH}' *>&1 | Tee-Object -FilePath '{LOG_PATH}'
+```bash
+"{PLATFORM_PATH}/ibcmd" infobase config import \
+    --config="{IBCMD_CONFIG}" \
+    --user="{IB_USER}" \
+    --password="{IB_PASSWORD}" \
+    --extension="{EXTENSION_NAME}" \
+    "{EXPORT_PATH}" 2>&1 | tee "{LOG_PATH}"; exit "${PIPESTATUS[0]}"
 ```
 
 Remove empty optional keys (`--user`, `--password`, `--extension`). On errors, show the relevant log fragment and **do not run** Step 3a.
 
 ## Step 3a. Update DB structure through `ibcmd`
 
-```powershell
-& '{PLATFORM_PATH}\bin\ibcmd.exe' infobase config apply `
-    --config='{IBCMD_CONFIG}' `
-    --user='{IB_USER}' `
-    --password='{IB_PASSWORD}' `
-    --force `
-    --dynamic=auto `
-    --session-terminate=force `
-    --extension={EXTENSION_NAME} *>&1 | Tee-Object -FilePath '{LOG_PATH}'
+```bash
+"{PLATFORM_PATH}/ibcmd" infobase config apply \
+    --config="{IBCMD_CONFIG}" \
+    --user="{IB_USER}" \
+    --password="{IB_PASSWORD}" \
+    --force \
+    --dynamic=auto \
+    --session-terminate=force \
+    --extension="{EXTENSION_NAME}" 2>&1 | tee "{LOG_PATH}"; exit "${PIPESTATUS[0]}"
 ```
 
 `--session-terminate=force` forcibly terminates active sessions. It is allowed only after the dev/test confirmation above. On production, replace it with `--session-terminate=prompt` (or remove the key; default is `auto`) and agree on an update window with the user.
@@ -79,35 +79,18 @@ Read `{LOG_PATH}`. On errors, show the relevant log fragment and **do not run** 
 
 ## Step 2b. Load configuration through Designer (fallback)
 
-```powershell
-& '{PLATFORM_PATH}\bin\1cv8.exe' DESIGNER `
-    {INFOBASE_FLAG} '{INFOBASE_PATH}' `
-    /N '{IB_USER}' `
-    /P '{IB_PASSWORD}' `
-    /DisableStartupMessages /DisableStartupDialogs `
-    /LoadConfigFromFiles '{EXPORT_PATH}' `
-    -updateConfigDumpInfo `
-    -Extension {EXTENSION_NAME} `
-    /Out '{LOG_PATH}' `
-    /DumpResult '{RESULT_PATH}'
+```bash
+tools/designer-batch.sh --load --timeout 1800 -- /LoadConfigFromFiles "{EXPORT_PATH}" -updateConfigDumpInfo -Extension "{EXTENSION_NAME}"
 ```
 
-Remove empty optional keys (`/N`, `/P`, `-Extension`).
+`tools/designer-batch.sh` takes the connection from `.dev.env` (`INFOBASE_KIND`, `INFOBASE_PATH`, `IB_USER`, `IB_PASSWORD`), adds the output keys, hides the password and gives the verdict: exit code 0 is clean, anything else is a failed step. For the main configuration drop `-Extension …`.
 
 Read the verdict from all three signals (`{RESULT_PATH}` = `0`, exit code, `{LOG_PATH}` containing `Конфигурация успешно загружена` / `Configuration successfully loaded`). Wait 5-10 seconds.
 
 ## Step 3b. Update DB structure through Designer
 
-```powershell
-& '{PLATFORM_PATH}\bin\1cv8.exe' DESIGNER `
-    {INFOBASE_FLAG} '{INFOBASE_PATH}' `
-    /N '{IB_USER}' `
-    /P '{IB_PASSWORD}' `
-    /DisableStartupMessages /DisableStartupDialogs `
-    /UpdateDBCfg -Dynamic+ -SessionTerminate force `
-    -Extension {EXTENSION_NAME} `
-    /Out '{LOG_PATH}' `
-    /DumpResult '{RESULT_PATH}'
+```bash
+tools/designer-batch.sh --load --timeout 1800 -- /UpdateDBCfg -Dynamic+ -SessionTerminate force -Extension "{EXTENSION_NAME}"
 ```
 
 `-SessionTerminate force` forcibly terminates active sessions. It is allowed only after the dev/test confirmation above. On production, remove this key and agree on an update window with the user.
@@ -135,7 +118,7 @@ Pick the route by `ui-testing-tools.md → Route order`: QA MCP (Step 4a) when i
 
 ### Step 4a. QA MCP in the thin client (main route)
 
-Load `.cursor/skills/1c-qa-testing/SKILL.md` and `.cursor/rules/qa-testclient.mdc`. The DB update of Step 3 ended the infobase sessions, so a test client started before it is stale: check `qa-testclient.ps1 status`, close a client you started with `stop`, and start a fresh one for `INFOBASE_PATH` with the window from `MCP_QA_CLIENT_VISIBLE`. Then `qa_start`, run the scenarios by the skill's observe → act → assert loop with a journal, confirm data effects through `1c-data-mcp` where the form does not show them, and stop the client you started. A step QA MCP cannot cover falls back to the web client for that step only.
+Load `.cursor/skills/1c-qa-testing/SKILL.md` and `.cursor/rules/qa-testclient.mdc`. The DB update of Step 3 ended the infobase sessions, so a test client started before it is stale: check `qa-testclient.sh status`, close a client you started with `stop`, and start a fresh one for `INFOBASE_PATH` with the window from `MCP_QA_CLIENT_VISIBLE`. Then `qa_start`, run the scenarios by the skill's observe → act → assert loop with a journal, confirm data effects through `1c-data-mcp` where the form does not show them, and stop the client you started. A step QA MCP cannot cover falls back to the web client for that step only.
 
 ### Step 4b. Browser-tool preflight (web route, before any navigation)
 

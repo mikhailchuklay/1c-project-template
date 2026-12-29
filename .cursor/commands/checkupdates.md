@@ -23,9 +23,9 @@ A verdict "an update exists" does not authorize `/updatemcp` or `/updaterules`: 
 
 ## Part A. The `1c-rules` ruleset
 
-**Project overlay — projects created from `1c-project-template`** (`.rules-template-sync.json` or `tools/update-from-template.sh` exists): the rules come from the template, not from `comol/ai_rules_1c`. Run `bash tools/update-from-template.sh --check` (PowerShell: `tools\update-from-template.ps1 -Check`), report its verdict (exit code 0 — up to date, 1 — behind, other — not checked) and skip the numbered steps below. They compare the template repository itself with the vendor ruleset.
+**Project overlay — projects created from `1c-project-template`** (`.rules-template-sync.json` or `tools/update-from-template.sh` exists): the rules come from the template, not from `comol/ai_rules_1c`. Run `bash tools/update-from-template.sh --check`, report its verdict (exit code 0 — up to date, 1 — behind, other — not checked) and skip the numbered steps below. They compare the template repository itself with the vendor ruleset.
 
-The scripts below are **pure ASCII** (Windows PowerShell 5.1 reads a BOM-less `.ps1` as ANSI and mangles Cyrillic in literals), so the column labels are English; translate them yourself in the report to the user.
+The scripts below run in PowerShell 7 (`pwsh`) and are pure ASCII, so the column labels are English; translate them yourself in the report to the user.
 
 1. Read `.ai-rules.json` at the project root: the fields `version` (the release commit sha of the source at install time; installs before December 2026 may hold `git describe` output) and `updatedAt`. No file — the rules were not installed by this installer; say so and skip Part A.
 
@@ -116,7 +116,7 @@ foreach ($c in $containers) {
    - there is no local digest (the image was built locally, not pulled from the registry) → nothing to compare; note it separately, do not present it as "update available";
    - the tag was not found (404) → say that this tag is not published; a `*-beta` tag is outdated (fix: `/updatemcp`), and SyntaxCheck has no `light` (it is published as `latest` / `arm64`).
 
-4. Additionally compare the declared variant with the actual one: `IMAGE_VARIANT` / `IMAGE_TAG` in the distribution's `config.env` (default `C:\Work\MCP_Distr\config.env`; contract — `/installmcp` → `## Image variant`) against the `Tag` column. A mismatch is not an error, but it must be mentioned. An image created before 27.09.2026 needs the new per-server `LICENSE_KEY_<SERVER>` keys; `/updatemcp` brings both.
+4. Additionally compare the declared variant with the actual one: `IMAGE_VARIANT` / `IMAGE_TAG` in the distribution's `config.env` (default `/srv/mcp/MCP_Distr/config.env`; contract — `/installmcp` → `## Image variant`) against the `Tag` column. A mismatch is not an error, but it must be mentioned. An image created before 27.09.2026 needs the new per-server `LICENSE_KEY_<SERVER>` keys; `/updatemcp` brings both.
 
 ## Report
 

@@ -67,7 +67,7 @@ steps:
       - python3 tools/tests/test_cursor_hooks.py
   # Тесты скриптов из навыков вендора (comol/ai_rules_1c). Шаги идут подряд, упавший
   # останавливает следующие, поэтому сначала быстрые и без загрузок. Шаги с npm, pip и apt
-  # скачивают зависимости. Случаи только для Windows тесты пропускают сами.
+  # скачивают зависимости.
   - name: skill-web-python
     image: python:3.12-bookworm
     commands:

@@ -23,9 +23,9 @@ Resolve the baseline: explicit `.dt` path argument → `DT_SNAPSHOT_PATH` from `
 
 When a baseline `.dt` is resolved:
 
-1. **Offer a rollback point first**: dump the current base with the `db-ops` script `db-dump-dt.ps1` (canon — `.cursor/skills/1c-metadata-manage/docs/db-manage.md §9`). The user may decline; record the decline in the report.
+1. **Offer a rollback point first**: dump the current base to a `.dt` (commands — `.cursor/skills/1c-metadata-manage/docs/db-manage.md §9`). The user may decline; record the decline in the report.
 2. **Ask for explicit confirmation** — loading a `.dt` completely overwrites the base, configuration *and* data (irreversible; §10 of the same doc).
-3. Load via `db-load-dt.ps1` (the 1C-infobase-operations hard gate — `AGENTS.md → Skills and Subagents`; no ad-hoc command lines). If the base is busy, follow §10 of the same doc (free the base / `-UnlockCode`), not blind retries.
+3. Load by the same doc (§10; server bases — Devbox MCP `infobase_load-dump`); no ad-hoc command lines. If the base is busy, follow §10 of the same doc (free the base), not blind retries.
 
 When no baseline is resolved — skip this step and state in the report that only the configuration was refreshed.
 

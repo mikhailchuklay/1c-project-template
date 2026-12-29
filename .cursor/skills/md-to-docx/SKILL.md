@@ -33,9 +33,7 @@ If the path is not provided — ask the user. The `--author`, `--title`, `--no-s
 
 `<skill-dir>` below is the directory of this skill: `.cursor/skills/md-to-docx/` in the `1c-rules` source repo, or `<tool>/skills/md-to-docx/` after installation (e.g. `.cursor/skills/md-to-docx/`, `.claude/skills/md-to-docx/`).
 
-PowerShell (Windows, default for this project):
-
-```powershell
+```bash
 npm ci --prefix "<skill-dir>"
 node "<skill-dir>/scripts/md_to_docx.js" "<input.md>" "[output.docx]"
 
@@ -47,13 +45,6 @@ node "<skill-dir>/scripts/md_to_docx.js" "<input.md>" "[output.docx]" --no-shadi
 
 # With justified body text
 node "<skill-dir>/scripts/md_to_docx.js" "<input.md>" "[output.docx]" --justify
-```
-
-Bash (macOS / Linux):
-
-```bash
-npm ci --prefix "<skill-dir>"
-node "<skill-dir>/scripts/md_to_docx.js" "<input.md>" "[output.docx]"
 ```
 
 ## Supported Markdown features

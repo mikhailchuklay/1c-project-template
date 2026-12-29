@@ -6,7 +6,7 @@ description: "Install and configure mcp-atlassian for Jira and Confluence in the
 
 Installs [mcp-atlassian](https://github.com/sooperset/mcp-atlassian) for Jira, Confluence, or both. It is optional and independent of the purchased 1C MCP bundle.
 
-Use upstream [installation](https://mcp-atlassian.soomiles.com/docs/installation), [authentication](https://mcp-atlassian.soomiles.com/docs/authentication), and [configuration](https://mcp-atlassian.soomiles.com/docs/configuration) documentation. Recheck the chosen release's options before installing; the default is `uvx` with client-managed stdio. On Windows, use the `powershell-windows` skill.
+Use upstream [installation](https://mcp-atlassian.soomiles.com/docs/installation), [authentication](https://mcp-atlassian.soomiles.com/docs/authentication), and [configuration](https://mcp-atlassian.soomiles.com/docs/configuration) documentation. Recheck the chosen release's options before installing; the default is `uvx` with client-managed stdio.
 
 ## Steps
 
@@ -24,27 +24,23 @@ Only configure selected services. Do not infer a Confluence URL from a Jira URL,
 
 ### 2. Prepare the runtime
 
-Check `uv --version` and `uvx --version`. If missing, install `uv` using the [official instructions](https://docs.astral.sh/uv/getting-started/installation/) for the host OS. Windows:
+Check `uv --version` and `uvx --version`. If missing, install `uv` using the [official instructions](https://docs.astral.sh/uv/getting-started/installation/):
 
-```powershell
-Invoke-RestMethod https://astral.sh/uv/install.ps1 | Invoke-Expression
-$env:Path = "$env:USERPROFILE\.local\bin;$env:Path"
-uv --version
-if ($LASTEXITCODE -ne 0) { throw 'uv installation failed' }
-uvx --version
-if ($LASTEXITCODE -ne 0) { throw 'uvx is unavailable' }
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+uv --version && uvx --version
 ```
 
-Resolve the executable from the actual host (`Get-Command uvx` on Windows, `command -v uvx` on Linux/macOS). Prefer its absolute path when the AI client does not inherit the shell's `PATH`.
+Resolve the executable from the actual host (`command -v uvx`). Prefer its absolute path when the AI client does not inherit the shell's `PATH`.
 
 After installation has been selected, download the package and check its CLI:
 
-```powershell
+```bash
 uvx mcp-atlassian --help
-if ($LASTEXITCODE -ne 0) { throw 'mcp-atlassian package check failed' }
 ```
 
-On Linux/macOS, use the same invocation and check its exit status in the native shell. Confirm `--env-file` and `--transport` in the installed CLI help. This check does not authenticate to Atlassian. Do not leave a standalone server running: the MCP client owns its process.
+Check its exit status. Confirm `--env-file` and `--transport` in the installed CLI help. This check does not authenticate to Atlassian. Do not leave a standalone server running: the MCP client owns its process.
 
 If the user selects Docker, use the upstream image `ghcr.io/sooperset/mcp-atlassian:latest` (or their requested release tag). Check `docker version`, pull that image, and stop this installer on failure. Skip `uv` in this branch. Register a stdio container with the argument array:
 
@@ -56,7 +52,7 @@ Use the actual host env-file path and selected image. Do not add a TTY (`-t`), p
 
 ### 3. Store credentials outside the repository
 
-Reuse the selected protected env file, or create a UTF-8 `mcp-atlassian.env` under the user's private configuration directory outside the repository. Use the host's normal permissions to restrict access to the current user (Windows ACL or Unix mode `600`). Preserve an existing file through a targeted edit; never overwrite it with a sample.
+Reuse the selected protected env file, or create a UTF-8 `mcp-atlassian.env` under the user's private configuration directory outside the repository. Use the host's normal permissions to restrict access to the current user (mode `600`). Preserve an existing file through a targeted edit; never overwrite it with a sample.
 
 Populate only the selected service's variables:
 
@@ -88,7 +84,7 @@ For clients using `mcpServers`, the stdio entry has this shape:
 }
 ```
 
-Substitute the resolved executable and real absolute env-file path before saving. Keep every argument as a separate array item, including paths containing spaces; escape Windows paths for the target format. In the Docker branch, use `command: "docker"` and the argument array from Step 2; Docker reads the host env file, so do not also pass that path as a server-side `--env-file` argument.
+Substitute the resolved executable and real absolute env-file path before saving. Keep every argument as a separate array item, including paths containing spaces. In the Docker branch, use `command: "docker"` and the argument array from Step 2; Docker reads the host env file, so do not also pass that path as a server-side `--env-file` argument.
 
 Convert the same executable and arguments to the client's native schema: Codex uses a `[mcp_servers.mcp-atlassian]` TOML table; OpenCode uses `mcp.mcp-atlassian` with `type: "local"`, a `command` array beginning with the executable, and `enabled: true` for a new entry. Do not paste a `mcpServers` wrapper into clients with a different schema. If the client has no supported MCP integration, report that limitation instead of inventing a config path.
 
