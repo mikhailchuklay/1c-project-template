@@ -365,7 +365,7 @@
     },
     ".cursor/rules/support-feedback.mdc": {
       "source": "content/rules/support-feedback.md",
-      "installedHash": "0103b597919f1a7b6e0bb0b27a3aa635d2a2b72a5d8e7695bcf5ee77ce19a6f9",
+      "installedHash": "ee742694c6afebbd4d07fbf4d5a044ca99d79db8571ca6326f0ad0209197883a",
       "owners": [
         "cursor"
       ],
@@ -580,7 +580,7 @@
     },
     ".cursor/commands/doctor.md": {
       "source": "content/commands/doctor.md",
-      "installedHash": "6da9fed1eda0e1b7ef38c62247c0c154a0c23651e27623d52365e2945bc4ceea",
+      "installedHash": "a608c00ee68eeb67271df15b5f94cd96ebf1042f6e152a42ba533987e51f59d9",
       "owners": [
         "cursor"
       ],
@@ -747,7 +747,7 @@
     },
     ".cursor/commands/support.md": {
       "source": "content/commands/support.md",
-      "installedHash": "50f67265f6be0024032b1160ad43d05f4e4c351a2f9fbbbcdc42c3ef4626344f",
+      "installedHash": "545a7144f03a3bf2c86452ce64bd2aed6411daf5ae81691f7b73acb984014552",
       "owners": [
         "cursor"
       ],
@@ -755,7 +755,7 @@
     },
     ".cursor/commands/supportstatus.md": {
       "source": "content/commands/supportstatus.md",
-      "installedHash": "a59f57abd625f6f7c7d1dd413aaee790b85ff1719aa16211ab2a74bd1425e156",
+      "installedHash": "1d63f092a8eafe157d2aed7f99e8dd5b88cf2b795db6efe3cd13c583bcc0476a",
       "owners": [
         "cursor"
       ],

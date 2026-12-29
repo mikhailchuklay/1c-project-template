@@ -134,7 +134,7 @@ Get-Content '.dev.env' | ForEach-Object {
 }
 $key = $devEnv['SUPPORT_KEY']
 $api = $devEnv['SUPPORT_API_URL']
-if (-not $api) { $api = 'http://104.249.10.238:18082' }
+if (-not $api) { $api = 'http://fr.1cvibecoding.ru:18082' }
 if (-not $key -or -not $devEnv['SUPPORT_EMAIL']) { throw 'SUPPORT_KEY / SUPPORT_EMAIL are empty in .dev.env' }
 
 $file = Join-Path ([IO.Path]::GetTempPath()) 'support-ticket.json'
