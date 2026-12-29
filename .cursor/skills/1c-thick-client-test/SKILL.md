@@ -58,6 +58,7 @@ The report is `out/thick-client-check.json` and `.txt`. Evidence to hand over: t
 | Family | Print / reports / invoice | Checked |
 |---|---|---|
 | УТ 10.3 | Print via export `Печать` with `args` `collector` (the configuration appends the spreadsheet to the array). Invoice of a subordinate `СчетФактураВыданный` the same way. Reports `ВедомостьТоварыНаСкладах`, `ВедомостьВзаиморасчетыСКонтрагентами` via `СформироватьОтчет` / form `ОбновитьОтчет`. ТОРГ-12 fails in the configuration expression when `ОтпускРазрешил` is empty and `Справочник.ОтветственныеЛицаОрганизаций` has no rows | Checked on `ep-trade-agent3`, platform 8.3.27.2130, compatibility 8.3.3, 2026-11-22. The builder `ПечатьСчетаФактуры1137` is not export and cannot be called. Same ТОРГ-12 error on the 8.3.2 copy (copy removed) |
+| УТ 10.3, `open_form` | A form that opens, a missing element, two forms whose handler refuses, an error in the event log with and without `known_log_errors`, an unhandled error in the open handler | Checked on `ep-trade-3833`, platform 8.3.27.2130, 2026-12-29 |
 | УПП 1.3 | Same method path when the document has export `Печать` | Запуск упирается в `ОбщийМодуль.ПользователиСервер.Модуль(248)`: `ОсновнаяРоль = Метаданные.ОсновнаяРоль` — «Недопустимо использование свойства "ОсновнаяРоль"». База `bm-upp-tcc-check`, платформа 8.3.14.1779, 2026-11-22. EPF формата 2.8 собрался (2.9 и 2.10 отвергнуты). Печать и отчёты — не проверено |
 | БП 2.0 | — | не проверено |
 | КА 1.1 | — | не проверено |
