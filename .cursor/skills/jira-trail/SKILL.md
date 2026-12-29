@@ -1,11 +1,11 @@
 ---
 name: jira-trail
-description: "Leave a trail in the Jira issue at a work milestone — internal comment (automatic), worklog with client-readable text (after the user's yes), attachments of key artifacts. Use when .cursor/rules/jira-trail.mdc or a milestone step (repository commit, verified fix, answer delivered, PROD update, OpenSpec stage) points here."
+description: "Leave a trail in the Jira issue at a work milestone — internal comment (automatic), worklog with client-readable text (after the user's yes; a headless agent — its own estimate under the AI account), attachments of key artifacts. Use when .cursor/rules/jira-trail.mdc or a milestone step (repository commit, verified fix, answer delivered, PROD update, OpenSpec stage) points here."
 ---
 
 # Jira trail — comment, worklog, attachments at a milestone
 
-The team reads the Jira issue (наряд) to see what was done, how it was checked and how long it took. This skill writes that trail at each milestone. Basis: 1commerce-regulations SVC-001-R §10 (time is logged as work goes, not in bulk), SVC-007-I §6.15 (a worklog states an action and its result), SVC-024-I §3 (no splitting into 15-minute fragments).
+The team reads the Jira issue (наряд) to see what was done, how it was checked and how long it took. This skill writes that trail at each milestone. Basis: 1commerce-regulations SVC-001-R §10 (time is logged as work goes, not in bulk), SVC-007-I §6.15 (a worklog states an action and its result), SVC-024-I §3 (no splitting into 15-minute fragments), SVC-001-R §10.2.1 and SVC-007-I §8 «Учёт» (time of an AI executor).
 
 ## Preconditions
 
@@ -42,6 +42,8 @@ No secrets (passwords, tokens, connection strings with credentials). One comment
 **Issue linked to an Omnidesk ticket** (обращение) and the `omnidesk` server is in the session → write this as an internal note in the ticket by `.cursor/skills/omnidesk-correspondence/SKILL.md` instead: the note reaches the Jira issue automatically, so a Jira comment would duplicate it. Worklog and attachments (Steps 3–4) stay here.
 
 ## Step 3 — worklog (ask, then write)
+
+This step is for a person working with the agent. A headless agent follows «Headless agent» below instead.
 
 **Duration.** From the previous milestone of this issue (or the start of work on it in this chat) to now; gaps in the conversation longer than 30 minutes are not counted. Call `jira_get_worklog` first and show what is already logged on the issue today, so the same work is not logged twice. The suggestion is a hint — the user's own value always wins.
 
@@ -80,8 +82,16 @@ Worth attaching: data exports, screenshots, query texts, verification reports, t
 
 ## Headless agent
 
-The background agent (`.cursor/rules/headless-agent.mdc`, `dev-agent*` containers) writes the comment (Step 2) and attachments (Step 4) only. It does **not** write worklogs: time of an AI executor goes under its own Jira account (SVC-001-R §10.2.1), and until that account exists nothing is logged. Steps that would ask the user are skipped, not queued.
+The background agent (`.cursor/rules/headless-agent.mdc`, `dev-agent*` containers) writes the comment (Step 2), attachments (Step 4) and its own worklog by the rules below. Steps that would ask the user are skipped, not queued.
+
+**Worklog of an AI executor** (SVC-001-R §10.2.1, SVC-007-I §8 «Учёт»). Time is always recorded, whether or not the client is billed; nobody is asked for a yes.
+
+- **Value** — an estimate, not a stopwatch: how long this work would take a specialist who knows the infobase and the tools. Step 15 minutes, minimum 15m. The model's own running time, waiting and service runs are never logged. The rounding table and the carry-over of Step 3 do not apply.
+- **One entry per episode.** An episode runs from the assignment to a result that went further: handed over for acceptance, or stopped with a question to a person. Fixes after review remarks, repeated runs and the commit after acceptance belong to the same episode and are not logged separately.
+- **Read before writing.** Call `jira_get_worklog` and look for your own entry of this episode. It exists → correct it to the total estimate with `jira_update_worklog`; do not add a second one. It cannot be corrected → add only the missing difference, which may be zero.
+- **Text** — by the rules of Step 3: an action and its result, readable by the client. No action and result → no entry.
+- **Account — only the AI executor's own Jira account.** Reports are built by the author of the entry, so a mark in the text does not replace the account. Before writing, call `jira_whoami` and compare it with the AI account named in the launch prompt. Not named, does not match, `verified=false`, or the Jira tools are absent → do not write under anyone else's name; put the line `Время (не списано): <KEY> — <N>, <text>; причина: <why>` into the hand-over report so that the entry is not lost.
 
 ## Reporting
 
-One line in the final answer when the skill ran: `Jira: <KEY> — comment; worklog 30m` (or `worklog skipped`, `no key`).
+One line in the final answer when the skill ran: `Jira: <KEY> — comment; worklog 30m` (or `worklog skipped`, `worklog not written: <reason>`, `no key`).

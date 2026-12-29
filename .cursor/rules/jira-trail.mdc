@@ -15,4 +15,4 @@ At each milestone of work on a Jira issue, once per milestone, follow `.cursor/s
 4. the PROD infobase updated;
 5. an OpenSpec stage finished.
 
-The skill posts an internal comment, proposes a worklog with client-readable text (written only after the user's yes) and offers to attach key artifacts. The headless agent writes no worklogs.
+The skill posts an internal comment, proposes a worklog with client-readable text (written only after the user's yes) and offers to attach key artifacts. The headless agent records its own time without asking: an estimate of human time, one entry per episode, only under the AI executor's Jira account (`SKILL.md → Headless agent`).
