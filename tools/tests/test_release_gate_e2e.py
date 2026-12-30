@@ -12,7 +12,8 @@
   #196 — промежуточный прогон --quick, сверка отчёта --verify-report, пропуск проверки модулей неизменённого расширения;
   файл выгрузки designer-batch.sh: старый, пустой или не созданный файл не сходит за результат запуска;
   #198 — гейт по изменению --delta: состав режимов /CheckModules по изменениям от последнего полного гейта,
-         отказ на изменении метаданных, строгая сверка для релиза --verify-report --release.
+         отказ на изменении метаданных, строгая сверка для релиза --verify-report --release;
+  учётка загрузки vrunner вне agent-run: тот же источник, что у designer-batch.sh, и ib_user_source в отчёте.
 """
 import json
 import os
@@ -85,6 +86,7 @@ exec "$@"
 
 FAKE_VRUNNER = '''#!/usr/bin/env bash
 printf 'vrunner\\t%s\\n' "$*" >>"$FAKE_LOG"
+printf 'vrunner_user\\t%s|%s\\n' "${VRUNNER_DBUSER-нет}" "${VRUNNER_DBPWD-нет}" >>"$FAKE_LOG"
 '''
 
 DROP_ENV = ("DISPLAY", "WAYLAND_DISPLAY", "EXTENSION_NAME", "EXTENSIONS_PATH", "EXPORT_PATH", "INFOBASE_PATH",
@@ -254,6 +256,45 @@ class MainConfigLoadModern(GateCase):
         ])])
         self.assertFalse(self.step(data, "load")["forms_whole"])
         self.assertEqual((data["timeout_s"], data["timeout_source"]), (21600, "по умолчанию"))
+
+
+
+class LoadUser(GateCase):
+    """Учётка шага load: VRUNNER_DBUSER, иначе DESIGNER_IB_USER, IB_USER из .dev.env, IB_USER из окружения."""
+    platform = "8.3.27.1859"
+
+    def setUp(self):
+        super().setUp()
+        for name in ("IB_USER", "IB_PASSWORD"):
+            self.env.pop(name, None)
+        self.change_form_and_object()
+
+    def check_user(self, user, password, source, dev_env="", **env):
+        path = self.repo / ".dev.env"
+        path.write_text(path.read_text(encoding="utf-8") + dev_env, encoding="utf-8")
+        res, data = self.gate("--load", "--base", self.base, "--files", "src/cf/*", **env)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.calls("vrunner_user"), [[user, password]])
+        self.assertEqual(data["ib_user_source"], source)
+        return data
+
+    def test_dev_env_wins_over_environment(self):
+        data = self.check_user("из-файла", "секрет-1", "IB_USER", "IB_USER=из-файла\nIB_PASSWORD=секрет-1\n",
+                               IB_USER="из-окружения", IB_PASSWORD="секрет-2")
+        self.assertNotIn("секрет", json.dumps(data, ensure_ascii=False), "пароль в отчёт не пишется")
+
+    def test_environment_when_not_in_dev_env(self):
+        self.check_user("из-окружения", "п", "IB_USER", IB_USER="из-окружения", IB_PASSWORD="п")
+
+    def test_agent_run_user_is_kept(self):
+        self.check_user("агент", "п", "VRUNNER_DBUSER", "IB_USER=из-файла\n", VRUNNER_DBUSER="агент", VRUNNER_DBPWD="п")
+
+    def test_designer_user(self):
+        self.check_user("разовый", "", "DESIGNER_IB_USER", "IB_USER=из-файла\nIB_PASSWORD=п\n",
+                        DESIGNER_IB_USER_SET="1", DESIGNER_IB_USER="разовый")
+
+    def test_no_user_leaves_vrunner_env_untouched(self):
+        self.check_user("нет", "нет", "не задан")
 
 
 class BinFiles(GateCase):
