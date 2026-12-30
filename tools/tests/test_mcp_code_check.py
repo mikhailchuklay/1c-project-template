@@ -149,6 +149,19 @@ class CodeCheck(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertIn(".cursor/mcp.json: 1c-code-check-mcp", res.stderr)
 
+    def test_project_in_subfolder_of_repository(self):
+        repo = self.dir / "repo"
+        nested = repo / "handlers" / "src"
+        nested.mkdir(parents=True)
+        (repo / ".git").mkdir()
+        (repo / "handlers" / ".cursor").mkdir()
+        (repo / "handlers" / ".cursor" / "mcp.json").write_text(json.dumps({"mcpServers": {
+            "1c-code-check-mcp": {"url": self.url}}}), encoding="utf-8")
+        for cwd in (repo / "handlers", nested):
+            with self.subTest(cwd=cwd):
+                res = self.run_script("check_1c_code", str(self.module), cwd=cwd)
+                self.assertEqual(res.returncode, 0, res.stderr)
+
     def test_no_url_and_no_file(self):
         res = self.run_script("check_1c_code", str(self.module), env={"PATH": "/usr/bin:/bin"})
         self.assertEqual(res.returncode, 2)

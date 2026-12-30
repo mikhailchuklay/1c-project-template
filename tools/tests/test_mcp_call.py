@@ -128,6 +128,15 @@ class McpCall(unittest.TestCase):
         self.assertIn(".cursor/mcp.json: 1C-docs-mcp", res.stderr)
         self.assertEqual(self.run_script("ssl_search", "--arg", "query=а").returncode, 2)
 
+    def test_project_in_subfolder_of_repository(self):
+        (self.dir / ".git").mkdir()
+        project = self.dir / "handlers"
+        (project / ".cursor").mkdir(parents=True)
+        (project / ".cursor" / "mcp.json").write_text(json.dumps({"mcpServers": {
+            "1C-docs-mcp": {"url": self.url}}}), encoding="utf-8")
+        res = self.run_script("docinfo", "--arg", "name=Массив", cwd=project)
+        self.assertEqual(res.returncode, 0, res.stderr)
+
     def test_launch_errors_do_not_call_server(self):
         empty = self.dir / "Empty.bsl"
         empty.write_text("\n", encoding="utf-8")
