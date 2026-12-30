@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Проверка tools/task-board.sh check: состояние агента и время проверки на доске (#201).
+"""Проверка tools/task-board.sh check: состояние агента и время проверки на доске (#201); version reserve --major.
 
 Доска — во временном файле (TASK_BOARD_FILE), статус агента — локальный agent-status.json (--file):
 ssh и контейнер не нужны.
@@ -112,6 +112,49 @@ class Check(unittest.TestCase):
         rc, out = self.run_board("usage", "7", "1", "t1", "--file", path)
         self.assertEqual(rc, 0, out)
         self.assertIn("15 токенов", out)
+
+
+
+class VersionReserve(unittest.TestCase):
+    """Номер выпуска от тегов origin: origin — локальный репозиторий, в GitHub слот не публикуется."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        self.repo = self.dir / "repo"
+        self.board = self.dir / "board.json"
+        self.env = dict(os.environ, TASK_BOARD_FILE=str(self.board), TASK_BOARD_NO_PUBLISH="1",
+                        GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
+        origin = self.dir / "origin"
+        self.git(self.dir, "init", "-q", str(origin))
+        self.git(origin, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty",
+                 "-m", "1")
+        for tag in ("v1.9.0.0", "v1.10.2.0"):
+            self.git(origin, "tag", tag)
+        self.git(self.dir, "clone", "-q", str(origin), str(self.repo))
+
+    def git(self, cwd, *args):
+        subprocess.run(["git", *args], cwd=cwd, env=self.env, check=True, capture_output=True)
+
+    def reserve(self, *args):
+        res = subprocess.run(["bash", str(TOOL), "version", "reserve", *args], cwd=self.repo, env=self.env,
+                             capture_output=True, text=True, encoding="utf-8", check=False)
+        return res.returncode, res.stdout.strip(), res.stderr
+
+    def test_major_minor_patch(self):
+        for flags, expected in (((), "1.11.0.0"), (("--patch",), "1.10.3.0"), (("--major",), "2.0.0.0")):
+            with self.subTest(flags=flags):
+                self.board.unlink(missing_ok=True)
+                rc, out, err = self.reserve("7", *flags)
+                self.assertEqual((rc, out), (0, expected), err)
+
+    def test_major_only_alone(self):
+        for flags in (("--patch",), ("--from", "1.9.0.0"), ("--first", "1.0.0.0")):
+            with self.subTest(flags=flags):
+                rc, _, err = self.reserve("7", "--major", *flags)
+                self.assertEqual(rc, 2, err)
+                self.assertIn("--major несовместим", err)
 
 
 if __name__ == "__main__":

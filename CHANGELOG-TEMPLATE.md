@@ -13,6 +13,7 @@
 
 ## 2026-12-30
 
+- `tools/release-gate.sh`: вне `agent-run`, когда `VRUNNER_DBUSER` пуст, шаг `load` берёт пользователя базы там же, где `designer-batch.sh` (`DESIGNER_IB_USER` при `DESIGNER_IB_USER_SET=1`, затем `IB_USER`/`IB_PASSWORD` из `.dev.env` или окружения); источник — поле `ib_user_source` отчёта. Было: «Пользователь ИБ не идентифицирован». `tools/task-board.sh version reserve --major` — номер мажорного выпуска `(X+1).0.0.0`. `tools/lists/bsl-global-names.txt`: `СтрЗаменитьПоРегулярномуВыражению`, `ВызватьПаузу`, `ОчиститьСообщения`, `ВыбратьИзМенюАсинх` (#222).
 - `tools/mcp-call.py`, `tools/mcp-code-check.py`: адрес сервера берётся из ближайшей папки с `.cursor/mcp.json` или `.mcp.json`, а не только из корня репозитория. Было: в проекте из вложенной папки репозитория (`ep-trade/bank-handlers`) — отказ «адрес сервера не найден», код 2 (#221).
 - `tools/mcp-call.py` — запасной вызов `syntaxcheck`, справки и стандартов, БСП и шаблонов свежей сессией MCP; правило в `mcp-policy.mdc` (C. Server answers → actions) и `headless-agent.mdc` п. 5: на `Session not found` идти в скрипт, «не проверено» — только при его отказе. Причина: серверы закрывают сессию после 30 минут простоя, клиент Cursor CLI до конца процесса новую не открывает. Проекту: `/updaterules`. (#218)
 

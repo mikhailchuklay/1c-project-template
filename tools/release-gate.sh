@@ -266,6 +266,9 @@ usage() {
                                     в режиме extension — хранилище расширения: включает сравнение
                                     с базой и загрузку по списку с параметрами хранилища
   EXPORT_PATH                       исходники основной конфигурации (src/cf по умолчанию)
+  VRUNNER_DBUSER, VRUNNER_DBPWD     учётка загрузки (vrunner); пусто — DESIGNER_IB_USER (при
+                                    DESIGNER_IB_USER_SET=1) или IB_USER/IB_PASSWORD, как у designer-batch.sh;
+                                    источник — в отчёте (ib_user_source), пароль в отчёт не пишется
   RELEASE_GATE_FULL_CHECK           main-config: 1 — то же, что --full-check
   RELEASE_GATE_CHECK_MODES          main-config с --full-check: режимы /CheckModules и /CheckConfig, например
                                     «-ThickClientOrdinaryApplication -Server -ExternalConnection»
@@ -671,6 +674,36 @@ if [[ -n "${VRUNNER_IBCONNECTION:-}" && "$(gate_norm_target "$VRUNNER_IBCONNECTI
 	echo "release-gate: VRUNNER_IBCONNECTION=$VRUNNER_IBCONNECTION расходится с базой проверок ($GATE_CONN) — загрузка пойдёт в базу проверок" >&2
 fi
 export VRUNNER_IBCONNECTION="$GATE_CONN"
+# Учётка загрузки (vrunner): agent-run выставляет VRUNNER_DBUSER сам; вне agent-run (архитектор, координатор)
+# она пуста, и шаг load падает «Пользователь ИБ не идентифицирован». Тогда пользователь берётся в том же порядке,
+# что в designer-batch.sh: DESIGNER_IB_USER при DESIGNER_IB_USER_SET=1, IB_USER из .dev.env, IB_USER из окружения.
+# Пустой пароль допустим; пользователь не найден — переменные vrunner не трогаем (база без пользователей).
+gate_ib_value() {
+	# Тот же разбор .dev.env, что в designer-batch.sh: ключ файла важнее переменной окружения. В подоболочке —
+	# остальные ключи .dev.env в окружение гейта не попадают.
+	(
+		# shellcheck source=dev-standalone/_DevEnv.sh
+		source "$TOOLS/dev-standalone/_DevEnv.sh"
+		[[ ! -f .dev.env ]] || dev_env_parse .dev.env
+		printf '%s' "${!1:-}"
+	)
+}
+GATE_DBUSER_SOURCE="не задан"
+if [[ -n "${VRUNNER_DBUSER:-}" ]]; then
+	GATE_DBUSER_SOURCE="VRUNNER_DBUSER"
+else
+	if [[ "${DESIGNER_IB_USER_SET:-}" == 1 ]]; then
+		gate_dbuser="${DESIGNER_IB_USER:-}"; gate_dbpwd="${DESIGNER_IB_PASSWORD:-}"; gate_dbsource="DESIGNER_IB_USER"
+	else
+		gate_dbuser="$(gate_ib_value IB_USER)"; gate_dbpwd="$(gate_ib_value IB_PASSWORD)"; gate_dbsource="IB_USER"
+		gate_dbpwd="${gate_dbpwd:-${VRUNNER_DBPWD:-}}"
+	fi
+	if [[ -n "$gate_dbuser" ]]; then
+		export VRUNNER_DBUSER="$gate_dbuser" VRUNNER_DBPWD="$gate_dbpwd"
+		GATE_DBUSER_SOURCE="$gate_dbsource"
+	fi
+fi
+export GATE_DBUSER_SOURCE
 gate_forbidden="${GATE_FORBIDDEN_TARGETS:-},$(dev_env_value GATE_FORBIDDEN_TARGETS)"
 IFS=',' read -r -a gate_forbidden_list <<<"$gate_forbidden"
 for f in "${gate_forbidden_list[@]}"; do
@@ -2050,6 +2083,7 @@ report = {
     "last_release_tag": g("R_RELEASE_TAG"),
     "last_release_version": g("R_RELEASE_VERSION"),
     "loaded_by_gate": e["LOAD"] == "1",
+    "ib_user_source": g("GATE_DBUSER_SOURCE"),
     "cfe_path": g("R_CFE"),
     "cfe_sha256": g("R_CFE_SHA"),
     "demo_bases": [b.strip() for b in g("R_DEMO_BASES").split(",") if b.strip()],

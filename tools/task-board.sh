@@ -46,9 +46,10 @@ usage() {
                                  (state, с какого времени — updated_at) и время проверки; печатает строку
                                  «агент: …». Запускать при каждой проверке агента (docs/headless-agent.md,
                                  «Наблюдение за агентом»); --file — локальный agent-status.json
-  version reserve <issue> [--patch] [--from X.Y.Z.W] [--first X.Y.Z.W] [--ttl часы] [--branch ветка]
+  version reserve <issue> [--patch|--major] [--from X.Y.Z.W] [--first X.Y.Z.W] [--ttl часы] [--branch ветка]
                                  слот слияния и номер выпуска: следующий от последнего тега в origin
-                                 (MINOR, --patch — PATCH; --from — хотфикс от указанного выпуска;
+                                 (MINOR, --patch — PATCH, --major — MAJOR (X+1).0.0.0, только сам по себе;
+                                 --from — хотфикс от указанного выпуска;
                                  --first — номер первого выпуска, когда тегов в origin ещё нет).
                                  Слот один на репозиторий: держит другая задача — код 1 и кто держит.
                                  Повтор той же задачей возвращает её номер. Слот снимается сам, когда
@@ -514,9 +515,11 @@ def vkey(v):
     return parts + [0] * (4 - len(parts))
 
 
-def bump(v, patch):
+def bump(v, patch, major=False):
     p = vkey(v)
-    if patch:
+    if major:
+        p = [p[0] + 1, 0, 0, 0]
+    elif patch:
         p[2] += 1
     else:
         p[1] += 1
@@ -554,7 +557,9 @@ def cmd_version(args):
     if not args or args[0] not in ("reserve", "release", "list"):
         die("version reserve|release|list (tools/task-board.sh --help)")
     sub, args = args[0], args[1:]
-    opts, rest = parse_opts(args, flags=("patch", "json"))
+    opts, rest = parse_opts(args, flags=("patch", "major", "json"))
+    if opts.get("major") and any(opts.get(k) for k in ("patch", "from", "first")):
+        die("--major несовместим с --patch, --from и --first")
     tags = remote_versions() if sub != "release" else set()
     publish = []  # публикация в GitHub — после записи доски и снятия блокировки
     try:
@@ -618,7 +623,7 @@ def _cmd_version(sub, opts, rest, tags, publish):
         else:
             base = max(tags, key=vkey)
         if not first:
-            ver = bump(base, bool(opts.get("patch")))
+            ver = bump(base, bool(opts.get("patch")), bool(opts.get("major")))
         if ver in tags:
             die(f"Номер {ver} уже занят тегом в origin", 1)
         ttl = float(opts.get("ttl", 3))
@@ -629,7 +634,8 @@ def _cmd_version(sub, opts, rest, tags, publish):
         publish.append((data["merge_slot"],))
         if issue in data["tasks"]:
             data["tasks"][issue].setdefault("log", []).append({"at": now(), "event": "version",
-                                                               "note": f"слот слияния, номер {ver}"})
+                                                               "note": f"слот слияния, номер {ver}"
+                                                                       + (" (MAJOR)" if opts.get("major") else "")})
         print(ver)
 
 
