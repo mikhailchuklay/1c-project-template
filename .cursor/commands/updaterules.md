@@ -23,6 +23,7 @@ From the template clone into the **current project**:
 - `tools/deploy-extension.sh`, `tools/designer-batch.sh`, `tools/stand-load-guard.sh`, `tools/agent-monitor.sh` and `tools/dev-standalone/**` (extension load, Designer batch checks and the architect's agent monitor used by the rules)
 - `tools/check-bsl-calls.py` and `tools/lists/bsl-global-names.txt` (fast call check required by `headless-agent.mdc` §5)
 - `tools/mcp-code-check.py` (call of `check_1c_code` / `review_1c_code` with the module text, part-by-part coverage report; required by `mcp-policy.mdc` for a working copy the checker does not see and on a lost MCP session)
+- `tools/mcp-call.py` (one call of a read-only tool — syntax, docs and standards, БСП, templates — in a fresh MCP session; required by `mcp-policy.mdc` on a lost MCP session, uses the client from `tools/mcp-code-check.py`)
 - `tools/ordinary-form.py` (local `Form.bin` unpack / verified build for projects without a code-index MCP, `v8unpack-cf` skill)
 - `.gitattributes` — only when the project has none; an existing one is never overwritten, a difference is reported for a manual merge
 

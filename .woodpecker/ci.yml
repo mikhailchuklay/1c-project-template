@@ -53,6 +53,10 @@ steps:
     image: python:3.12-bookworm
     commands:
       - python3 tools/tests/test_mcp_code_check.py
+  - name: mcp-call
+    image: python:3.12-bookworm
+    commands:
+      - python3 tools/tests/test_mcp_call.py
   - name: agent-monitor-report
     image: python:3.12-bookworm
     commands:
