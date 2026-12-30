@@ -83,9 +83,10 @@ class SessionLost(Exception):
 
 
 def project_root():
+    """Ближайшая папка с конфигурацией MCP или .git: проект может лежать во вложенной папке репозитория."""
     here = pathlib.Path.cwd()
     for folder in (here, *here.parents):
-        if (folder / ".git").exists():
+        if (folder / ".git").exists() or any((folder / rel).is_file() for rel in CONFIGS):
             return folder
     return here
 
