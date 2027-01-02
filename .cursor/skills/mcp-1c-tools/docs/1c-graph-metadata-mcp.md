@@ -55,7 +55,7 @@ A generation built from a text report or by an older loader holds only tabular-p
 | `search_metadata_by_description` | `query`, optional `top_k`, `filter_type`, `use_fuzzy`, `alpha` | Name/synonym/comment/help fulltext + vector search |
 | `business_search` | `query`, optional `top_k`, `filter_type`, `include_structure` | Business-semantic search, only with the business-info lane (`CALCULATE_BUSINESS_INFO=true`). Disabled → absent from `tools/list` (older builds: `lane_disabled`) and closed for the configuration: change lanes, do not rephrase or call it by habit |
 | `search_code` | `query`, `search_type="hybrid"`, `top_k=3`, `filter_type`, `detail_level="L1"` | BSL routine search: fulltext for identifiers, semantic for intent; full code only when needed |
-| `answer_metadata_question` | `question`, `max_tokens`, `include_code` | LLM/RAG synthesis; non-deterministic hint, verify sources |
+| `answer_metadata_question` | `question`, `max_tokens`, `include_code` | LLM/RAG synthesis about named objects; non-deterministic hint, verify sources. Not for lists, counts, movements or existence — see *answer_metadata_question limits* below |
 | `get_object_dossier` | `object_name`, optional `sections` (list), `event` (`write` / `posting`), `module`, legacy `project_name` | First call for a known object; sections: `structure`, `forms`, `subscriptions`, `roles`, `dependencies`, `code`, `business_info`, `virtual_tables`, `reading_order`. With `event` or `module` and no `sections`, only that part is returned |
 | `check_metadata_paths` | `paths` (≤ 100: objects, attributes, tabular parts, columns), optional `project_name` | `present` / `absent` / `unknown` per path, each with a reason; `unknown` is not absent. With extension layers pass `project_name`, otherwise nothing is reported absent |
 | `resolve_qualified_name` / `find_by_guid` | `qualified_name` / `guid` | Identity lookup |
@@ -109,6 +109,17 @@ A generation built from a text report or by an older loader holds only tabular-p
 | `objects_in_category` | `category_name` | Objects of one category |
 | `object_counts_by_category` | — | Counts per category |
 | `extension_interceptor_counts` / `extension_interceptors` | optional `layer_name`; `extension_mode` (second only) | Extension routines per annotation (`&Перед`, `&После`, `&Вместо`, `&ИзменениеИКонтроль`) by layer / each with target method, owner, file and line |
+
+### answer_metadata_question limits
+
+The tool picks about five objects whose text resembles the question and gives the model only their descriptions. It neither enumerates a category nor passes on `document → register` movements, and it states the gap as fact (build `3a53d28`, checked 02.01.2027: «справочников 0» on a full БП graph; a wrong document named as the writer of `НДСПредъявленный`, which has 44). `include_code=false` does not change the selection.
+
+| Question | Exact call |
+|---|---|
+| List or count of a category | `search_metadata(query='{"operation": "list_objects_by_category", "category_name": "РегистрыНакопления"}')` — the count is `total` |
+| Documents writing to a register | `find_register_movement_docs(register_name="РегистрНакопления.<Имя>")` or `get_register_writers(register="<Имя>")` |
+| Registers a document writes to | `get_register_writers(document="<Имя>", direction="outgoing")` |
+| Does an object or attribute exist | `check_metadata_paths(paths=[...])` or `resolve_qualified_name(qualified_name="...")` |
 
 ## Relationships and classic impact
 
